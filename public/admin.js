@@ -31,7 +31,12 @@ async function api(url, method = 'GET', body) {
 function toast(t, bad) { const el = document.createElement('div'); el.className = 'toast'; if (bad) el.style.background = '#ff7070'; el.textContent = t; $('#toasts').append(el); setTimeout(() => el.remove(), 2900); }
 function showLogin() { $('#shell').hidden = true; $('#login').hidden = false; }
 async function boot() {
-  try { D = await api('/api/admin/data'); } catch { return showLogin(); }
+  try { D = await api('/api/admin/data'); }
+  catch (e) {
+    showLogin();
+    if (e.message !== 'Sessão expirada') $('#loginErr').textContent = 'O painel só funciona com o servidor do site no ar (Square Cloud). Nesta hospedagem estática ele não salva nada.';
+    return;
+  }
   $('#login').hidden = true; $('#shell').hidden = false;
   $('#meName').textContent = D.me.name;
   const pend = D.orders.filter(o => o.status === 'pending' || o.delivery?.status === 'error').length;
@@ -102,7 +107,7 @@ document.addEventListener('click', e => { const g = e.target.closest('[data-go]'
 let secIdx = 0;
 function rules() {
   draft ||= clone(D.sections);
-  $('#tabActions').innerHTML = `<a class="btn ghost sm" href="/#/regras" target="_blank">Ver no site</a><button class="btn sm" id="addSec">+ Seção</button>`;
+  $('#tabActions').innerHTML = `<a class="btn ghost sm" href="./#/regras" target="_blank">Ver no site</a><button class="btn sm" id="addSec">+ Seção</button>`;
   $('#addSec').onclick = () => { draft.push({ id: uid('s'), name: 'Nova seção', icon: '', groups: [{ id: uid('g'), name: 'Geral', rules: [] }] }); secIdx = draft.length - 1; setDirty(); rules(); };
   secIdx = Math.min(secIdx, draft.length - 1);
   const sc = draft[secIdx];
@@ -174,14 +179,14 @@ async function publishRules() {
 /* ============================================================ loja */
 function store() {
   draft ||= { packages: clone(D.packages), categories: clone(D.categories), coupons: clone(D.coupons) };
-  $('#tabActions').innerHTML = `<a class="btn ghost sm" href="/#/loja" target="_blank">Ver loja</a><button class="btn sm" id="addPk">+ Pacote</button>`;
+  $('#tabActions').innerHTML = `<a class="btn ghost sm" href="./#/loja" target="_blank">Ver loja</a><button class="btn sm" id="addPk">+ Pacote</button>`;
   $('#addPk').onclick = () => { const p = { id: uid('pk-'), category: draft.categories[0]?.id || '', name: 'Novo pacote', tier: 'prata', price: 10, oldPrice: null, badge: '', emblem: '', image: '', active: false, stock: '', description: '', perks: [], actions: [] }; draft.packages.push(p); editPk(p, true); };
   $('#tab').innerHTML = `
-    <div class="panel"><h3>Pacotes</h3>
+    <div class="panel"><h3>Pacotes <span style="display:flex;gap:6px"><button class="mini bad" id="allOff">Todos indisponíveis</button><button class="mini ok" id="allOn">Todos disponíveis</button></span></h3>
       <div class="pk-admin">${draft.packages.map((p, i) => `
         <div class="pka ${p.active === false ? 'off' : ''}">
           <div class="pka-h"><div><b>${esc(p.name)}</b><br><small>${esc(draft.categories.find(c => c.id === p.category)?.name || 'sem categoria')} · ${esc(p.tier || '')}</small></div><span class="price">${BRL(p.price)}</span></div>
-          <small>${(p.actions || []).length} entrega(s) automática(s) · ${p.active === false ? 'oculto' : 'à venda'}${p.stock !== '' && p.stock != null ? ' · estoque ' + p.stock : ''}</small>
+          <small>${(p.actions || []).length} entrega(s) automática(s) · ${p.active === false ? 'oculto' : p.available === false ? 'indisponível' : 'à venda'}${p.stock !== '' && p.stock != null ? ' · estoque ' + p.stock : ''}</small>
           <div class="acts"><button class="mini y" data-pe="${i}">Editar</button><button class="mini" data-pt="${i}">${p.active === false ? 'Ativar' : 'Ocultar'}</button><button class="mini" data-pm="${i}:-1">←</button><button class="mini" data-pm="${i}:1">→</button><button class="mini bad" data-pd="${i}">Excluir</button></div>
         </div>`).join('')}</div></div>
     <div class="two">
@@ -200,6 +205,7 @@ function store() {
     if (d.pt) { const p = P[+d.pt]; p.active = p.active === false; setDirty(); return store(); }
     if (d.pm) { const [i, dir] = d.pm.split(':').map(Number); const j = i + dir; if (j < 0 || j >= P.length) return; [P[i], P[j]] = [P[j], P[i]]; setDirty(); return store(); }
     if (d.pd) { if (!confirm(`Excluir "${P[+d.pd].name}"?`)) return; P.splice(+d.pd, 1); setDirty(); return store(); }
+    if (t.id === 'allOff' || t.id === 'allOn') { P.forEach(p => (p.available = t.id === 'allOn')); setDirty(); return store(); }
     if (t.id === 'addCat') { draft.categories.push({ id: uid('cat'), name: 'Nova categoria' }); setDirty(); return store(); }
     if (d.cd) { draft.categories.splice(+d.cd, 1); setDirty(); return store(); }
     if (t.id === 'addCp') { draft.coupons.push({ code: 'NOVO' + Math.floor(Math.random() * 90 + 10), percent: 10, active: true, maxUses: 0, uses: 0 }); setDirty(); return store(); }
@@ -237,7 +243,8 @@ function editPk(p, isNew) {
         <div class="field"><label>Imagem do card (opcional)</label><div class="img-pick">${p.image ? `<img src="${esc(p.image)}" id="pkImgPrev">` : ''}<input type="file" accept="image/*" id="pkImg"><input type="hidden" name="image" value="${esc(p.image || '')}"></div></div>
         <div class="field full"><label>Descrição</label><input name="description" value="${esc(p.description || '')}"></div>
         <div class="field full"><label>Vantagens — uma por linha</label><textarea name="perks" rows="4">${esc((p.perks || []).join('\n'))}</textarea></div>
-        <label class="toggle full"><input type="checkbox" name="active" ${p.active !== false ? 'checked' : ''}> Visível na loja</label>
+        <label class="toggle"><input type="checkbox" name="active" ${p.active !== false ? 'checked' : ''}> Visível na loja</label>
+        <label class="toggle"><input type="checkbox" name="available" ${p.available !== false ? 'checked' : ''}> Disponível para compra (desmarcado = "Produto indisponível")</label>
       </div>
       <div class="panel" style="margin:6px 0 0"><h3>Entrega automática no servidor</h3>
         <p class="help">O que o resource <b>cohab2_loja</b> executa na conta do jogador quando o pagamento é aprovado. Use {id} nos comandos para o ID do jogador.</p>
@@ -268,7 +275,7 @@ function editPk(p, isNew) {
     Object.assign(p, {
       name: f.name.trim(), id: f.id.trim(), price: Number(f.price), oldPrice: f.oldPrice ? Number(f.oldPrice) : null,
       category: f.category, tier: f.tier, badge: f.badge.trim(), emblem: f.emblem.trim(), stock: f.stock === '' ? '' : Number(f.stock),
-      image: f.image, description: f.description.trim(), perks: f.perks.split('\n').map(x => x.trim()).filter(Boolean), active: !!f.active, actions,
+      image: f.image, description: f.description.trim(), perks: f.perks.split('\n').map(x => x.trim()).filter(Boolean), active: !!f.active, available: !!f.available, actions,
     });
     closeModal(); setDirty(); store(); toast('Pacote atualizado — lembre de publicar');
   };

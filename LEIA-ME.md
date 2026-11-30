@@ -10,6 +10,11 @@ Tudo em um só projeto, sem `npm install` (Node 18+ puro):
 
 ---
 
+## GitHub Pages × Square Cloud
+
+- **GitHub Pages** (`emersonaraujodefreitas.github.io/cohab2`) mostra só a **vitrine**: início, regras e loja, usando os dados de `public/demo.json`. Lá não funcionam painel, Pix nem entrega no FiveM, porque o Pages não roda servidor.
+- **Square Cloud** roda o `server.js`: painel `/admin`, regras editáveis, pedidos, Pix e entrega automática. É o site "de verdade".
+
 ## 1. Subir o site na Square Cloud
 
 1. Envie o **cohab2-squarecloud.zip** em *Nova aplicação → Upload*.

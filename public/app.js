@@ -32,7 +32,7 @@ async function load() {
   }
   const s = D.settings;
   if (s.accent) document.documentElement.style.setProperty('--siren', s.accent);
-  if (s.logo) $$('img[src="/assets/logo.gif"]').forEach(i => (i.src = s.logo));
+  if (s.logo) $$('img[src$="logo.gif"]').forEach(i => (i.src = s.logo));
   $('#brandName').textContent = $('#footName').textContent = s.serverName;
   $('#brandTag').textContent = $('#footTag').textContent = s.tagline;
   $('#footText').textContent = s.footer || '';
@@ -451,11 +451,14 @@ function viewStore(app) {
   if (s.storeOpen === false) return;
   const draw = () => {
     const list = D.packages.filter(p => storeCat === 'all' || p.category === storeCat);
-    $('#pkGrid').innerHTML = list.map((p, i) => `
-      <div class="pk reveal" data-tier="${esc(p.tier || '')}" style="transition-delay:${i * 50}ms">
+    $('#pkGrid').innerHTML = list.map((p, i) => {
+      const soldOut = p.stock !== '' && p.stock != null && +p.stock <= 0;
+      const off = p.available === false || soldOut;
+      return `
+      <div class="pk reveal${off ? ' off' : ''}" data-tier="${esc(p.tier || '')}" style="transition-delay:${i * 50}ms">
         <div class="pk-in">
           ${p.badge ? `<span class="pk-badge">${esc(p.badge)}</span>` : ''}
-          <div class="pk-art"><div class="grid-bg"></div>${p.image ? `<img src="${esc(p.image)}" alt="" loading="lazy">` : `<span class="emblem">${esc(emblem(p))}</span>`}</div>
+          <div class="pk-art${p.image ? ' poster' : ''}"><div class="grid-bg"></div>${p.image ? `<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy">` : `<span class="emblem">${esc(emblem(p))}</span>`}${off ? `<div class="stamp">${ic('ban')}${p.available === false ? 'Produto indisponível' : 'Esgotado'}</div>` : ''}</div>
           <div class="pk-body">
             <span class="pk-tier">${esc((D.categories || []).find(c => c.id === p.category)?.name || '')}</span>
             <h3>${esc(p.name)}</h3>
@@ -463,11 +466,11 @@ function viewStore(app) {
             <ul>${(p.perks || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
             <div class="pk-foot">
               <div class="price">${p.oldPrice ? `<small>${BRL(p.oldPrice)}</small>` : ''}<b>${BRL(p.price).replace('R$', '<sup>R$</sup>')}</b></div>
-              <button class="add" data-add="${esc(p.id)}" ${p.stock !== '' && p.stock != null && +p.stock <= 0 ? 'disabled style="opacity:.4"' : ''}>${p.stock !== '' && p.stock != null && +p.stock <= 0 ? 'Esgotado' : ic('cart') + 'Comprar'}</button>
+              <button class="add" data-add="${esc(p.id)}" ${off ? 'disabled' : ''}>${off ? (p.available === false ? 'Indisponível' : 'Esgotado') : ic('cart') + 'Comprar'}</button>
             </div>
           </div>
         </div>
-      </div>`).join('') || `<div class="empty"><b>Sem pacotes</b>Nenhum pacote nessa categoria.</div>`;
+      </div>`; }).join('') || `<div class="empty"><b>Sem pacotes</b>Nenhum pacote nessa categoria.</div>`;
     observeReveal();
     $$('.pk').forEach(el => {
       el.addEventListener('mousemove', e => {
@@ -486,12 +489,13 @@ function viewStore(app) {
 /* -------------------------------------------------------------- carrinho */
 function saveCart() { store.set('c2_cart', cart); drawCart(); }
 function addToCart(id) {
+  const pk = D.packages.find(p => p.id === id); if (!pk || pk.available === false) return toast('Produto indisponível');
   const it = cart.find(x => x.id === id);
   if (it) it.qty = Math.min(10, it.qty + 1); else cart.push({ id, qty: 1 });
   saveCart(); toast('Adicionado ao carrinho');
   const b = $('#cartBtn'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump');
 }
-function cartItems() { return cart.map(c => ({ ...c, p: D.packages.find(p => p.id === c.id) })).filter(c => c.p); }
+function cartItems() { return cart.map(c => ({ ...c, p: D.packages.find(p => p.id === c.id) })).filter(c => c.p && c.p.available !== false); }
 let coupon = null;
 function cartTotals() {
   const items = cartItems();
@@ -753,7 +757,7 @@ $('#palInput').addEventListener('input', e => drawPalette(e.target.value));
 $('#cartBtn').onclick = openDrawer;
 $('#burger').onclick = () => document.body.classList.toggle('menu-open');
 
-load().then(() => { drawCart(); router(); setTimeout(() => $('#boot').classList.add('off'), 350); }).catch(err => { $('#app').innerHTML = `<div class="wrap page-head"><div class="empty"><b>Erro ao carregar</b>${esc(err.message)}</div></div>`; });
+load().then(() => { cart = cart.filter(c => D.packages.some(p => p.id === c.id && p.available !== false)); store.set('c2_cart', cart); drawCart(); router(); setTimeout(() => $('#boot').classList.add('off'), 350); }).catch(err => { $('#app').innerHTML = `<div class="wrap page-head"><div class="empty"><b>Erro ao carregar</b>${esc(err.message)}</div></div>`; });
 // atualiza status do servidor a cada minuto
 setInterval(async () => { if (DEMO) return; try { D.status = await (await fetch('/api/status')).json(); } catch {} }, 60e3);
 })();

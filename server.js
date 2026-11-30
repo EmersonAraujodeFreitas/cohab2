@@ -239,6 +239,7 @@ async function route(req, res) {
       const pk = db.packages.find(x => x.id === it.id && x.active !== false);
       const qty = Math.max(1, Math.min(10, parseInt(it.qty) || 1));
       if (!pk) return send(res, 400, { error: 'Pacote indisponível.' });
+      if (pk.available === false) return send(res, 400, { error: `Produto indisponível: ${pk.name}` });
       if (pk.stock != null && pk.stock !== '' && Number(pk.stock) < qty) return send(res, 400, { error: `Sem estoque: ${pk.name}` });
       items.push({ id: pk.id, name: pk.name, price: money(pk.price), qty });
     }
