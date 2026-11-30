@@ -9,6 +9,14 @@ const dt = ts => ts ? new Date(ts).toLocaleString('pt-BR', { day: '2-digit', mon
 const uid = p => p + Math.random().toString(36).slice(2, 8);
 const clone = o => JSON.parse(JSON.stringify(o));
 const COLORS = ['#0455A1', '#00A88E', '#EE372F', '#FFD400', '#9B3894', '#CA016B', '#9E9E93', '#049FC3', '#F68368', '#27d17f'];
+const BASES = { '': 'Escolha a base...', creative: 'Creative', vrpex: 'vRPex (vRP clássico)', qbcore: 'QBCore', esx: 'ESX', custom: 'Personalizada (outra base)' };
+const BASE_HELP = {
+  creative: 'O jogador informa o passaporte. VIP usa vRP.SetPermission, dinheiro vai pro banco, carro pra tabela vehicles.',
+  vrpex: 'O jogador informa o passaporte (user_id). VIP usa addUserGroup, carro pra vrp_user_vehicles.',
+  qbcore: 'O jogador informa o citizenid (aparece com /meuid). VIP usa permissão do QBCore, carro pra player_vehicles.',
+  esx: 'O jogador informa o identifier (aparece com /meuid). Para VIP use a entrega do tipo Comando.',
+  custom: 'Preencha as funções em Config.Custom no config.lua do resource.',
+};
 const SEVS = { auto: 'Automática (pelas punições)', info: 'Orientação', leve: 'Advertência', media: 'Suspensão', ban: 'Banimento' };
 const SEVC = { info: '#2f6bff', leve: '#ffae2b', media: '#ff7a1a', ban: '#ff2a2a' };
 const ACTIONS = {
@@ -66,7 +74,7 @@ async function ghApi(url, method, body) {
   if (url === '/api/admin/sections') { GH.site.sections = body.sections; S().rulesUpdatedAt = Date.now(); S().rulesUpdatedBy = GH.user + (body.note ? ' · ' + body.note : ''); await ghSave('Regras: ' + (body.note || 'atualização')); return { ok: true }; }
   if (url === '/api/admin/store') { if (body.packages) GH.site.packages = body.packages; if (body.categories) GH.site.categories = body.categories; await ghSave('Loja atualizada'); return { ok: true }; }
   if (url === '/api/admin/settings') {
-    const keys = ['serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'heroStats', 'fivemCode'];
+    const keys = ['serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'heroStats', 'fivemCode', 'storeUrl', 'framework'];
     for (const k of keys) if (k in body) S()[k] = body[k];
     await ghSave('Configurações do site'); return { ok: true };
   }
@@ -465,10 +473,16 @@ function fivem() {
       <div class="kpi"><small>Jogadores</small><b>${st.online ? st.players + '/' + st.maxPlayers : '-'}</b><span>informado pelo servidor</span></div>
       <div class="kpi"><small>Fila de entrega</small><b>${D.orders.filter(o => o.status === 'paid').length}</b><span>pedidos pagos aguardando</span></div>
     </div>
+    <form class="panel" id="baseF"><h3>Base do servidor</h3>
+      <p class="help">Escolha a base da cidade. O resource lê essa escolha sozinho (deixe <b>Config.Framework = 'painel'</b> no config.lua). Trocou de base? É só mudar aqui.</p>
+      <div class="form-grid"><div class="field"><label>Base</label><select name="framework">${Object.entries(BASES).map(([k, v]) => `<option value="${k}" ${(s.framework || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+      <div class="field"><label>&nbsp;</label><button class="btn sm">Salvar base</button></div></div>
+      <p class="help" id="baseHelp" style="margin:10px 0 0">${esc(BASE_HELP[s.framework] || 'Nenhuma base escolhida: as entregas ficam pausadas até você escolher.')}${st.base ? ` · O servidor está usando: <b>${esc(BASES[st.base] || st.base)}</b>` : ''}</p>
+    </form>
     <form class="panel" id="tstF"><h3>Enviar entrega de teste</h3>
       <p class="help">Entre na cidade, informe o seu ID e escolha um pacote. O pedido vai direto pra fila do servidor, sem pagamento. Em até ${30} segundos deve cair no jogo e aparecer como "Entregue" em Pedidos.</p>
       <div class="form-grid">
-        <div class="field"><label>ID (passaporte) do jogador</label><input name="gameId" inputmode="numeric" required placeholder="ex.: 1"></div>
+        <div class="field"><label>ID / código do jogador (veja com /meuid)</label><input name="gameId" required placeholder="ex.: 1"></div>
         <div class="field"><label>Pacote</label><select name="packageId">${D.packages.map(p => `<option value="${esc(p.id)}" ${p.id === 'teste-entrega' ? 'selected' : ''}>${esc(p.name)}${p.active === false ? ' (oculto)' : ''}</option>`).join('')}</select></div>
       </div>
       <div style="display:flex;gap:8px;margin-top:14px;align-items:center;flex-wrap:wrap"><button class="btn sm">Enviar teste</button><span id="tstOut" class="help" style="margin:0"></span></div>
@@ -478,7 +492,7 @@ function fivem() {
     <div class="panel"><h3>config.lua</h3><p class="help">Arquivo <b>resources/cohab2_loja/config.lua</b> no servidor FiveM:</p>
 <div class="code">Config.ApiUrl      = 'http://127.0.0.1:3000'  -- mesma VPS; se for outra máquina use ${esc(url)}
 Config.ApiKey      = '${esc(s.fivemApiKey)}'
-Config.Framework   = 'creative'
+Config.Framework   = 'painel'  -- usa a base escolhida acima
 Config.PollSeconds = 30</div></div>
     <div class="panel"><h3>Como funciona</h3>
       <ol style="margin:0;padding-left:20px;color:#cfd3dc;display:grid;gap:8px">
@@ -488,6 +502,11 @@ Config.PollSeconds = 30</div></div>
         <li>Se estiver offline, o pedido fica <b>Aguardando jogador</b> e é entregue assim que ele entrar.</li>
         <li>O resource confirma em <span class="mono">/api/fivem/ack</span> e o site mostra "Entregue" para o comprador.</li>
       </ol></div>`;
+  $('#baseF [name=framework]').onchange = e => { $('#baseHelp').textContent = BASE_HELP[e.target.value] || 'Nenhuma base escolhida: as entregas ficam pausadas até você escolher.'; };
+  $('#baseF').onsubmit = async e => {
+    e.preventDefault();
+    try { await api('/api/admin/settings', 'PUT', { framework: e.target.framework.value }); await reload(); toast('Base salva. O servidor FiveM usa a nova base em até 30 segundos.'); fivem(); } catch (err) { toast(err.message, 1); }
+  };
   $('#tstF').onsubmit = async e => {
     e.preventDefault();
     const b = Object.fromEntries(new FormData(e.target));
@@ -522,7 +541,16 @@ function fivemGh() {
       <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button type="button" class="btn ghost sm" id="fvTest">Testar conexão</button><button class="btn sm">Salvar e publicar</button></div>
       <div id="fvOut" style="margin-top:14px"></div>
     </form>
+    <form class="panel" id="baseGh"><h3>Base do servidor</h3>
+      <p class="help">Escolha agora e ela já vai junto quando o site for para a VPS.</p>
+      <div class="form-grid"><div class="field"><label>Base</label><select name="framework">${Object.entries(BASES).map(([k, v]) => `<option value="${k}" ${(s.framework || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+      <div class="field"><label>&nbsp;</label><button class="btn sm">Salvar base</button></div></div>
+      <p class="help" style="margin:10px 0 0">${esc(BASE_HELP[s.framework] || 'Nenhuma base escolhida ainda.')}</p></form>
     <div class="panel"><h3>Entrega automática das compras</h3><p class="help" style="margin:0">O resource <b>cohab2_loja</b> (pasta <b>fivem/</b> do repositório) entrega VIP, dinheiro, itens e carros direto na conta do jogador. Ele precisa do servidor do site rodando para receber os pedidos pagos. Quando quiser ativar as vendas automáticas, é só colocar o site num host com Node.js.</p></div>`;
+  $('#baseGh').onsubmit = async e => {
+    e.preventDefault();
+    try { await api('/api/admin/settings', 'PUT', { framework: e.target.framework.value }); await reload(); toast('Base salva.'); fivemGh(); } catch (err) { toast(err.message, 1); }
+  };
   const out = $('#fvOut');
   const test = async () => {
     const code = $('#fvF [name=fivemCode]').value.trim();
@@ -563,6 +591,7 @@ function settings() {
     <div class="panel"><h3>Loja e pagamento</h3><div class="form-grid">
       <label class="toggle full"><input type="checkbox" name="storeOpen" ${s.storeOpen !== false ? 'checked' : ''}> Loja aberta</label>
       ${f('storeNotice', 'Texto do topo da loja', '', 1)}
+      ${f('storeUrl', 'Link do canal de compras/ticket no Discord (o botão "Comprar no Discord" abre aqui)', 'https://discord.com/channels/ID_DO_SERVIDOR/ID_DO_CANAL', 1)}
       ${MODE === 'github' ? '' : `<div class="field full"><label>Access Token do Mercado Pago (produção) ${s.mpConfigured ? '· <span style="color:var(--ok)">configurado</span>' : ''}</label><input name="mpAccessToken" type="password" placeholder="${s.mpConfigured ? '•••••••• (deixe vazio para manter)' : 'APP_USR-...'}" autocomplete="off"><small style="color:var(--dim)">Mercado Pago → Suas integrações → Credenciais de produção. Com o token, o Pix é gerado e aprovado automaticamente.</small></div>
       ${s.mpConfigured ? `<label class="toggle full"><input type="checkbox" id="mpRemove"> Remover token (voltar ao modo manual)</label>` : ''}
       ${f('manualPixKey', 'Chave Pix (modo manual, sem token)')}${f('manualPixInstructions', 'Instrução do modo manual')}`}

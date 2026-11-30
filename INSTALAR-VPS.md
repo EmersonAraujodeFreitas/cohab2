@@ -1,6 +1,6 @@
 # COHAB 2 · Instalar a loja na VPS e testar a entrega no jogo
 
-Com o site rodando na VPS, a loja vende com Pix e o resource `cohab2_loja` entrega a compra direto na conta do jogador (base **Creative**).
+Com o site rodando na VPS, a loja vende com Pix e o resource `cohab2_loja` entrega a compra direto na conta do jogador. Funciona com **Creative, vRPex, QBCore, ESX** ou outra base (personalizada): você escolhe no painel.
 
 ## 1. Subir o site na VPS
 
@@ -25,9 +25,11 @@ sudo bash instalar.sh loja.seudominio.com.br
 5. Para ligar sozinho quando a VPS reiniciar: Agendador de Tarefas → Criar tarefa → Disparador "Ao iniciar o sistema" → Ação: o `.bat`.
 
 ## 2. Configurar no painel (`/admin`)
-1. **Configurações**: confira textos, links e cole o Access Token do Mercado Pago (Pix automático). Sem token, a staff aprova os pedidos na mão em **Pedidos**.
-2. **Integração FiveM**: copie a **chave da API**.
-3. **Loja e pacotes**: em cada pacote, abra **Editar → Entrega automática** e coloque o que ele entrega:
+1. **Integração FiveM → Base do servidor**: escolha a sua base. Enquanto não escolher, as entregas ficam pausadas.
+2. **Configurações**: confira textos, links e cole o Access Token do Mercado Pago (Pix automático). Sem token, a staff aprova os pedidos na mão em **Pedidos**.
+3. **Integração FiveM**: copie a **chave da API**.
+4. **Configurações → Link do canal de compras**: cole o link do canal de ticket/loja do Discord (clique com o botão direito no canal → Copiar link). Sem ele, o botão abre o convite, que cai no canal padrão (ex.: rules).
+5. **Loja e pacotes**: em cada pacote, abra **Editar → Entrega automática** e coloque o que ele entrega:
    - Dinheiro (banco): valor, ex. `500000`
    - Item: nome do item igual ao da sua base + quantidade
    - Veículo: nome de spawn do carro
@@ -39,14 +41,16 @@ sudo bash instalar.sh loja.seudominio.com.br
 2. Em `config.lua`:
    - `Config.ApiUrl = 'http://127.0.0.1:3000'` (site na mesma VPS) ou o domínio do site
    - `Config.ApiKey = '...'` (a chave do painel)
-   - `Config.Framework = 'creative'`
-3. No `server.cfg`, depois do `vrp` e do `oxmysql`: `ensure cohab2_loja`
-4. Reinicie. No console deve aparecer: `[cohab2_loja] v1.0.0 iniciado · creative`
+   - `Config.Framework = 'painel'` (usa a base escolhida no painel; ou force `'creative'`, `'vrpex'`, `'qbcore'`, `'esx'`, `'custom'`)
+3. No `server.cfg`, depois da base (`vrp`, `qb-core` ou `es_extended`) e do `oxmysql`: `ensure cohab2_loja`
+4. Reinicie. No console deve aparecer `[cohab2_loja] v1.1.0 iniciado` e, em até 30 segundos, `Base em uso: <sua base>`.
 5. No painel → **Integração FiveM**, o status muda para **Conectado** em até 1 minuto.
 
 ## 4. Confirmar que chega no jogo (passo a passo)
 
-**Teste rápido no console (sem o site):** entre na cidade e, no console do servidor/txAdmin, rode com o seu passaporte:
+**Qual é o meu ID?** Dentro da cidade digite **/meuid**. Na Creative/vRPex é o passaporte; no QBCore é o citizenid; no ESX é o identifier. É esse código que o jogador digita na loja.
+
+**Teste rápido no console:** entre na cidade e, no console do servidor/txAdmin, rode com o seu ID:
 
 ```
 cohab2_teste 1 money 1000
@@ -55,7 +59,7 @@ cohab2_teste 1 vehicle <modelo>
 cohab2_teste 1 group <Permissao> 1
 ```
 
-Cada linha deve responder `OK` e a coisa aparecer no jogo. Se der `FALHOU`, o console mostra o motivo (normalmente nome de item/permissão errado ou função com outro nome na sua versão da Creative).
+Cada linha deve responder `OK` e a coisa aparecer no jogo. Se der `FALHOU`, o console mostra o motivo (normalmente nome de item/permissão errado ou função com outro nome na sua versão da base).
 
 **Teste completo (site → jogo):**
 1. Painel → **Integração FiveM → Enviar entrega de teste**: seu ID + pacote **Teste de Entrega** (R$ 1.000 no banco).
@@ -70,7 +74,8 @@ Cada linha deve responder `OK` e a coisa aparecer no jogo. Se der `FALHOU`, o co
 |---|---|
 | Console: `Chave da API inválida` | Copie de novo a chave do painel para o `config.lua` |
 | Console: `Sem resposta do site` | Confira `Config.ApiUrl` e se o site está no ar |
-| Pedido fica "Aguardando o jogador" com você online | O ID informado não é o seu passaporte |
+| Console: `Escolha a base do servidor no painel` | Escolha a base em Integração FiveM |
+| Pedido fica "Aguardando o jogador" com você online | O ID informado não é o seu. Confira com /meuid |
 | Pedido com "Erro" | Abra o pedido no painel: o motivo está no histórico |
 | Carro não aparece na garagem | Ajuste `Config.Creative.vehicleSql` para as colunas da sua tabela `vehicles` |
 | Sem aviso na tela | Ajuste `Config.Creative.notify` para a versão do seu Notify |

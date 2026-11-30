@@ -18,7 +18,9 @@
   "footer": "Site produzido por Delmondes Store",
   "heroStats": true,
   "fivemCode": "k5xrpv",
-  "emblem": "assets/emblema.png"
+  "emblem": "assets/emblema.png",
+  "framework": "",
+  "storeUrl": ""
  },
  "sections": [
   {

@@ -10,7 +10,7 @@ Tudo em um só projeto, sem `npm install` (Node 18+ puro):
 
 ---
 
-> **Loja com entrega no jogo (VPS + Creative):** siga o guia [INSTALAR-VPS.md](INSTALAR-VPS.md).
+> **Loja com entrega no jogo (VPS, base Creative, vRPex, QBCore, ESX ou outra):** siga o guia [INSTALAR-VPS.md](INSTALAR-VPS.md).
 
 ## Painel administrativo no GitHub Pages
 
@@ -57,7 +57,7 @@ Sem o token, a loja funciona em **modo manual**: mostra sua chave Pix e a staff 
 2. Edite `config.lua`:
    - `Config.ApiUrl` → endereço do site
    - `Config.ApiKey` → chave em **Painel → Integração FiveM**
-   - `Config.Framework` → `creative` (ou `vrpex`) (outras bases: `custom`, implementando as funções no próprio config)
+   - `Config.Framework` → `painel` (a base é escolhida no painel do site) (outras bases: `custom`, implementando as funções no próprio config)
 3. No `server.cfg`: `ensure cohab2_loja` (depois do `vrp` e do `oxmysql`).
 4. Se a base não for vRP/Creative, apague a linha `@vrp/lib/utils.lua` do `fxmanifest.lua`.
 

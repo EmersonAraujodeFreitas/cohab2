@@ -1,87 +1,170 @@
 --[[ =====================================================================
-  COHAB 2 — cohab2_loja
-  Busca no site as compras pagas e entrega na conta do jogador (pelo ID).
-  · Jogador offline  → fica aguardando e é entregue quando ele entrar.
-  · Cada entrega é registrada localmente (KVP) para nunca entregar 2x,
+  COHAB 2 · cohab2_loja
+  Busca no site as compras pagas e entrega na conta do jogador.
+  · A base (Creative, vRPex, QBCore, ESX ou personalizada) é escolhida no
+    painel do site (ou forçada no config.lua).
+  · Jogador offline: fica aguardando e é entregue quando ele entrar.
+  · Cada entrega fica registrada aqui (KVP) pra nunca entregar 2 vezes,
     mesmo se a internet cair entre a entrega e a confirmação.
 ===================================================================== ]]
-local VERSION = '1.0.0'
-local vRP
+local VERSION = '1.1.0'
+local ACTIVE = nil              -- base em uso: creative | vrpex | qbcore | esx | custom
+local vRP, QBCore, ESX
 
 local function log(...) if Config.Debug then print('^3[cohab2_loja]^7', ...) end end
 local function warn(...) print('^1[cohab2_loja]^7', ...) end
+local NOMES = { creative = 'Creative', vrpex = 'vRPex', qbcore = 'QBCore', esx = 'ESX', custom = 'Personalizada' }
 
--- ------------------------------------------------------------ framework
-CreateThread(function()
-  if Config.Framework == 'vrpex' or Config.Framework == 'creative' then
-    local ok, Proxy = pcall(function() return module('vrp', 'lib/Proxy') end)
-    if ok and Proxy then vRP = Proxy.getInterface('vRP') else warn('Não encontrei o vRP. Confira Config.Framework e a linha @vrp/lib/utils.lua no fxmanifest.') end
+-- ------------------------------------------------------------ carrega a base escolhida
+local function loadVrp()
+  if vRP then return true end
+  if GetResourceState('vrp') ~= 'started' then return false, 'resource "vrp" não está iniciado' end
+  if not module then
+    local code = LoadResourceFile('vrp', 'lib/utils.lua')
+    if not code then return false, 'não achei vrp/lib/utils.lua' end
+    local fn, err = load(code, '@vrp/lib/utils.lua')
+    if not fn then return false, err end
+    local ok, e = pcall(fn); if not ok then return false, e end
   end
-end)
+  local ok, Proxy = pcall(function() return module('vrp', 'lib/Proxy') end)
+  if not ok or not Proxy then return false, 'não consegui carregar o Proxy do vRP' end
+  vRP = Proxy.getInterface('vRP')
+  return true
+end
 
+local function ensureBase(name)
+  if name == 'creative' or name == 'vrpex' then return loadVrp() end
+  if name == 'qbcore' then
+    if QBCore then return true end
+    local ok, obj = pcall(function() return exports['qb-core']:GetCoreObject() end)
+    if ok and obj then QBCore = obj return true end
+    return false, 'não achei o qb-core'
+  end
+  if name == 'esx' then
+    if ESX then return true end
+    local ok, obj = pcall(function() return exports['es_extended']:getSharedObject() end)
+    if ok and obj then ESX = obj return true end
+    return false, 'não achei o es_extended'
+  end
+  if name == 'custom' then return true end
+  return false, 'base desconhecida: ' .. tostring(name)
+end
+
+local function setBase(name)
+  if not name or name == '' then return false end
+  if ACTIVE == name then return true end
+  local ok, err = ensureBase(name)
+  if not ok then warn(('Não consegui usar a base %s: %s'):format(NOMES[name] or name, tostring(err))) return false end
+  ACTIVE = name
+  print(('^2[cohab2_loja]^7 Base em uso: %s'):format(NOMES[name] or name))
+  return true
+end
+
+-- ------------------------------------------------------------ utilidades
 local function sql(query, params)
   if GetResourceState('oxmysql') ~= 'started' then return false, 'oxmysql não iniciado' end
   local ok, err = pcall(function() return exports.oxmysql:insert_async(query, params) end)
-  return ok, err
+  if not ok then return false, err end
+  return true
 end
-
-local F = {}
-F.vrpex = {
-  getSource = function(id) return vRP.getUserSource(id) end,
-  money     = function(id, src, v) vRP.giveBankMoney(id, v) return true end,
-  item      = function(id, src, item, n) vRP.giveInventoryItem(id, item, n, true) return true end,
-  vehicle   = function(id, src, model)
-    local t = Config.VehicleTable.vrpex
-    return sql(('INSERT IGNORE INTO %s (%s, %s) VALUES (?, ?)'):format(t.table, t.idColumn, t.modelColumn), { id, model })
-  end,
-  group     = function(id, src, g) vRP.addUserGroup(id, g) return true end,
-  ungroup   = function(id, g) vRP.removeUserGroup(id, g) return true end,
-  notify    = function(src, msg) TriggerClientEvent('Notify', src, 'sucesso', msg, 10000) end,
-}
 local function randomPlate()
   local chars, p = 'ABCDEFGHJKLMNPQRSTUVWXYZ', ''
   for i = 1, 8 do
-    if i == 1 or i == 2 or i == 6 or i == 7 or i == 8 then local n = math.random(1, #chars) p = p .. chars:sub(n, n)
+    if i <= 2 or i >= 6 then local n = math.random(1, #chars) p = p .. chars:sub(n, n)
     else p = p .. tostring(math.random(0, 9)) end
   end
   return p
 end
+local function idFor(raw)
+  if ACTIVE == 'creative' or ACTIVE == 'vrpex' then return tonumber(raw) end
+  return tostring(raw)
+end
+
+-- ------------------------------------------------------------ funções de cada base
+local F = {}
 
 F.creative = {
   getSource = function(id) return vRP.Source(id) end,
+  myId      = function(src) return vRP.Passport(src) end,
   money     = function(id, src, v) vRP.GiveBank(id, v) return true end,
   item      = function(id, src, item, n) vRP.GenerateItem(id, item, n, true) return true end,
   vehicle   = function(id, src, model)
     local C = Config.Creative
-    local plate
     local okPlate, gen = pcall(function() return vRP.GeneratePlate() end)
-    plate = (okPlate and gen) or randomPlate()
-    -- 1º: query pronta da base Creative
-    local ok = pcall(function()
-      vRP.Query(C.vehicleQuery, { Passport = id, vehicle = model, plate = plate, work = 'false', tax = os.time() })
-    end)
+    local plate = (okPlate and gen) or randomPlate()
+    local ok = pcall(function() vRP.Query(C.vehicleQuery, { Passport = id, vehicle = model, plate = plate, work = 'false', tax = os.time() }) end)
     if ok then return true end
-    -- 2º: SQL direto pelo oxmysql
     return sql(C.vehicleSql, { id, model, plate, 'false', os.time() })
   end,
   group     = function(id, src, g) vRP.SetPermission(id, g, Config.Creative.groupLevel or 1) return true end,
   ungroup   = function(id, g) vRP.RemovePermission(id, g) return true end,
   notify    = function(src, msg) Config.Creative.notify(src, msg) end,
 }
-F.custom = Config.Custom
-local function fw() return F[Config.Framework] or F.custom end
 
--- ------------------------------------------------------------ controle local (KVP)
+F.vrpex = {
+  getSource = function(id) return vRP.getUserSource(id) end,
+  myId      = function(src) return vRP.getUserId(src) end,
+  money     = function(id, src, v) vRP.giveBankMoney(id, v) return true end,
+  item      = function(id, src, item, n) vRP.giveInventoryItem(id, item, n, true) return true end,
+  vehicle   = function(id, src, model)
+    local t = Config.Vrpex
+    return sql(('INSERT IGNORE INTO %s (%s, %s) VALUES (?, ?)'):format(t.vehicleTable, t.idColumn, t.modelColumn), { id, model })
+  end,
+  group     = function(id, src, g) vRP.addUserGroup(id, g) return true end,
+  ungroup   = function(id, g) vRP.removeUserGroup(id, g) return true end,
+  notify    = function(src, msg) Config.Vrpex.notify(src, msg) end,
+}
+
+F.qbcore = {
+  getSource = function(cid) local P = QBCore.Functions.GetPlayerByCitizenId(cid) return P and P.PlayerData.source end,
+  myId      = function(src) local P = QBCore.Functions.GetPlayer(src) return P and P.PlayerData.citizenid end,
+  money     = function(cid, src, v) local P = QBCore.Functions.GetPlayer(src) return P.Functions.AddMoney('bank', v, 'loja-cohab2') ~= false end,
+  item      = function(cid, src, item, n)
+    local P = QBCore.Functions.GetPlayer(src)
+    local ok = P.Functions.AddItem(item, n)
+    if ok and QBCore.Shared.Items[item] then TriggerClientEvent('inventory:client:ItemBox', src, QBCore.Shared.Items[item], 'add', n) end
+    return ok ~= false
+  end,
+  vehicle   = function(cid, src, model)
+    local P = QBCore.Functions.GetPlayer(src)
+    local Q = Config.QBCore
+    return sql(Q.vehicleSql, { P.PlayerData.license, cid, model, GetHashKey(model), '{}', randomPlate(), Q.garage, 1 })
+  end,
+  group     = function(cid, src, g) QBCore.Functions.AddPermission(src, g) return true end,
+  ungroup   = function(cid, g)
+    local P = QBCore.Functions.GetPlayerByCitizenId(cid)
+    if not P then return false end
+    QBCore.Functions.RemovePermission(P.PlayerData.source, g) return true
+  end,
+  notify    = function(src, msg) TriggerClientEvent('QBCore:Notify', src, msg, 'success', 10000) end,
+}
+
+F.esx = {
+  getSource = function(identifier) local x = ESX.GetPlayerFromIdentifier(identifier) return x and x.source end,
+  myId      = function(src) local x = ESX.GetPlayerFromId(src) return x and x.identifier end,
+  money     = function(idf, src, v) ESX.GetPlayerFromId(src).addAccountMoney('bank', v) return true end,
+  item      = function(idf, src, item, n) ESX.GetPlayerFromId(src).addInventoryItem(item, n) return true end,
+  vehicle   = function(idf, src, model)
+    local plate = randomPlate()
+    local props = json.encode({ model = GetHashKey(model), plate = plate })
+    return sql(Config.ESX.vehicleSql, { idf, plate, props })
+  end,
+  group     = function() return false, 'no ESX use a entrega do tipo "comando" para VIP' end,
+  ungroup   = function() return false end,
+  notify    = function(src, msg) TriggerClientEvent('esx:showNotification', src, msg) end,
+}
+
+F.custom = Config.Custom
+local function fw() return F[ACTIVE] or F.custom end
+
+-- ------------------------------------------------------------ VIPs com prazo (KVP)
 local function kvpGet(k) local v = GetResourceKvpString(k) return v and json.decode(v) or nil end
 local function kvpSet(k, v) SetResourceKvp(k, json.encode(v)) end
-
--- VIPs com prazo: { {id=, group=, exp=os.time()} }
 local function addExpiry(id, group, days)
   if not days or days <= 0 then return end
-  local list = kvpGet('c2_vips') or {}
-  local now = os.time()
+  local list, now = kvpGet('c2_vips') or {}, os.time()
   local base = now
-  for _, v in ipairs(list) do if v.id == id and v.group == group and v.exp > now then base = v.exp end end -- renova somando
+  for _, v in ipairs(list) do if v.id == id and v.group == group and v.exp > now then base = v.exp end end
   for i = #list, 1, -1 do if list[i].id == id and list[i].group == group then table.remove(list, i) end end
   list[#list + 1] = { id = id, group = group, exp = base + days * 86400 }
   kvpSet('c2_vips', list)
@@ -89,22 +172,25 @@ end
 CreateThread(function()
   while true do
     Wait(10 * 60 * 1000)
-    local list, keep, now = kvpGet('c2_vips') or {}, {}, os.time()
-    for _, v in ipairs(list) do
-      if v.exp <= now then
-        local ok = pcall(fw().ungroup, v.id, v.group)
-        print(('[cohab2_loja] VIP %s do ID %s venceu%s'):format(v.group, v.id, ok and '' or ' (falha ao remover)'))
-      else keep[#keep + 1] = v end
+    if ACTIVE then
+      local list, keep, now = kvpGet('c2_vips') or {}, {}, os.time()
+      for _, v in ipairs(list) do
+        if v.exp <= now then
+          local ok, res = pcall(fw().ungroup, v.id, v.group)
+          if ok and res ~= false then print(('[cohab2_loja] VIP %s do ID %s venceu e foi removido'):format(v.group, tostring(v.id)))
+          else keep[#keep + 1] = v end -- tenta de novo depois (ex.: jogador offline no QBCore)
+        else keep[#keep + 1] = v end
+      end
+      kvpSet('c2_vips', keep)
     end
-    kvpSet('c2_vips', keep)
   end
 end)
 
--- ------------------------------------------------------------ HTTP
+-- ------------------------------------------------------------ comunicação com o site
 local function http(method, path, body, cb)
   PerformHttpRequest(Config.ApiUrl .. path, function(status, text)
-    local data = text and text ~= '' and json.decode(text) or nil
-    cb(status, data)
+    local ok, data = pcall(function() return text and text ~= '' and json.decode(text) or nil end)
+    cb(status, ok and data or nil)
   end, method, body and json.encode(body) or '', { ['Content-Type'] = 'application/json', ['X-Api-Key'] = Config.ApiKey })
 end
 local function ack(orderId, status, message)
@@ -119,9 +205,9 @@ local function runAction(f, id, src, a)
   elseif a.type == 'item' then return f.item(id, src, tostring(a.value), tonumber(a.amount) or 1)
   elseif a.type == 'vehicle' then return f.vehicle(id, src, tostring(a.value))
   elseif a.type == 'group' then
-    local ok = f.group(id, src, tostring(a.value))
+    local ok, err = f.group(id, src, tostring(a.value))
     if ok then addExpiry(id, tostring(a.value), tonumber(a.days) or 0) end
-    return ok
+    return ok, err
   elseif a.type == 'command' then
     local cmd = tostring(a.value):gsub('{id}', tostring(id)):gsub('{source}', tostring(src or 0))
     ExecuteCommand(cmd)
@@ -136,7 +222,7 @@ local function deliver(d)
   if GetResourceKvpInt(key) == 1 then return ack(d.orderId, 'delivered', 'já entregue anteriormente') end
 
   local f = fw()
-  local id = tonumber(d.gameId)
+  local id = idFor(d.gameId)
   local ok, src = pcall(f.getSource, id)
   if not ok or not src then
     if not waitingNotified[d.orderId] then waitingNotified[d.orderId] = true ack(d.orderId, 'waiting') end
@@ -146,7 +232,7 @@ local function deliver(d)
   local errors = {}
   for i, a in ipairs(d.actions or {}) do
     local good, res, err = pcall(runAction, f, id, src, a)
-    if not good or res == false then errors[#errors + 1] = ('#%d %s: %s'):format(i, a.type, tostring(err or res)) end
+    if not good or res == false then errors[#errors + 1] = ('#%d %s: %s'):format(i, a.type, tostring(good and err or res)) end
   end
   if #errors > 0 then
     warn(('Pedido %s com erro: %s'):format(d.code, table.concat(errors, ' | ')))
@@ -158,73 +244,97 @@ local function deliver(d)
   local msg = Config.Message:format(d.code)
   pcall(f.notify, src, msg)
   TriggerClientEvent('cohab2_loja:entregue', src, msg)
-  print(('^2[cohab2_loja]^7 Pedido %s entregue ao ID %s'):format(d.code, id))
+  print(('^2[cohab2_loja]^7 Pedido %s entregue ao ID %s'):format(d.code, tostring(id)))
   ack(d.orderId, 'delivered')
 end
 
-local polling = false
+local polling, avisouBase = false, false
 local function poll()
   if polling then return end
   polling = true
   http('GET', '/api/fivem/pending', nil, function(code, data)
     polling = false
     if code ~= 200 or not data then
-      if code == 401 then warn('Chave da API inválida — confira Config.ApiKey') else log('Sem resposta do site (HTTP ' .. tostring(code) .. ')') end
+      if code == 401 then warn('Chave da API inválida. Confira Config.ApiKey') else log('Sem resposta do site (HTTP ' .. tostring(code) .. ')') end
       return
     end
+    local escolhida = (Config.Framework ~= 'painel' and Config.Framework) or data.framework
+    if not escolhida or escolhida == '' then
+      if not avisouBase then avisouBase = true warn('Escolha a base do servidor no painel do site (Integração FiveM). Entregas pausadas até lá.') end
+      return
+    end
+    avisouBase = false
+    if not setBase(escolhida) then return end
     for _, d in ipairs(data.deliveries or {}) do deliver(d) end
   end)
 end
 
 CreateThread(function()
   Wait(5000)
-  print(('^2[cohab2_loja]^7 v%s iniciado · %s · %s'):format(VERSION, Config.Framework, Config.ApiUrl))
+  print(('^2[cohab2_loja]^7 v%s iniciado · base: %s · site: %s'):format(VERSION, Config.Framework == 'painel' and 'escolhida no painel' or (NOMES[Config.Framework] or Config.Framework), Config.ApiUrl))
   while true do poll() Wait(Config.PollSeconds * 1000) end
 end)
 
 -- quando alguém entra, tenta entregar logo (sem esperar o ciclo)
 AddEventHandler('playerJoining', function() SetTimeout(20000, poll) end)
 AddEventHandler('vRP:playerSpawn', function() SetTimeout(5000, poll) end)
+AddEventHandler('QBCore:Server:PlayerLoaded', function() SetTimeout(5000, poll) end)
+AddEventHandler('esx:playerLoaded', function() SetTimeout(5000, poll) end)
 
 -- status do servidor para o site
 CreateThread(function()
   while true do
-    http('POST', '/api/fivem/heartbeat', { players = #GetPlayers(), maxPlayers = GetConvarInt('sv_maxclients', 0), version = VERSION }, function() end)
+    http('POST', '/api/fivem/heartbeat', { players = #GetPlayers(), maxPlayers = GetConvarInt('sv_maxclients', 0), version = VERSION, base = ACTIVE }, function() end)
     Wait(60000)
   end
 end)
 
--- comando de console para forçar uma busca: cohab2_loja
+-- /meuid: mostra pro jogador o código que ele digita na loja do site
+RegisterCommand('meuid', function(src)
+  if src == 0 then return end
+  if not ACTIVE then TriggerClientEvent('chat:addMessage', src, { args = { 'LOJA', 'A loja ainda está carregando. Tente de novo em alguns segundos.' } }) return end
+  local ok, myId = pcall(fw().myId or function() return nil end, src)
+  local msg = (ok and myId) and ('Seu código para a loja do site: ' .. tostring(myId)) or 'Não consegui ler o seu código. Avise a staff.'
+  TriggerClientEvent('chat:addMessage', src, { args = { 'LOJA', msg } })
+  pcall(fw().notify, src, msg)
+end, false)
+
+-- console: força uma busca agora
 RegisterCommand('cohab2_loja', function(src) if src == 0 then print('[cohab2_loja] buscando entregas...') poll() end end, true)
 
---[[ TESTE DE ENTREGA (só pelo console do servidor / txAdmin)
+--[[ TESTE DE ENTREGA (só pelo console do servidor / txAdmin). O jogador precisa estar online.
   cohab2_teste <ID> money 1000
   cohab2_teste <ID> item <nome_do_item> 1
   cohab2_teste <ID> vehicle <modelo>
   cohab2_teste <ID> group <Grupo> 1
   cohab2_teste <ID> command "say teste {id}"
-  O jogador precisa estar online (menos no command).
+  <ID> = passaporte (Creative/vRPex), citizenid (QBCore) ou identifier (ESX). Veja com /meuid.
 ]]
 RegisterCommand('cohab2_teste', function(src, args)
   if src ~= 0 then return end
-  local id, tipo, valor, extra = tonumber(args[1]), args[2], args[3], args[4]
-  if not id or not tipo or not valor then
+  if not ACTIVE then
+    local base = Config.Framework ~= 'painel' and Config.Framework or nil
+    if not base or not setBase(base) then print('^3[cohab2_teste] A base ainda não foi carregada. Escolha a base no painel e aguarde 30 segundos (ou rode cohab2_loja).^7') return end
+  end
+  local rawId, tipo, valor, extra = args[1], args[2], args[3], args[4]
+  if not rawId or not tipo or not valor then
     print('^3uso: cohab2_teste <ID> <money|item|vehicle|group|command> <valor> [quantidade/dias]^7')
     return
   end
+  local id = idFor(rawId)
   local f = fw()
   local okSrc, psrc = pcall(f.getSource, id)
   if (not okSrc or not psrc) and tipo ~= 'command' then
-    print(('^1[cohab2_teste] O ID %s não está online. Entre na cidade e tente de novo.^7'):format(id))
+    print(('^1[cohab2_teste] O ID %s não está online (base %s). Entre na cidade e tente de novo.^7'):format(tostring(rawId), NOMES[ACTIVE] or ACTIVE))
     return
   end
   local a = { type = tipo, value = tipo == 'money' and tonumber(valor) or valor, amount = tonumber(extra) or 1, days = tonumber(extra) or 0 }
   local ok, res, err = pcall(runAction, f, id, psrc, a)
   if ok and res ~= false then
-    print(('^2[cohab2_teste] OK: %s "%s" entregue ao ID %s. Confira no jogo.^7'):format(tipo, valor, id))
+    print(('^2[cohab2_teste] OK: %s "%s" entregue ao ID %s (base %s). Confira no jogo.^7'):format(tipo, valor, tostring(rawId), NOMES[ACTIVE] or ACTIVE))
     if psrc then pcall(f.notify, psrc, 'Teste de entrega da loja: ' .. tipo .. ' ' .. valor) end
   else
-    print(('^1[cohab2_teste] FALHOU: %s^7'):format(tostring(err or res)))
-    print('^1Se a mensagem fala de função "nil", a sua versão da Creative usa outro nome. Mande o erro pro suporte do site.^7')
+    print(('^1[cohab2_teste] FALHOU: %s^7'):format(tostring(ok and err or res)))
+    print('^1Se o erro fala de função "nil", a sua versão da base usa outro nome. Ajuste no config.lua ou use a base Personalizada.^7')
   end
 end, true)

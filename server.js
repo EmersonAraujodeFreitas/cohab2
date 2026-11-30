@@ -125,13 +125,13 @@ function publicSettings() {
     connectUrl: s.connectUrl, instagramUrl: s.instagramUrl, tiktokUrl: s.tiktokUrl, youtubeUrl: s.youtubeUrl,
     announcement: s.announcement, accent: s.accent, logo: s.logo, emblem: s.emblem, storeOpen: s.storeOpen !== false,
     storeNotice: s.storeNotice, rulesUpdatedAt: s.rulesUpdatedAt, rulesUpdatedBy: s.rulesUpdatedBy,
-    footer: s.footer, fivemCode: s.fivemCode, payMode: s.mpAccessToken ? 'pix' : 'manual', heroStats: s.heroStats,
+    footer: s.footer, fivemCode: s.fivemCode, storeUrl: s.storeUrl, framework: s.framework || '', payMode: s.mpAccessToken ? 'pix' : 'manual', heroStats: s.heroStats,
   };
 }
 function serverStatus() {
   const hb = db.heartbeat;
   const online = hb && Date.now() - hb.at < 120e3;
-  return { online: !!online, players: online ? hb.players : 0, maxPlayers: online ? hb.maxPlayers : (hb?.maxPlayers || 0), lastSeen: hb?.at || null };
+  return { online: !!online, players: online ? hb.players : 0, maxPlayers: online ? hb.maxPlayers : (hb?.maxPlayers || 0), lastSeen: hb?.at || null, base: online ? hb.base : '' };
 }
 
 /* ---------------------------------------------------------- Mercado Pago (Pix) */
@@ -237,9 +237,10 @@ async function route(req, res) {
     if (!rateLimit('order:' + ip(req), 8, 10 * 60e3)) return send(res, 429, { error: 'Aguarde alguns minutos para gerar outro pedido.' });
     if (db.settings.storeOpen === false) return send(res, 400, { error: 'A loja está fechada no momento.' });
     const b = await readBody(req);
-    const gameId = clean(b.gameId, 20);
+    const gameId = clean(b.gameId, 60);
     const email = clean(b.email, 120);
-    if (!/^\d{1,10}$/.test(gameId)) return send(res, 400, { error: 'Informe seu ID (passaporte) da cidade, só números.' });
+    const numericId = !['qbcore', 'esx', 'custom'].includes(db.settings.framework);
+    if (numericId ? !/^\d{1,10}$/.test(gameId) : !/^[\w:.\-]{2,60}$/.test(gameId)) return send(res, 400, { error: numericId ? 'Informe seu ID (passaporte) da cidade, só números.' : 'Informe o código que aparece com /meuid dentro da cidade.' });
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return send(res, 400, { error: 'E-mail inválido.' });
     if (!b.accept) return send(res, 400, { error: 'Você precisa aceitar os termos da loja.' });
     const items = [];
@@ -298,7 +299,7 @@ async function route(req, res) {
 
     if (M === 'POST' && p === '/api/fivem/heartbeat') {
       const b = await readBody(req);
-      db.heartbeat = { at: Date.now(), players: Number(b.players) || 0, maxPlayers: Number(b.maxPlayers) || 0, resource: clean(b.version, 20) };
+      db.heartbeat = { at: Date.now(), players: Number(b.players) || 0, maxPlayers: Number(b.maxPlayers) || 0, resource: clean(b.version, 20), base: clean(b.base, 20) };
       saveDb(); return send(res, 200, { ok: true });
     }
     if (M === 'GET' && p === '/api/fivem/pending') {
@@ -309,7 +310,7 @@ async function route(req, res) {
           return Array.from({ length: it.qty }, () => (pk?.actions || [])).flat();
         }),
       }));
-      return send(res, 200, { deliveries: list });
+      return send(res, 200, { deliveries: list, framework: db.settings.framework || '' });
     }
     if (M === 'POST' && p === '/api/fivem/ack') {
       const b = await readBody(req);
@@ -362,7 +363,7 @@ async function route(req, res) {
     }
     if (M === 'PUT' && p === '/api/admin/settings') {
       const b = await readBody(req);
-      const allowed = ['serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'publicUrl', 'manualPixKey', 'manualPixInstructions', 'heroStats', 'fivemCode'];
+      const allowed = ['serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'publicUrl', 'manualPixKey', 'manualPixInstructions', 'heroStats', 'fivemCode', 'storeUrl', 'framework'];
       for (const k of allowed) if (k in b) db.settings[k] = b[k];
       if (b.mpAccessToken) db.settings.mpAccessToken = String(b.mpAccessToken).trim();
       if (b.mpAccessToken === null) db.settings.mpAccessToken = '';
@@ -394,9 +395,9 @@ async function route(req, res) {
     }
     if (M === 'POST' && p === '/api/admin/test-order') {
       const b = await readBody(req);
-      const gameId = clean(b.gameId, 20);
+      const gameId = clean(b.gameId, 60);
       const pk = db.packages.find(x => x.id === b.packageId);
-      if (!/^\d{1,10}$/.test(gameId)) return send(res, 400, { error: 'Informe o ID (passaporte) do jogador.' });
+      if (!/^[\w:.\-]{1,60}$/.test(gameId)) return send(res, 400, { error: 'Informe o ID / código do jogador (veja com /meuid).' });
       if (!pk) return send(res, 400, { error: 'Pacote não encontrado.' });
       if (!(pk.actions || []).length) return send(res, 400, { error: 'Esse pacote não tem nenhuma entrega configurada.' });
       const order = {

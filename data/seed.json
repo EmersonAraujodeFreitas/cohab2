@@ -22,7 +22,9 @@
   "manualPixInstructions": "Envie o comprovante com o código do pedido no ticket do Discord.",
   "heroStats": true,
   "fivemCode": "k5xrpv",
-  "emblem": "assets/emblema.png"
+  "emblem": "assets/emblema.png",
+  "framework": "",
+  "storeUrl": ""
  },
  "categories": [
   {

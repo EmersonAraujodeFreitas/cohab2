@@ -1,15 +1,16 @@
 Config = {}
 
--- Endereço do site. Se o site roda na MESMA VPS do FiveM, use o endereço local (mais rápido):
---   Config.ApiUrl = 'http://127.0.0.1:3000'
--- Se roda em outra máquina, use o domínio: 'https://loja.seudominio.com.br'
+-- Endereço do site. Site na MESMA VPS do FiveM: use o endereço local (mais rápido).
+-- Em outra máquina: o domínio, ex.: 'https://loja.seudominio.com.br'
 Config.ApiUrl      = 'http://127.0.0.1:3000'
 
 -- Chave copiada do painel do site → Integração FiveM
 Config.ApiKey      = 'COLE_A_CHAVE_DO_PAINEL_AQUI'
 
--- 'creative' (Creative v5/v6) | 'vrpex' | 'custom'
-Config.Framework   = 'creative'
+-- Base do servidor:
+--   'painel'   → usa a base escolhida no painel do site (recomendado)
+--   ou force aqui: 'creative' | 'vrpex' | 'qbcore' | 'esx' | 'custom'
+Config.Framework   = 'painel'
 
 Config.PollSeconds = 30     -- de quanto em quanto tempo busca entregas
 Config.Debug       = false  -- true mostra mais detalhes no console
@@ -21,34 +22,47 @@ Config.Message = 'Sua compra %s foi entregue! Obrigado por apoiar a COHAB 2.'
 -- CREATIVE
 ------------------------------------------------------------------------
 Config.Creative = {
-  -- Nível da permissão dada nos pacotes de VIP (vRP.SetPermission(Passaporte, Grupo, Nivel))
-  groupLevel = 1,
-
-  -- Carro na garagem. Primeiro tenta a query pronta da base; se não existir, usa o SQL abaixo (oxmysql).
+  groupLevel   = 1, -- nível da permissão dada nos VIPs: vRP.SetPermission(Passaporte, Grupo, Nivel)
+  -- Carro: tenta a query pronta da base; se não existir, usa o SQL (oxmysql)
   vehicleQuery = 'vehicles/addVehicles',
   vehicleSql   = 'INSERT IGNORE INTO vehicles (Passport, vehicle, plate, work, tax) VALUES (?, ?, ?, ?, ?)',
-
-  -- Aviso na tela (Notify da Creative). A ordem dos parâmetros muda entre versões:
-  --   v5:  TriggerClientEvent('Notify', src, 'verde', msg, 10000)
-  --   v6:  TriggerClientEvent('Notify', src, 'Loja', msg, 'verde', 10000)
-  notify = function(src, msg)
-    TriggerClientEvent('Notify', src, 'verde', msg, 10000)
-  end,
+  -- Aviso na tela. A ordem muda entre versões:
+  --   v5: TriggerClientEvent('Notify', src, 'verde', msg, 10000)
+  --   v6: TriggerClientEvent('Notify', src, 'Loja', msg, 'verde', 10000)
+  notify = function(src, msg) TriggerClientEvent('Notify', src, 'verde', msg, 10000) end,
 }
 
 ------------------------------------------------------------------------
 -- VRPEX (vRP clássico)
 ------------------------------------------------------------------------
-Config.VehicleTable = {
-  vrpex = { table = 'vrp_user_vehicles', idColumn = 'user_id', modelColumn = 'vehicle' },
+Config.Vrpex = {
+  vehicleTable = 'vrp_user_vehicles', idColumn = 'user_id', modelColumn = 'vehicle',
+  notify = function(src, msg) TriggerClientEvent('Notify', src, 'sucesso', msg, 10000) end,
 }
 
 ------------------------------------------------------------------------
--- CUSTOM: outra base? Use Config.Framework = 'custom' e preencha.
--- Cada função recebe o ID (passaporte). Devolva true quando der certo.
+-- QBCORE (o jogador usa o citizenid, que aparece com /meuid)
+------------------------------------------------------------------------
+Config.QBCore = {
+  garage     = 'pillboxgarage',
+  vehicleSql = 'INSERT INTO player_vehicles (license, citizenid, vehicle, hash, mods, plate, garage, state) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+}
+
+------------------------------------------------------------------------
+-- ESX (o jogador usa o identifier, que aparece com /meuid)
+-- VIP no ESX: use a entrega do tipo "comando" no painel.
+------------------------------------------------------------------------
+Config.ESX = {
+  vehicleSql = "INSERT INTO owned_vehicles (owner, plate, vehicle, type, stored) VALUES (?, ?, ?, 'car', 1)",
+}
+
+------------------------------------------------------------------------
+-- PERSONALIZADA: outra base? Escolha "Personalizada" no painel e preencha.
+-- Cada função recebe o ID que o jogador digitou na loja. Devolva true quando der certo.
 ------------------------------------------------------------------------
 Config.Custom = {
-  getSource = function(id) return nil end,
+  getSource = function(id) return nil end,          -- source do jogador online, ou nil
+  myId      = function(src) return nil end,         -- o que o /meuid mostra
   money     = function(id, src, amount) return false end,
   item      = function(id, src, item, amount) return false end,
   vehicle   = function(id, src, model) return false end,

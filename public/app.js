@@ -30,6 +30,7 @@ async function load() {
     const r = await fetch('site.json', { cache: 'no-store' });
     D = await r.json();
     D.status = { online: false, players: 0, maxPlayers: 0 };
+    D.packages = (D.packages || []).filter(p => p.active !== false).map(({ actions, ...p }) => p); // ocultos não aparecem
     document.body.classList.add('static');
   }
   const s = D.settings;
@@ -214,6 +215,12 @@ function viewHome(app) {
   const stopCity = startCity($('#city'));
   const stopTilt = tilt($('#logo3d'), $('#logo3d .face'), 18);
   cleanup = () => { stopCity(); stopTilt(); clearInterval(clkT); };
+}
+function idInfo() {
+  const b = D.settings.framework || 'creative';
+  if (b === 'qbcore') return { label: 'Citizen ID', numeric: false, ph: 'Ex.: ABC12345', help: 'Digite /meuid dentro da cidade pra ver o seu. A compra cai nesse personagem.' };
+  if (b === 'esx') return { label: 'Código do jogador', numeric: false, ph: 'Ex.: char1:abc123...', help: 'Digite /meuid dentro da cidade pra ver o seu. A compra cai nessa conta.' };
+  return { label: 'ID / Passaporte na cidade', numeric: true, ph: 'Ex.: 1234', help: 'É nessa conta que a compra será entregue. Na dúvida, use /meuid na cidade.' };
 }
 function connectHref(u) { return /^https?:/.test(u) ? u : 'fivem://connect/' + u.replace(/^connect\s+/, ''); }
 function countUp() {
@@ -507,7 +514,7 @@ function viewStore(app) {
             <ul>${(p.perks || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
             <div class="pk-foot">
               <div class="price">${p.oldPrice ? `<small>${BRL(p.oldPrice)}</small>` : ''}<b>${BRL(p.price).replace('R$', '<sup>R$</sup>')}</b></div>
-              ${off ? `<button class="add" disabled>${p.available === false ? 'Indisponível' : 'Esgotado'}</button>` : DEMO ? `<a class="add" href="${esc(D.settings.discordUrl || '#')}" target="_blank" rel="noopener">${ic('discord')}Comprar no Discord</a>` : `<button class="add" data-add="${esc(p.id)}">${ic('cart')}Comprar</button>`}
+              ${off ? `<button class="add" disabled>${p.available === false ? 'Indisponível' : 'Esgotado'}</button>` : DEMO ? `<a class="add" href="${esc(D.settings.storeUrl || D.settings.discordUrl || '#')}" target="_blank" rel="noopener">${ic('discord')}Comprar no Discord</a>` : `<button class="add" data-add="${esc(p.id)}">${ic('cart')}Comprar</button>`}
             </div>
           </div>
         </div>
@@ -575,7 +582,7 @@ function openCheckout() {
     <div class="mh"><h3>Identificação</h3><button class="x" data-close-modal>×</button></div>${steps(1)}
     <form class="mb" id="ckForm">
       <div class="row2">
-        <div class="field"><label>ID / Passaporte na cidade *</label><input name="gameId" inputmode="numeric" required placeholder="Ex.: 1234" value="${esc(saved.gameId || '')}"><small>É nessa conta que a compra será entregue.</small></div>
+        <div class="field"><label>${esc(idInfo().label)} *</label><input name="gameId" ${idInfo().numeric ? 'inputmode="numeric"' : ''} required placeholder="${esc(idInfo().ph)}" value="${esc(saved.gameId || '')}"><small>${esc(idInfo().help)}</small></div>
         <div class="field"><label>Nome do personagem</label><input name="name" placeholder="Ex.: Vinicius Kauã" value="${esc(saved.name || '')}"></div>
       </div>
       <div class="row2">
