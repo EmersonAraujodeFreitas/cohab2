@@ -819,3 +819,6 @@ a.add .ic{width:18px;height:18px}
   .evt-d b{font-size:22px}
   .sb{flex-direction:column}
 }
+
+.foot-credit{color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+.foot-credit:hover{color:var(--sodium)}

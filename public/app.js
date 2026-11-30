@@ -48,7 +48,7 @@ async function load() {
   if (s.emblem) $$('img[data-emblem]').forEach(i => (i.src = s.emblem));
   $('#brandName').textContent = $('#footName').textContent = s.serverName;
   $('#brandTag').textContent = $('#footTag').textContent = s.tagline;
-  $('#footText').textContent = s.footer || '';
+  $('#footText').innerHTML = s.footerUrl ? `<a class="foot-credit" href="${esc(s.footerUrl)}" target="_blank" rel="noopener">${esc(s.footer || 'Delmondes Store')}</a>` : esc(s.footer || '');
   if (s.discordUrl && s.discordUrl.length > 20) { $('#ctaDc').hidden = false; $('#ctaBtn').href = s.discordUrl; $('#ctaName').textContent = s.serverName; }
   $('#footLinks').innerHTML = [['Discord', s.discordUrl], ['Instagram', s.instagramUrl], ['TikTok', s.tiktokUrl], ['YouTube', s.youtubeUrl]]
     .filter(x => x[1]).map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${n}</a>`).join('');

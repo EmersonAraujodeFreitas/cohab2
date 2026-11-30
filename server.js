@@ -137,7 +137,7 @@ function publicSettings() {
     connectUrl: s.connectUrl, instagramUrl: s.instagramUrl, tiktokUrl: s.tiktokUrl, youtubeUrl: s.youtubeUrl,
     announcement: s.announcement, accent: s.accent, logo: s.logo, emblem: s.emblem, storeOpen: s.storeOpen !== false,
     storeNotice: s.storeNotice, rulesUpdatedAt: s.rulesUpdatedAt, rulesUpdatedBy: s.rulesUpdatedBy,
-    footer: s.footer, fivemCode: s.fivemCode, storeUrl: s.storeUrl, framework: s.framework || '', payMode: s.mpAccessToken ? 'pix' : 'manual', heroStats: s.heroStats,
+    footer: s.footer, footerUrl: s.footerUrl, fivemCode: s.fivemCode, storeUrl: s.storeUrl, framework: s.framework || '', payMode: s.mpAccessToken ? 'pix' : 'manual', heroStats: s.heroStats,
   };
 }
 function serverStatus() {
@@ -378,7 +378,7 @@ async function route(req, res) {
     if (M === 'PUT' && p === '/api/admin/settings') {
       const b = await readBody(req);
       snapshot('Configurações', who);
-      const allowed = ['discordWebhook', 'serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'publicUrl', 'manualPixKey', 'manualPixInstructions', 'heroStats', 'fivemCode', 'storeUrl', 'framework'];
+      const allowed = ['discordWebhook', 'serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'publicUrl', 'manualPixKey', 'manualPixInstructions', 'heroStats', 'fivemCode', 'storeUrl', 'framework', 'footerUrl'];
       for (const k of allowed) if (k in b) db.settings[k] = b[k];
       if (b.mpAccessToken) db.settings.mpAccessToken = String(b.mpAccessToken).trim();
       if (b.mpAccessToken === null) db.settings.mpAccessToken = '';
