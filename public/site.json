@@ -16,7 +16,7 @@
   "rulesUpdatedAt": 1786583520000,
   "rulesUpdatedBy": "Emerson Analista",
   "footer": "Site produzido por Delmondes Store",
-  "heroStats": true,
+  "heroStats": false,
   "fivemCode": "k5xrpv",
   "emblem": "assets/emblema.png",
   "framework": "creative",

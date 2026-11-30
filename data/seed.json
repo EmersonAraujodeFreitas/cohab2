@@ -20,7 +20,7 @@
   "mpAccessToken": "",
   "manualPixKey": "",
   "manualPixInstructions": "Envie o comprovante com o código do pedido no ticket do Discord.",
-  "heroStats": true,
+  "heroStats": false,
   "fivemCode": "k5xrpv",
   "emblem": "assets/emblema.png",
   "framework": "creative",
