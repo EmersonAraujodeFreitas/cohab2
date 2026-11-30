@@ -235,7 +235,9 @@ function viewHome(app) {
   const clk = () => { const el = $('#hudClock'); if (el) el.textContent = new Date().toLocaleTimeString('pt-BR') + ' · BRT'; };
   clk(); const clkT = setInterval(clk, 1000);
   const stopTilt = tilt($('#logo3d'), $('#logo3d .face'), 18);
-  cleanup = () => { stopTilt(); clearInterval(clkT); };
+  const io = new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('paused', !e.isIntersecting)));
+  $$('.hero, .led').forEach(el => io.observe(el));
+  cleanup = () => { io.disconnect(); stopTilt(); clearInterval(clkT); };
 }
 function idInfo() {
   const b = D.settings.framework || 'creative';
@@ -260,9 +262,10 @@ function tilt(host, face, max) {
     face.style.transform = `rotateY(${x * max}deg) rotateX(${-y * max}deg)`;
     face.style.setProperty('--mx', (x + 0.5) * 100 + '%'); face.style.setProperty('--my', (y + 0.5) * 100 + '%');
   };
-  const doc = e => { const r = host.getBoundingClientRect(); if (Math.abs(e.clientY - r.top) < 600) mv(e); };
-  addEventListener('mousemove', doc);
-  return () => removeEventListener('mousemove', doc);
+  let last = null, raf = 0;
+  const doc = e => { last = e; if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (scrollY < innerHeight) mv(last); }); };
+  addEventListener('mousemove', doc, { passive: true });
+  return () => { removeEventListener('mousemove', doc); cancelAnimationFrame(raf); };
 }
 
 /* -------------------------------------------------------------- REGRAS */
@@ -572,7 +575,9 @@ function viewStore(app) {
       </div>`; }).join('') || `<div class="empty"><b>Sem pacotes</b>Nenhum pacote nessa categoria.</div>`;
     observeReveal();
     $$('.pk').forEach(el => {
+      let raf = 0;
       el.addEventListener('mousemove', e => {
+        if (raf) return; raf = requestAnimationFrame(() => raf = 0);
         const r = el.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
         el.style.transform = `perspective(900px) rotateY(${x * 10}deg) rotateX(${-y * 10}deg) translateY(-4px)`;
         el.style.setProperty('--sx', (x + 0.5) * 100 + '%');
@@ -847,7 +852,9 @@ document.addEventListener('click', e => {
   if (e.target.id === 'goCheckout') openCheckout();
 });
 $('#openSearch').onclick = openPalette;
+let spotRaf = 0;
 document.addEventListener('pointermove', e => {
+  if (spotRaf) return; spotRaf = requestAnimationFrame(() => spotRaf = 0);
   const el = e.target.closest?.('.spot'); if (!el) return;
   const r = el.getBoundingClientRect();
   el.style.setProperty('--mx', e.clientX - r.left + 'px'); el.style.setProperty('--my', e.clientY - r.top + 'px');
