@@ -139,3 +139,5 @@ body.adm{background:var(--night)}
 .howto ol{padding-left:18px;margin:10px 0;display:grid;gap:6px}
 .howto a{color:var(--sodium);word-break:break-all}
 .mode-pill{display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-size:11px;font-weight:700;color:var(--ok);background:#27d17f14;border:1px solid #27d17f40;border-radius:99px;padding:2px 8px}
+.login-logo{width:240px!important;height:auto!important;border-radius:0!important;margin:0 auto 4px!important;filter:drop-shadow(0 8px 20px #000)}
+.side-brand img{object-fit:contain;border-radius:0}

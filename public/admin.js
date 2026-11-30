@@ -45,12 +45,16 @@ async function ghSave(msg) {
 async function ghStatus(code) {
   code = (code || '').replace(/^.*cfx\.re\/join\//, '').replace(/\/.*$/, '').trim();
   if (!code) return { online: false, players: 0, maxPlayers: 0 };
-  try {
-    const r = await fetch('https://servers-frontend.fivem.net/api/servers/single/' + encodeURIComponent(code));
-    if (!r.ok) return { online: false, players: 0, maxPlayers: 0, error: 'Servidor não encontrado (HTTP ' + r.status + ')' };
-    const d = (await r.json()).Data || {};
-    return { online: true, players: d.clients ?? 0, maxPlayers: d.sv_maxclients ?? d.svMaxclients ?? 0, name: (d.hostname || '').replace(/\^\d/g, '') };
-  } catch { return { online: false, players: 0, maxPlayers: 0, error: 'Não foi possível consultar a API do FiveM agora.' }; }
+  for (const base of ['https://frontend.cfx-services.net/api/servers/single/', 'https://servers-frontend.fivem.net/api/servers/single/']) {
+    try {
+      const r = await fetch(base + encodeURIComponent(code));
+      if (r.status === 404) return { online: false, players: 0, maxPlayers: 0, error: 'Código não encontrado na lista do FiveM. Confira o código e se o servidor está ligado.' };
+      if (!r.ok) continue;
+      const d = (await r.json()).Data || {};
+      return { online: true, players: d.clients ?? 0, maxPlayers: d.sv_maxclients ?? d.svMaxclients ?? 0, name: (d.hostname || '').replace(/\^\d/g, '') };
+    } catch {}
+  }
+  return { online: false, players: 0, maxPlayers: 0, error: 'A Cfx.re não respondeu a consulta pelo navegador (pode ser bloqueio da própria API). Pode salvar mesmo assim: o botão "Entrar na cidade" vai funcionar com esse código.' };
 }
 async function ghApi(url, method, body) {
   const S = () => GH.site.settings;
@@ -62,7 +66,7 @@ async function ghApi(url, method, body) {
   if (url === '/api/admin/sections') { GH.site.sections = body.sections; S().rulesUpdatedAt = Date.now(); S().rulesUpdatedBy = GH.user + (body.note ? ' · ' + body.note : ''); await ghSave('Regras: ' + (body.note || 'atualização')); return { ok: true }; }
   if (url === '/api/admin/store') { if (body.packages) GH.site.packages = body.packages; if (body.categories) GH.site.categories = body.categories; await ghSave('Loja atualizada'); return { ok: true }; }
   if (url === '/api/admin/settings') {
-    const keys = ['serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'storeOpen', 'storeNotice', 'footer', 'heroStats', 'fivemCode'];
+    const keys = ['serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'heroStats', 'fivemCode'];
     for (const k of keys) if (k in body) S()[k] = body[k];
     await ghSave('Configurações do site'); return { ok: true };
   }
@@ -520,7 +524,8 @@ function settings() {
     <div class="panel"><h3>Identidade</h3><div class="form-grid">
       ${f('serverName', 'Nome da cidade')}${f('tagline', 'Subtítulo curto (abaixo do nome)')}
       ${f('subtitle', 'Frase do topo do site', '', 1)}${f('announcement', 'Aviso (faixa amarela e letreiro)', '', 1)}
-      <div class="field"><label>Logo</label><div class="img-pick"><img src="${esc(s.logo)}" id="logoPrev"><input type="file" accept="image/*" id="logoIn"><input type="hidden" name="logo" value="${esc(s.logo)}"></div></div>
+      <div class="field"><label>Logo completa (com o nome)</label><div class="img-pick"><img src="${esc(s.logo)}" id="logoPrev" style="width:120px;object-fit:contain;background:#000"><input type="file" accept="image/*" id="logoIn"><input type="hidden" name="logo" value="${esc(s.logo)}"></div></div>
+      <div class="field"><label>Emblema (ícone sem o nome)</label><div class="img-pick"><img src="${esc(s.emblem || 'assets/emblema.png')}" id="emPrev" style="object-fit:contain;background:#000"><input type="file" accept="image/*" id="emIn"><input type="hidden" name="emblem" value="${esc(s.emblem || 'assets/emblema.png')}"></div></div>
       <div class="field"><label>Cor de destaque (sirene)</label><input name="accent" type="color" value="${esc(s.accent || '#ff2a2a')}" style="height:50px;padding:4px"></div>
       ${f('footer', 'Rodapé', '', 1)}
       <label class="toggle"><input type="checkbox" name="heroStats" ${s.heroStats !== false ? 'checked' : ''}> Mostrar números no topo</label>
@@ -541,6 +546,11 @@ function settings() {
     const file = e.target.files[0]; if (!file) return;
     const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(file); });
     try { const { url } = await api('/api/admin/upload', 'POST', { data }); $('#sf [name=logo]').value = url; $('#logoPrev').src = url; } catch (err) { toast(err.message, 1); }
+  };
+  $('#emIn').onchange = async e => {
+    const file = e.target.files[0]; if (!file) return;
+    const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(file); });
+    try { const { url } = await api('/api/admin/upload', 'POST', { data }); $('#sf [name=emblem]').value = url; $('#emPrev').src = url; } catch (err) { toast(err.message, 1); }
   };
   $('#sf').onsubmit = async e => {
     e.preventDefault();

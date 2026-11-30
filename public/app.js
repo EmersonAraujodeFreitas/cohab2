@@ -34,7 +34,8 @@ async function load() {
   }
   const s = D.settings;
   if (s.accent) document.documentElement.style.setProperty('--siren', s.accent);
-  if (s.logo) $$('img[src$="logo.gif"]').forEach(i => (i.src = s.logo));
+  if (s.logo) $$('img[data-logo]').forEach(i => (i.src = s.logo));
+  if (s.emblem) $$('img[data-emblem]').forEach(i => (i.src = s.emblem));
   $('#brandName').textContent = $('#footName').textContent = s.serverName;
   $('#brandTag').textContent = $('#footTag').textContent = s.tagline;
   $('#footText').textContent = s.footer || '';
@@ -49,13 +50,16 @@ async function fetchStatus() {
   if (!DEMO) return;
   const code = (D.settings.fivemCode || (D.settings.connectUrl || '').match(/cfx\.re\/join\/(\w+)/)?.[1] || '').trim();
   if (!code) return;
-  try {
-    const r = await fetch('https://servers-frontend.fivem.net/api/servers/single/' + encodeURIComponent(code));
-    if (!r.ok) return;
-    const j = await r.json(); const d = j.Data || j.data || {};
-    D.status = { online: true, players: d.clients ?? (d.players || []).length, maxPlayers: d.sv_maxclients ?? d.svMaxclients ?? d.vars?.sv_maxClients ?? 0 };
-    document.querySelectorAll('[data-live]').forEach(el => updateLive(el));
-  } catch {}
+  for (const base of ['https://frontend.cfx-services.net/api/servers/single/', 'https://servers-frontend.fivem.net/api/servers/single/']) {
+    try {
+      const r = await fetch(base + encodeURIComponent(code));
+      if (!r.ok) continue;
+      const j = await r.json(); const d = j.Data || j.data || {};
+      D.status = { online: true, players: d.clients ?? (d.players || []).length, maxPlayers: d.sv_maxclients ?? d.svMaxclients ?? d.vars?.sv_maxClients ?? 0 };
+      document.querySelectorAll('[data-live]').forEach(el => updateLive(el));
+      return;
+    } catch {}
+  }
 }
 function updateLive(el) {
   const st = D.status;
@@ -154,9 +158,8 @@ function viewHome(app) {
     <canvas id="city"></canvas><div class="siren"></div>
     <div class="hud" aria-hidden="true"><i></i><i></i><i></i><i></i><b class="tl rec">AO VIVO · NA CIDADE</b><b class="tr" id="hudClock"></b><b class="bl">${esc(s.serverName)} · ${esc(s.tagline)}</b><b class="br">FIVEM · ROLEPLAY</b></div>
     <div class="hero-in">
-      <div class="logo3d" id="logo3d"><div class="face"><img src="${esc(s.logo)}" alt="${esc(s.serverName)}"><div class="shine"></div></div></div>
+      <h1 class="hero-logo" id="logo3d"><span class="face"><img src="${esc(s.logo)}" alt="${esc(s.serverName)} Roleplay"></span></h1>
       <span class="kicker" data-live><i class="dot ${st.online ? 'live' : ''}"></i>${st.online ? `${st.players}/${st.maxPlayers || '?'} jogando agora` : esc(s.tagline)}</span>
-      <h1 class="mega">${esc(s.serverName).replace(/(\d+)$/, '<em>$1</em>')}</h1>
       <p class="hero-sub">${esc(s.subtitle)}</p>
       <div class="hero-cta">
         <a class="btn" href="#/regras">Ler o código da quebrada</a>
@@ -327,7 +330,7 @@ function viewRules(app, secId, qs) {
   const s = D.settings;
   const total = allRules().length;
   app.innerHTML = `
-  <section class="rh"><img class="rh-mark" src="${esc(s.logo)}" alt=""><div class="wrap rh-in">
+  <section class="rh"><img class="rh-mark" src="${esc(s.emblem || 'assets/emblema.png')}" alt=""><div class="wrap rh-in">
     <div>
       <p class="rh-eyebrow">${ic('book')} Regras oficiais · ${esc(s.serverName)}</p>
       <h1 class="rh-title">Regras da cidade</h1>
