@@ -153,14 +153,12 @@ function viewHome(app) {
   <div class="led"><div class="led-track">${Array(2).fill(`<span>${esc(s.serverName)} ⇄ ${esc(s.tagline)}</span><span>${esc(s.announcement || 'Leia as regras antes de entrar')}</span><span>VIP não tem imunidade</span><span>Denúncias só com vídeo pelo Discord</span>`).join('')}</div></div>
 
   <section class="sect"><div class="wrap">
-    <div class="reveal"><div class="eyebrow">Linha 2 · Cohab</div>
-    <h2 class="h2">O código<br><span class="out">em 10 estações</span></h2>
-    <p class="lead">Cada seção é uma parada. Embarque pela que você precisa ou faça o trajeto inteiro — o site marca o que você já leu.</p></div>
-    <div class="metro reveal" style="${LINE_COLORS.map((c, i) => `--st-${i + 1}:${c}`).join(';')}">
-      <div class="metro-rail"></div>
-      <div class="metro-stops">
-        ${D.sections.map((sc, i) => `<a class="stop" href="#/regras/${sc.id}" style="--c:${LINE_COLORS[i % 10]}"><span class="ring">${i + 1}</span><span class="stop-ic">${ic(secIcon(sc, i))}</span><span><b>${esc(sc.name)}</b><br><small>${sc.groups.reduce((n, g) => n + g.rules.length, 0)} regras</small></span></a>`).join('')}
-      </div>
+    <div class="reveal home-rules-h"><div><div class="eyebrow">Regras da cidade</div>
+    <h2 class="h2">Conheça as regras<br><span class="out">antes de jogar</span></h2>
+    <p class="lead">${D.sections.length} seções e ${total} regras organizadas por assunto. Escolha uma seção ou use a busca.</p></div>
+    <a class="btn" href="#/regras">Ver todas as regras</a></div>
+    <div class="sec-grid">
+      ${D.sections.map((sc, i) => `<a class="sec-card spot reveal" href="#/regras/${sc.id}" style="--sc:${LINE_COLORS[i % 10]}"><span class="ico">${ic(secIcon(sc, i))}</span><span class="tx"><small>Seção ${i + 1}</small><b>${esc(sc.name)}</b><em>${sc.groups.reduce((n, g) => n + g.rules.length, 0)} regras</em></span>${ic('arrow', 'go')}</a>`).join('')}
     </div>
   </div></section>
 
@@ -302,34 +300,35 @@ function tilt(host, face, max) {
 
 /* -------------------------------------------------------------- REGRAS */
 let ruleFilter = { q: '', sev: 'all' };
+const SEV_ORDER = ['info', 'leve', 'media', 'ban'];
+const SEV_DESC = { info: 'sem punição fixa', leve: 'advertência ou multa', media: 'dias de suspensão', ban: 'pode banir' };
 function viewRules(app, secId, qs) {
   const s = D.settings;
   const total = allRules().length;
   app.innerHTML = `
-  <section class="page-head"><div class="wrap">
-    <div class="eyebrow">Documento oficial · Termos de uso</div>
-    <h1 class="h2">Código da<br><span class="out">quebrada</span></h1>
-    <p class="lead">${esc(s.serverName)} — leia atentamente todas as regras antes de ingressar no servidor. Ao entrar, você declara estar ciente de todas elas.</p>
-    <div class="doc-meta">
-      <span class="chip"><b>${D.sections.length}</b> seções</span><span class="chip"><b>${total}</b> regras</span>
-      ${s.rulesUpdatedAt ? `<span class="chip">Atualizado em <b>${fmtDate(s.rulesUpdatedAt)}</b></span>` : ''}
-      ${s.rulesUpdatedBy ? `<span class="chip">por <b>${esc(s.rulesUpdatedBy)}</b></span>` : ''}
-    </div>
-    ${s.announcement ? `<div class="notice">${ic('alert')}<span>${esc(s.announcement)}</span></div>` : ''}
-  </div></section>
-  <div class="wrap rules-layout">
-    <aside class="line-nav"><h4>Linha 2 · Estações</h4><ol id="lineNav">
-      ${D.sections.map((sc, i) => `<li><a href="#/regras/${sc.id}" data-sec="${sc.id}" style="--c:${LINE_COLORS[i % 10]}"><span class="st">${i + 1}</span>${esc(sc.name)}</a></li>`).join('')}
-    </ol>
-    <div class="progress"><b style="font-size:14px">Seu progresso</b><div class="bar"><i id="progBar"></i></div><small id="progTxt"></small></div></aside>
+  <section class="rh"><img class="rh-mark" src="${esc(s.logo)}" alt=""><div class="wrap rh-in">
     <div>
-      <div class="toolbar">
-        <label class="search"><svg viewBox="0 0 24 24" width="18" height="18"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input id="rq" placeholder="Filtrar regras nesta página…" value="${esc(ruleFilter.q)}"></label>
-        <div class="sev-filter" id="sevF">
-          <button data-s="all" class="${ruleFilter.sev === 'all' ? 'on' : ''}" style="--c:var(--txt)">Todas</button>
-          ${Object.entries(SEV).map(([k, v]) => `<button data-s="${k}" class="${ruleFilter.sev === k ? 'on' : ''}" style="--c:${v.c}"><i></i>${v.label}</button>`).join('')}
-        </div>
+      <p class="rh-eyebrow">${ic('book')} Regras oficiais · ${esc(s.serverName)}</p>
+      <h1 class="rh-title">Regras da cidade</h1>
+      <p class="rh-lead">Leia antes de entrar no servidor. Ao jogar, você declara conhecer todas as regras — não saber não anula a punição.</p>
+      <div class="rh-stats"><span><b>${D.sections.length}</b> seções</span><span><b>${total}</b> regras</span>${s.rulesUpdatedAt ? `<span>Atualizado em <b>${fmtDate(s.rulesUpdatedAt)}</b></span>` : ''}</div>
+    </div>
+    <div class="rh-quick"><p>Mais procuradas</p><div>${['Amor à Vida', 'Power Gaming', 'Metagaming', 'Combat Login', 'Safezones', 'Revenge Kill', 'Roubo a Residência', 'Helicóptero', 'Algemas', 'Lista Negra'].map(t => `<button data-quick="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>
+  </div></section>
+  <div class="wrap rl">
+    <aside class="rl-side">
+      <p class="rl-side-t">Seções</p>
+      <ol id="lineNav">${D.sections.map((sc, i) => `<li><a href="#/regras/${sc.id}" data-sec="${sc.id}" style="--sc:${LINE_COLORS[i % 10]}"><span class="n">${i + 1}</span><span class="t">${esc(sc.name)}</span><span class="c">${sc.groups.reduce((n, g) => n + g.rules.length, 0)}</span></a></li>`).join('')}</ol>
+      <div class="rl-prog"><div class="bar"><i id="progBar"></i></div><small id="progTxt"></small></div>
+    </aside>
+    <div class="rl-main">
+      <div class="rl-tools">
+        <label class="rl-search">${ic('search')}<input id="rq" type="search" placeholder="Buscar regra: ex. amor à vida, helicóptero, CL…" value="${esc(ruleFilter.q)}" autocomplete="off"></label>
+        <select id="secSel" aria-label="Ir para seção"><option value="">Ir para seção…</option>${D.sections.map((sc, i) => `<option value="${sc.id}">${i + 1}. ${esc(sc.name)}</option>`).join('')}</select>
+        <button class="rl-btn" id="toggleAll">Abrir todas</button>
       </div>
+      <div class="sev-cards" id="sevCards">${SEV_ORDER.map(k => `<button data-sev="${k}" class="sc-${k}${ruleFilter.sev === k ? ' on' : ''}"><i></i><span><b>${SEV[k].label}</b><small>${allRules().filter(x => severity(x.r) === k).length} regras · ${SEV_DESC[k]}</small></span></button>`).join('')}</div>
+      <p class="rl-info" id="rlInfo"></p>
       <div id="ruleList"></div>
     </div>
   </div>`;
@@ -337,57 +336,77 @@ function viewRules(app, secId, qs) {
     const q = ruleFilter.q.trim(); const nq = norm(q);
     let html = '', shown = 0;
     D.sections.forEach((sc, si) => {
-      let secHtml = '';
+      let body = '';
       sc.groups.forEach(g => {
-        const rs = g.rules.filter(r => (ruleFilter.sev === 'all' || severity(r) === ruleFilter.sev) && (!nq || INDEX.find(x => x.r === r).text.includes(nq)));
+        const rs = g.rules.filter(r => (ruleFilter.sev === 'all' || severity(r) === ruleFilter.sev) && (!nq || nq.split(/\s+/).every(w => INDEX.find(x => x.r === r).text.includes(w))));
         if (!rs.length) return;
         shown += rs.length;
-        secHtml += `<div class="group-h" style="--c:${LINE_COLORS[si % 10]}">${esc(g.name)}</div>` + rs.map(r => ruleCard(r, q, !!nq)).join('');
+        body += `<h3 class="rl-group">${esc(g.name)}</h3><div class="rl-list">${rs.map(r => ruleCard(r, q, !!nq)).join('')}</div>`;
       });
-      if (secHtml) html += `<div class="plate" id="${sc.id}"><i class="bolt l"></i><i class="bolt r"></i><div class="pl-n">${String(si + 1).padStart(2, '0')}</div><div class="pl-ic">${ic(secIcon(sc, si))}</div><div class="pl-t"><small>Seção ${si + 1} · ${esc(s.serverName)}</small><b>${esc(sc.name)}</b></div><div class="pl-c">CEP<span>0${si + 1}-${String(sc.groups.reduce((n, g) => n + g.rules.length, 0)).padStart(3, '0')}</span></div></div>` + secHtml;
+      if (body) {
+        const rs = sc.groups.flatMap(g => g.rules);
+        const lidas = rs.filter(r => read.has(r.id)).length;
+        html += `<section class="rl-sec" id="${sc.id}" style="--sc:${LINE_COLORS[si % 10]}"><header class="rl-sec-h">
+          <span class="n">${String(si + 1).padStart(2, '0')}</span>
+          <span class="ico">${ic(secIcon(sc, si))}</span>
+          <div class="tx"><small>Seção ${si + 1} de ${D.sections.length}</small><h2>${esc(sc.name)}</h2><p>${rs.length} regras · ${sc.groups.map(g => esc(g.name)).join(' · ')}</p></div>
+          <div class="pr" title="Regras lidas nesta seção"><b>${lidas}/${rs.length}</b><small>lidas</small><i><s style="width:${rs.length ? lidas / rs.length * 100 : 0}%"></s></i></div>
+        </header>${body}</section>`;
+      }
     });
-    $('#ruleList').innerHTML = html || `<div class="empty"><b>Nada encontrado</b>Tente outro termo ou limpe o filtro de gravidade.</div>`;
+    $('#ruleList').innerHTML = html || `<div class="empty"><b>Nada encontrado</b>Tente outra palavra ou escolha "Todas as punições".</div>`;
+    $('#rlInfo').innerHTML = nq || ruleFilter.sev !== 'all'
+      ? `${shown} ${shown === 1 ? 'regra encontrada' : 'regras encontradas'}${q ? ` para "<b>${esc(q)}</b>"` : ''} · <button class="link" id="clearF">limpar filtros</button>`
+      : `Toque no título para ler a regra completa.`;
+    $('#clearF')?.addEventListener('click', () => { ruleFilter = { q: '', sev: 'all' }; $('#rq').value = ''; $$('#sevCards button').forEach(x => x.classList.remove('on')); draw(); });
+    $('#toggleAll').textContent = $$('.ri.open').length && $$('.ri.open').length === $$('.ri').length ? 'Fechar todas' : 'Abrir todas';
     updateProgress();
   };
   draw();
   let tmr; $('#rq').addEventListener('input', e => { clearTimeout(tmr); tmr = setTimeout(() => { ruleFilter.q = e.target.value; draw(); }, 160); });
-  $('#sevF').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; ruleFilter.sev = b.dataset.s; $$('#sevF button').forEach(x => x.classList.toggle('on', x === b)); draw(); });
+  $('#sevCards').onclick = e => { const b = e.target.closest('button'); if (!b) return; ruleFilter.sev = ruleFilter.sev === b.dataset.sev ? 'all' : b.dataset.sev; $$('#sevCards button').forEach(x => x.classList.toggle('on', x.dataset.sev === ruleFilter.sev)); draw(); };
+  $$('[data-quick]').forEach(b => b.onclick = () => { ruleFilter.q = b.dataset.quick; $('#rq').value = b.dataset.quick; draw(); window.scrollTo({ top: $('.rl').getBoundingClientRect().top + scrollY - 80, behavior: 'smooth' }); });
+  $('#secSel').onchange = e => { if (e.target.value) { goSec(e.target.value); e.target.value = ''; } };
+  $('#toggleAll').onclick = () => {
+    const all = $$('.ri'); const open = all.some(x => !x.classList.contains('open'));
+    all.forEach(x => { x.classList.toggle('open', open); x.querySelector('.ri-h').setAttribute('aria-expanded', open); if (open) markRead(x.dataset.id); });
+    $('#toggleAll').textContent = open ? 'Fechar todas' : 'Abrir todas';
+  };
   $('#ruleList').addEventListener('click', e => {
-    const h = e.target.closest('.rule-h');
-    if (h) { const card = h.parentElement; card.classList.toggle('open'); if (card.classList.contains('open')) markRead(card.dataset.id); return; }
+    const h = e.target.closest('.ri-h');
+    if (h) { const card = h.parentElement; const o = card.classList.toggle('open'); h.setAttribute('aria-expanded', o); if (o) markRead(card.dataset.id); return; }
     const cp = e.target.closest('[data-copy]');
     if (cp) copy(location.origin + location.pathname + '#/regras?r=' + cp.dataset.copy, 'Link da regra copiado');
   });
-  // navegação pela linha
   $('#lineNav').addEventListener('click', e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); history.replaceState(null, '', '#/regras/' + a.dataset.sec); goSec(a.dataset.sec); });
-  const io = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) $$('#lineNav a').forEach(a => a.classList.toggle('on', a.dataset.sec === en.target.id)); }), { rootMargin: '-30% 0px -60% 0px' });
-  $$('.plate').forEach(p => io.observe(p));
+  const io = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) $$('#lineNav a').forEach(a => a.classList.toggle('on', a.dataset.sec === en.target.id)); }), { rootMargin: '-25% 0px -65% 0px' });
+  $$('.rl-sec').forEach(p => io.observe(p));
   cleanup = () => io.disconnect();
   const rid = qs.get('r');
   if (rid) setTimeout(() => openRule(rid), 80);
   else if (secId) setTimeout(() => goSec(secId), 80);
 }
-function goSec(id) { const el = document.getElementById(id); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + scrollY - 150, behavior: 'smooth' }); }
+function goSec(id) { const el = document.getElementById(id); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + scrollY - 140, behavior: 'smooth' }); }
 function openRule(id) {
-  const card = $(`.rule[data-id="${CSS.escape(id)}"]`);
+  const card = $(`.ri[data-id="${CSS.escape(id)}"]`);
   if (!card) return;
   card.classList.add('open', 'flash'); markRead(id);
-  window.scrollTo({ top: card.getBoundingClientRect().top + scrollY - 160, behavior: 'smooth' });
+  window.scrollTo({ top: card.getBoundingClientRect().top + scrollY - 150, behavior: 'smooth' });
   setTimeout(() => card.classList.remove('flash'), 1700);
 }
 function ruleCard(r, q, open) {
   const { no, title } = splitTitle(r.title);
-  const sv = SEV[severity(r)];
-  const tIc = I.firstIcon(title);
-  return `<article class="rule spot${open ? ' open' : ''}" data-id="${esc(r.id)}" style="--sev:${sv.c}">
-    <button class="rule-h" aria-expanded="${open}">${no !== '§' ? `<span class="no">${esc(no)}</span>` : ''}<span class="tt">${tIc ? ic(tIc, 'tt-ic') : ''}<span>${hl(I.strip(title), q)}</span></span>
-      <span class="sev"><i>${[1, 2, 3, 4].map(n => `<s class="${n <= sv.n ? 'f' : ''}"></s>`).join('')}</i>${sv.label}</span>
-      <span class="chev"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></button>
-    <div class="rule-b"><div><div class="rule-c">
-      ${renderBody(r.body, q)}
-      ${r.example ? `<div class="tape"><div class="tape-h"><span>${ic('ban')} NÃO FAÇA ISSO</span></div><p>${I.iconize(hl(r.example, q))}</p></div>` : ''}
-      ${r.punishments?.length ? `<div class="puni"><div class="puni-h"><span>${ic('scale')} PUNIÇÕES</span><span>${sv.label.toUpperCase()}</span></div><ol>${r.punishments.map(p => `<li><span>${I.iconize(hl(p, q))}</span></li>`).join('')}</ol></div>` : ''}
-      <div class="rule-tools"><button data-copy="${esc(r.id)}">${ic('link')} Copiar link</button></div>
+  const sk = severity(r), sv = SEV[sk];
+  const tIc = I.firstIcon(title) || 'doc';
+  return `<article class="ri${open ? ' open' : ''}" data-id="${esc(r.id)}" data-sev="${sk}">
+    <button class="ri-h" aria-expanded="${open}"><span class="ri-ic">${ic(tIc)}</span><span class="ri-no">${no !== '§' ? esc(no) : '—'}</span><span class="ri-t">${hl(I.strip(title), q)}</span><span class="ri-sev s-${sk}"><i></i>${sv.label}</span>${ic('chevron', 'ri-chev')}</button>
+    <div class="ri-b"><div><div class="ri-c${r.example || r.punishments?.length ? ' two' : ''}">
+      <div class="ri-txt">${renderBody(r.body, q) || '<p>Sem texto adicional.</p>'}
+        <button class="ri-link" data-copy="${esc(r.id)}">${ic('link')} Copiar link desta regra</button></div>
+      ${r.example || r.punishments?.length ? `<aside class="ri-side">
+        ${r.punishments?.length ? `<div class="ri-pun s-${sk}"><b>${ic('scale')} Punição</b><ol>${r.punishments.map(p => `<li>${I.iconize(hl(p, q))}</li>`).join('')}</ol></div>` : ''}
+        ${r.example ? `<div class="ri-ex"><b>${ic('ban')} Não faça isso</b><p>${I.iconize(hl(r.example, q))}</p></div>` : ''}
+      </aside>` : ''}
     </div></div></div></article>`;
 }
 function markRead(id) { if (read.has(id)) return; read.add(id); store.set('c2_read', [...read]); updateProgress(); }
@@ -395,10 +414,12 @@ function updateProgress() {
   const all = allRules(); const done = all.filter(x => read.has(x.r.id)).length;
   const bar = $('#progBar'); if (!bar) return;
   bar.style.width = (done / all.length * 100) + '%';
-  $('#progTxt').textContent = `${done} de ${all.length} regras lidas`;
+  $('#progTxt').textContent = `Você leu ${done} de ${all.length} regras`;
   D.sections.forEach(sc => {
     const rs = sc.groups.flatMap(g => g.rules);
-    $(`#lineNav a[data-sec="${sc.id}"]`)?.classList.toggle('done', rs.every(r => read.has(r.id)));
+    $(`#lineNav a[data-sec="${sc.id}"]`)?.classList.toggle('done', rs.length > 0 && rs.every(r => read.has(r.id)));
+    const pr = document.querySelector(`#${CSS.escape(sc.id)} .pr`);
+    if (pr) { const l = rs.filter(r => read.has(r.id)).length; pr.querySelector('b').textContent = `${l}/${rs.length}`; pr.querySelector('s').style.width = (l / rs.length * 100) + '%'; }
   });
 }
 
