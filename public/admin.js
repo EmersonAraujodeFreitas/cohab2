@@ -75,7 +75,7 @@ async function ghApi(url, method, body) {
   if (url === '/api/admin/sections') { GH.site.content ||= {}; if (body.changeEntry?.changes?.length) { GH.site.content.changelog = [{ at: Date.now(), by: GH.user, note: body.note || '', changes: body.changeEntry.changes }].concat(GH.site.content.changelog || []).slice(0, 60); } GH.site.sections = body.sections; S().rulesUpdatedAt = Date.now(); S().rulesUpdatedBy = GH.user + (body.note ? ' · ' + body.note : ''); await ghSave('Regras: ' + (body.note || 'atualização')); return { ok: true }; }
   if (url === '/api/admin/store') { if (body.packages) GH.site.packages = body.packages; if (body.categories) GH.site.categories = body.categories; await ghSave('Loja atualizada'); return { ok: true }; }
   if (url === '/api/admin/settings') {
-    const keys = ['serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'footerUrl', 'heroStats', 'fivemCode', 'storeUrl', 'framework'];
+    const keys = ['serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'footerUrl', 'heroImage', 'heroStats', 'fivemCode', 'storeUrl', 'framework'];
     for (const k of keys) if (k in body) S()[k] = body[k];
     await ghSave('Configurações do site'); return { ok: true };
   }
@@ -614,6 +614,7 @@ function settings() {
       ${f('subtitle', 'Frase do topo do site', '', 1)}${f('announcement', 'Aviso (faixa amarela e letreiro)', '', 1)}
       <div class="field"><label>Logo completa (com o nome)</label><div class="img-pick"><img src="${esc(s.logo)}" id="logoPrev" style="width:120px;object-fit:contain;background:#000"><input type="file" accept="image/*" id="logoIn"><input type="hidden" name="logo" value="${esc(s.logo)}"></div></div>
       <div class="field"><label>Emblema (ícone sem o nome)</label><div class="img-pick"><img src="${esc(s.emblem || 'assets/emblema.png')}" id="emPrev" style="object-fit:contain;background:#000"><input type="file" accept="image/*" id="emIn"><input type="hidden" name="emblem" value="${esc(s.emblem || 'assets/emblema.png')}"></div></div>
+      <div class="field full"><label>Imagem de fundo da abertura (opcional: um print da favela da sua cidade). Sem imagem, fica a favela animada.</label><div class="img-pick"><img src="${esc(s.heroImage || '')}" id="heroPrev" style="width:120px;object-fit:cover;background:#000" ${s.heroImage ? '' : 'hidden'}><input type="file" accept="image/*" id="heroIn"><input type="hidden" name="heroImage" value="${esc(s.heroImage || '')}">${s.heroImage ? '<button type="button" class="mini bad" id="heroRm">Remover imagem</button>' : ''}</div></div>
       <div class="field"><label>Cor de destaque (sirene)</label><input name="accent" type="color" value="${esc(s.accent || '#ff2a2a')}" style="height:50px;padding:4px"></div>
       ${f('footer', 'Rodapé (crédito)')}${f('footerUrl', 'Link do crédito do rodapé', 'https://delmondesstore.squareweb.app/')}
       <label class="toggle"><input type="checkbox" name="heroStats" ${s.heroStats !== false ? 'checked' : ''}> Mostrar números no topo</label>
@@ -646,6 +647,12 @@ function settings() {
     if (await postDiscord('✅ Teste do painel', 'O site da ' + (D.settings.serverName || 'cidade') + ' está conectado neste canal.', '')) toast('Mensagem de teste enviada no Discord');
     if (MODE === 'github') { if (oldL !== null) localStorage.setItem('c2_webhook', oldL); else localStorage.removeItem('c2_webhook'); } else D.settings.discordWebhook = old;
   };
+  $('#heroIn').onchange = async e => {
+    const file = e.target.files[0]; if (!file) return;
+    const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(file); });
+    try { toast('Enviando imagem...'); const { url } = await api('/api/admin/upload', 'POST', { data }); $('#sf [name=heroImage]').value = url; $('#heroPrev').src = url; $('#heroPrev').hidden = false; toast('Imagem enviada. Salve as configurações.'); } catch (err) { toast(err.message, 1); }
+  };
+  $('#heroRm')?.addEventListener('click', () => { $('#sf [name=heroImage]').value = ''; $('#heroPrev').hidden = true; toast('Imagem removida. Salve as configurações.'); });
   $('#emIn').onchange = async e => {
     const file = e.target.files[0]; if (!file) return;
     const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(file); });

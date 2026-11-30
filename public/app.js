@@ -173,7 +173,7 @@ function viewHome(app) {
   const total = allRules().length;
   app.innerHTML = `
   <section class="hero">
-    <canvas id="city"></canvas><div class="siren"></div>
+    ${s.heroImage ? `<div class="hero-img" style="background-image:url('${esc(s.heroImage)}')"></div>` : '<canvas id="city"></canvas>'}<div class="siren"></div>
     <div class="hud" aria-hidden="true"><i></i><i></i><i></i><i></i><b class="tl rec">AO VIVO · NA CIDADE</b><b class="tr" id="hudClock"></b><b class="bl">${esc(s.serverName)} · ${esc(s.tagline)}</b><b class="br">FIVEM · ROLEPLAY</b></div>
     <div class="hero-in">
       <h1 class="hero-logo" id="logo3d"><span class="face"><img src="${esc(s.logo)}" alt="${esc(s.serverName)} Roleplay"></span></h1>
@@ -190,7 +190,6 @@ function viewHome(app) {
         ${st.online ? `<div><b data-count="${st.players}">0</b><span>Online agora</span></div>` : `<div><b data-count="${D.packages.length}">0</b><span>Pacotes na loja</span></div>`}
       </div>` : ''}
     </div>
-    <div class="scroll-cue">ROLA</div>
   </section>
   <div class="led"><div class="led-track">${Array(2).fill(`<span>${esc(s.serverName)} ⇄ ${esc(s.tagline)}</span><span>${esc(s.announcement || 'Leia as regras antes de entrar')}</span><span>VIP não tem imunidade</span><span>Denúncias só com vídeo pelo Discord</span>`).join('')}</div></div>
   ${C('news').length || C('events').length ? `<section class="sect home-feed"><div class="wrap feed-grid">
@@ -254,87 +253,120 @@ function countUp() {
   });
 }
 
-/* skyline da COHAB: prédios, janelas acendendo, chuva e postes de sódio */
+/* fundo: favela de SP à noite (morro de tijolo, caixas-d'água, gatos de fio) + skyline */
 function startCity(cv) {
   if (!cv) return () => {};
   const ctx = cv.getContext('2d');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let W, H, dpr, layers = [], drops = [], lamps = [], raf, last = 0, mx = 0, my = 0;
+  let W, H, dpr, u, raf, last = 0, mx = 0, my = 0;
+  let skyL, hillL, wins = [], lamps = [], beacons = [], drops = [];
   const rnd = (a, b) => a + Math.random() * (b - a);
+  const pick = a => a[(Math.random() * a.length) | 0];
+  const layer = () => { const c = document.createElement('canvas'); c.width = (W + 80) * dpr; c.height = H * dpr; const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); return [c, x]; };
+  const hillTop = x => { const r = x / W, g = (c, w) => Math.exp(-(((r - c) / w) ** 2));
+    return H * (0.80 - 0.40 * g(0.1, 0.24) - 0.44 * g(0.9, 0.26) - 0.06 * Math.sin(r * Math.PI * 6 + 1.2) * 0.5); };
+  const BRICK = ['#4d2a1d', '#5a311f', '#3f2318', '#62361f', '#46271b'];
+  const PLASTER = ['#2c2f38', '#35302c', '#2b343b', '#3a3431', '#30293a'];
+
   function build() {
     dpr = Math.min(devicePixelRatio || 1, 1.75);
-    W = cv.clientWidth; H = cv.clientHeight;
+    W = cv.clientWidth; H = cv.clientHeight; u = Math.max(0.7, H / 900);
     cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    layers = [0.35, 0.6, 1].map((depth, li) => {
-      const bs = []; let x = -60;
-      const ground = H * (0.84 + li * 0.07);
-      while (x < W + 60) {
-        const w = rnd(70, 170) * (0.6 + depth * 0.6);
-        const floors = Math.round(rnd(5, [26, 15, 7][li]));
-        const fh = Math.max(9, H / 62) * (0.6 + depth * 0.5);
-        const h = floors * fh + 10;
-        const cols = Math.max(3, Math.round(w / (14 * (0.6 + depth * 0.6))));
-        const wins = [];
-        for (let f = 0; f < floors; f++) for (let c = 0; c < cols; c++) wins.push({ f, c, on: Math.random() < 0.32, k: Math.random() < 0.08 ? 'tv' : Math.random() < 0.7 ? 'warm' : 'cold', t: Math.random() * 6 });
-        bs.push({ x, w, h, ground, floors, cols, fh, wins, tank: Math.random() < 0.6, ant: Math.random() < 0.3 });
-        x += w + rnd(6, 40);
+    wins = []; lamps = []; beacons = [];
+
+    // skyline de SP ao fundo
+    let s; [skyL, s] = layer();
+    for (let x = -40; x < W + 80;) {
+      const w = rnd(26, 70) * u, h = rnd(0.16, 0.42) * H, y = H * 0.62 - h;
+      s.fillStyle = `rgb(${18 + rnd(0, 6) | 0},${20 + rnd(0, 6) | 0},${32 + rnd(0, 8) | 0})`;
+      s.fillRect(x, y, w, h + H);
+      for (let wy = y + 6 * u; wy < H * 0.6; wy += 9 * u) for (let wx = x + 4 * u; wx < x + w - 4 * u; wx += 7 * u) if (Math.random() < 0.09) { s.fillStyle = `rgba(255,${200 + rnd(0, 40) | 0},140,${rnd(0.25, 0.6)})`; s.fillRect(wx, wy, 2.2 * u, 3 * u); }
+      if (h > 0.3 * H && Math.random() < 0.6) { s.fillStyle = '#14161f'; s.fillRect(x + w / 2, y - 30 * u, 2 * u, 30 * u); beacons.push({ x: x + w / 2 + u, y: y - 30 * u, t: rnd(0, 6) }); }
+      x += w + rnd(2, 18) * u;
+    }
+
+    // morro com casas empilhadas
+    let c; [hillL, c] = layer();
+    c.fillStyle = '#120c0a';
+    c.beginPath(); c.moveTo(-40, H); for (let x = -40; x <= W + 80; x += 8) c.lineTo(x, hillTop(x) + 8 * u); c.lineTo(W + 80, H); c.fill();
+    for (let x = -40; x < W + 80;) {
+      const w = rnd(26, 58) * u, top = hillTop(x + w / 2);
+      if (Math.random() < 0.08) { x += rnd(6, 14) * u; continue; } // beco
+      let y = H + rnd(0, 10) * u, i = 0;
+      while (y > top) {
+        const h = rnd(20, 30) * u, bx = x + rnd(-3, 3) * u, bw = w + rnd(-5, 4) * u;
+        const brick = Math.random() < 0.62;
+        c.fillStyle = brick ? pick(BRICK) : pick(PLASTER);
+        c.fillRect(bx, y - h, bw, h);
+        if (brick) { c.fillStyle = 'rgba(0,0,0,.18)'; for (let ly = y - h + 4 * u; ly < y; ly += 4 * u) c.fillRect(bx, ly, bw, 0.7); }
+        c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(bx, y - h, bw, 2 * u);              // laje
+        c.fillStyle = 'rgba(255,170,90,.05)'; c.fillRect(bx, y - h, 1.5 * u, h);        // luz lateral
+        const nw = Math.random() < 0.5 ? 1 : 2;
+        for (let k = 0; k < nw; k++) {
+          const ww = rnd(5, 8) * u, wh = rnd(6, 9) * u, wx = bx + (k + 0.5) * bw / nw - ww / 2, wy = y - h + h * 0.3;
+          c.fillStyle = '#0a0a0c'; c.fillRect(wx, wy, ww, wh);
+          if (Math.random() < 0.45) wins.push({ x: wx, y: wy, w: ww, h: wh, on: Math.random() < 0.6, k: Math.random() < 0.15 ? 'tv' : Math.random() < 0.8 ? 'warm' : 'cold', t: Math.random() * 6 });
+        }
+        if (i === 0 && Math.random() < 0.3) { c.fillStyle = '#0b0b0d'; c.fillRect(bx + bw * 0.6, y - h * 0.62, 6 * u, h * 0.62); } // porta
+        y -= h - 1; i++;
+        if (y <= top) { // telhado / laje do topo
+          if (Math.random() < 0.6) { // caixa-d'água azul
+            const tw = rnd(9, 13) * u, th = rnd(8, 11) * u, tx = bx + rnd(2, bw - tw - 2);
+            c.fillStyle = '#123f78'; c.fillRect(tx, y - th, tw, th);
+            c.fillStyle = '#1a55a0'; c.beginPath(); c.ellipse(tx + tw / 2, y - th, tw / 2, 2 * u, 0, 0, Math.PI * 2); c.fill();
+          }
+          if (Math.random() < 0.35) { c.fillStyle = '#5b5f66'; for (let r = 0; r < 3; r++) c.fillRect(bx + 3 * u + r * 5 * u, y - 7 * u, 1, 7 * u); } // ferro da laje
+          if (Math.random() < 0.25) { c.strokeStyle = '#2a2c33'; c.lineWidth = 1; c.beginPath(); c.moveTo(bx + bw * 0.3, y); c.lineTo(bx + bw * 0.3, y - 16 * u); c.moveTo(bx + bw * 0.3 - 5 * u, y - 13 * u); c.lineTo(bx + bw * 0.3 + 5 * u, y - 13 * u); c.stroke(); }
+        }
       }
-      return { depth, bs, li };
-    });
-    lamps = Array.from({ length: Math.ceil(W / 220) + 1 }, (_, i) => ({ x: i * 220 + 60, f: Math.random() }));
-    drops = reduce ? [] : Array.from({ length: Math.round(W / 9) }, () => ({ x: rnd(0, W), y: rnd(0, H), l: rnd(10, 24), v: rnd(9, 16) }));
+      if (Math.random() < 0.18) lamps.push({ x: x + w / 2, y: hillTop(x + w / 2) + rnd(30, 0.4 * H), f: Math.random() });
+      x += w - rnd(0, 3) * u;
+    }
+    // gatos de fio cruzando o morro
+    c.strokeStyle = 'rgba(8,8,10,.85)'; c.lineWidth = 1;
+    for (let n = 0; n < 9; n++) {
+      const y0 = rnd(0.55, 0.92) * H; let x = -40; c.beginPath(); c.moveTo(x, y0);
+      while (x < W + 80) { const nx = x + rnd(90, 200) * u, ny = y0 + rnd(-30, 30) * u; c.quadraticCurveTo((x + nx) / 2, Math.max(y0, ny) + rnd(10, 28) * u, nx, ny); x = nx; }
+      c.stroke();
+    }
+    drops = reduce ? [] : Array.from({ length: Math.round(W / 14) }, () => ({ x: rnd(0, W), y: rnd(0, H), l: rnd(10, 22), v: rnd(9, 15) }));
   }
+
   function draw(t) {
     raf = requestAnimationFrame(draw);
     if (t - last < 33) return; last = t;
-    ctx.clearRect(0, 0, W, H);
     const sky = ctx.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, '#05060a'); sky.addColorStop(0.6, '#140b0a'); sky.addColorStop(1, '#2a1406');
+    sky.addColorStop(0, '#05060b'); sky.addColorStop(0.45, '#120b14'); sky.addColorStop(0.75, '#2a1208'); sky.addColorStop(1, '#130906');
     ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
-    // neblina laranja da cidade
-    const glow = ctx.createRadialGradient(W / 2, H, 10, W / 2, H, H * 0.9);
-    glow.addColorStop(0, 'rgba(255,140,40,.28)'); glow.addColorStop(1, 'rgba(255,140,40,0)');
+    const glow = ctx.createRadialGradient(W * 0.5, H * 0.62, 10, W * 0.5, H * 0.62, W * 0.7);
+    glow.addColorStop(0, 'rgba(255,130,40,.22)'); glow.addColorStop(1, 'rgba(255,130,40,0)');
     ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
-    for (const L of layers) {
-      const ox = mx * 14 * L.depth, oy = my * 6 * L.depth;
-      const shade = 16 + L.li * 7;
-      for (const b of L.bs) {
-        const x = b.x + ox, y = b.ground - b.h + oy;
-        ctx.fillStyle = `rgb(${shade},${shade + 1},${shade + 6})`;
-        ctx.fillRect(x, y, b.w, b.h + 400);
-        ctx.fillStyle = `rgba(255,150,60,${0.05 + L.li * 0.03})`; ctx.fillRect(x, y, b.w, 2);
-        if (b.tank) { ctx.fillRect(x + b.w * 0.3, y - 10 * L.depth - 4, b.w * 0.28, 10 * L.depth + 4); }
-        if (b.ant) { ctx.fillRect(x + b.w * 0.8, y - 26 * L.depth, 2, 26 * L.depth); if ((t / 600 | 0) % 2) { ctx.fillStyle = '#ff2a2a'; ctx.fillRect(x + b.w * 0.8 - 1, y - 26 * L.depth - 2, 4, 4); } }
-        const pw = b.w / b.cols, ww = Math.max(2, pw * 0.42), wh = Math.max(2, b.fh * 0.45);
-        for (const wdw of b.wins) {
-          if (Math.random() < 0.0009) wdw.on = !wdw.on;
-          if (!wdw.on) continue;
-          let col;
-          if (wdw.k === 'tv') { const fl = 0.55 + 0.45 * Math.sin(t / 90 + wdw.t * 7) * Math.sin(t / 230 + wdw.t); col = `rgba(120,160,255,${0.35 + fl * 0.5})`; }
-          else if (wdw.k === 'warm') col = `rgba(255,${170 + (wdw.t * 10 | 0)},70,${0.75 - L.li * 0.18})`;
-          else col = `rgba(235,240,255,${0.35 + L.depth * 0.3})`;
-          ctx.fillStyle = col;
-          ctx.fillRect(x + wdw.c * pw + (pw - ww) / 2, y + 8 + wdw.f * b.fh, ww, wh);
-        }
-      }
+    const ox1 = mx * 6, ox2 = mx * 16, oy2 = my * 6;
+    ctx.drawImage(skyL, -40 + ox1, 0, W + 80, H);
+    for (const b of beacons) if (Math.sin(t / 500 + b.t) > 0.2) { ctx.fillStyle = '#ff2a2a'; ctx.fillRect(b.x + ox1 - 1.5, b.y - 2, 3, 3); ctx.fillStyle = 'rgba(255,42,42,.25)'; ctx.beginPath(); ctx.arc(b.x + ox1, b.y, 6, 0, 7); ctx.fill(); }
+    ctx.drawImage(hillL, -40 + ox2, oy2, W + 80, H);
+    for (const w of wins) {
+      if (Math.random() < 0.0008) w.on = !w.on;
+      if (!w.on) continue;
+      let col;
+      if (w.k === 'tv') { const f = 0.55 + 0.45 * Math.sin(t / 90 + w.t * 7) * Math.sin(t / 230 + w.t); col = `rgba(120,160,255,${0.35 + f * 0.5})`; }
+      else if (w.k === 'warm') col = `rgba(255,${165 + (w.t * 12 | 0)},80,.85)`;
+      else col = 'rgba(230,236,255,.6)';
+      ctx.fillStyle = col; ctx.fillRect(w.x + ox2 - 40 + 40, w.y + oy2, w.w, w.h);
     }
-    // postes de sódio
     for (const l of lamps) {
-      const x = l.x + mx * 14, y = H * 0.93;
-      const flick = l.f < 0.12 && Math.random() < 0.08 ? 0.2 : 1;
-      const g = ctx.createRadialGradient(x, y - 80, 2, x, y - 80, 140);
-      g.addColorStop(0, `rgba(255,174,43,${0.55 * flick})`); g.addColorStop(1, 'rgba(255,174,43,0)');
-      ctx.fillStyle = g; ctx.fillRect(x - 140, y - 220, 280, 280);
-      ctx.fillStyle = '#0b0b0d'; ctx.fillRect(x - 1.5, y - 80, 3, 120);
-      ctx.fillStyle = `rgba(255,200,120,${flick})`; ctx.fillRect(x - 7, y - 83, 14, 4);
+      const fl = l.f < 0.1 && Math.random() < 0.1 ? 0.2 : 1, x = l.x + ox2, y = l.y + oy2;
+      const g = ctx.createRadialGradient(x, y, 1, x, y, 70 * u);
+      g.addColorStop(0, `rgba(255,174,43,${0.55 * fl})`); g.addColorStop(1, 'rgba(255,174,43,0)');
+      ctx.fillStyle = g; ctx.fillRect(x - 70 * u, y - 70 * u, 140 * u, 140 * u);
+      ctx.fillStyle = `rgba(255,210,140,${fl})`; ctx.fillRect(x - 2, y - 2, 4, 4);
     }
-    // chuva
-    ctx.strokeStyle = 'rgba(200,210,230,.16)'; ctx.lineWidth = 1; ctx.beginPath();
-    for (const d of drops) { d.y += d.v; d.x -= d.v * 0.18; if (d.y > H) { d.y = -20; d.x = rnd(0, W + 100); } ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + d.l * 0.18, d.y - d.l); }
+    ctx.strokeStyle = 'rgba(200,210,230,.13)'; ctx.lineWidth = 1; ctx.beginPath();
+    for (const d of drops) { d.y += d.v; d.x -= d.v * 0.15; if (d.y > H) { d.y = -20; d.x = rnd(0, W + 100); } ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + d.l * 0.15, d.y - d.l); }
     ctx.stroke();
   }
   const onMove = e => { mx = (e.clientX / innerWidth - 0.5) * -2; my = (e.clientY / innerHeight - 0.5) * -2; };
-  const onResize = () => build();
+  let rt; const onResize = () => { clearTimeout(rt); rt = setTimeout(build, 150); };
   build(); raf = requestAnimationFrame(draw);
   addEventListener('mousemove', onMove); addEventListener('resize', onResize);
   return () => { cancelAnimationFrame(raf); removeEventListener('mousemove', onMove); removeEventListener('resize', onResize); };

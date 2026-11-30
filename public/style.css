@@ -822,3 +822,7 @@ a.add .ic{width:18px;height:18px}
 
 .foot-credit{color:var(--muted);text-decoration:underline;text-underline-offset:3px}
 .foot-credit:hover{color:var(--sodium)}
+
+/* fundo da abertura: imagem enviada pelo painel */
+.hero-img{position:absolute;inset:0;z-index:-2;background-size:cover;background-position:center;filter:saturate(1.05) brightness(.75)}
+.hero-img::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#07080bcc 0%,#07080b33 35%,#07080b55 70%,#07080b 100%)}
