@@ -76,12 +76,11 @@ main{min-height:100vh}
 
 /* ---------------------------------------------------------------- HERO */
 .hero{position:relative;min-height:100svh;display:grid;place-items:center;overflow:hidden;isolation:isolate;padding:110px 0 120px}
-#city{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
 .hero::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
   background:radial-gradient(42% 40% at 50% 42%,#07080bcc 0,transparent 100%),linear-gradient(180deg,#07080b 0%,transparent 22%,transparent 82%,#07080b 100%)}
-.siren{position:absolute;inset:-20%;z-index:-1;pointer-events:none;mix-blend-mode:screen;opacity:.55;
-  background:conic-gradient(from 0deg at 50% 120%,transparent 0 20deg,#ff2a2a55 30deg,transparent 45deg 160deg,#2f6bff55 175deg,transparent 190deg 360deg);
-  animation:spin 6s linear infinite;filter:blur(30px)}
+.siren{position:absolute;inset:-20%;z-index:-1;pointer-events:none;opacity:.5;
+  background:conic-gradient(from 0deg at 50% 120%,transparent 0 10deg,#ff2a2a33 30deg,transparent 55deg 150deg,#2f6bff33 175deg,transparent 200deg 360deg);
+  animation:spin 9s linear infinite;will-change:transform}
 @keyframes spin{to{transform:rotate(360deg)}}
 .hero-in{position:relative;text-align:center;display:flex;flex-direction:column;align-items:center;gap:22px;padding:0 16px}
 .logo3d{width:clamp(150px,22vw,230px);aspect-ratio:1;perspective:900px;margin-bottom:4px}
@@ -824,5 +823,7 @@ a.add .ic{width:18px;height:18px}
 .foot-credit:hover{color:var(--sodium)}
 
 /* fundo da abertura: imagem enviada pelo painel */
-.hero-img{position:absolute;inset:0;z-index:-2;background-size:cover;background-position:center;filter:saturate(1.05) brightness(.75)}
+.hero-img{position:absolute;inset:-3%;z-index:-2;background-size:cover;background-position:center 40%;filter:saturate(.9) brightness(.62) contrast(1.05);animation:kb 40s ease-in-out infinite alternate}
+@keyframes kb{to{transform:scale(1.06) translate(-1%,-1%)}}
+@media (prefers-reduced-motion:reduce){.hero-img,.siren{animation:none}}
 .hero-img::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#07080bcc 0%,#07080b33 35%,#07080b55 70%,#07080b 100%)}
