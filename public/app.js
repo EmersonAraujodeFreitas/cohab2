@@ -1,0 +1,759 @@
+/* COHAB 2 — site público */
+(() => {
+'use strict';
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const BRL = n => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const fmtDate = ts => { const d = new Date(ts); return d.toLocaleDateString('pt-BR') + ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
+const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const I = window.C2I;
+const ic = (n, c) => I.svg(n, c);
+const SEC_ICONS = ['doc', 'book', 'compass', 'scale', 'siren', 'users', 'flag', 'money', 'city', 'police'];
+const secIcon = (sc, i) => I.firstIcon(sc.icon || '') || SEC_ICONS[i % 10];
+const LINE_COLORS = ['#0455A1', '#00A88E', '#EE372F', '#FFD400', '#9B3894', '#CA016B', '#9E9E93', '#049FC3', '#F68368', '#27d17f'];
+
+let D = null;          // dados públicos
+let DEMO = false;      // sem backend (pré-visualização)
+let INDEX = [];        // índice de busca
+const read = new Set(store.get('c2_read', []));
+let cart = store.get('c2_cart', []);
+
+/* -------------------------------------------------------------- dados */
+async function load() {
+  try {
+    const r = await fetch('/api/public', { cache: 'no-store' });
+    if (!r.ok) throw 0;
+    D = await r.json();
+  } catch {
+    DEMO = true;
+    const r = await fetch('demo.json');
+    D = await r.json();
+  }
+  const s = D.settings;
+  if (s.accent) document.documentElement.style.setProperty('--siren', s.accent);
+  if (s.logo) $$('img[src="/assets/logo.gif"]').forEach(i => (i.src = s.logo));
+  $('#brandName').textContent = $('#footName').textContent = s.serverName;
+  $('#brandTag').textContent = $('#footTag').textContent = s.tagline;
+  $('#footText').textContent = s.footer || '';
+  $('#footLinks').innerHTML = [['Discord', s.discordUrl], ['Instagram', s.instagramUrl], ['TikTok', s.tiktokUrl], ['YouTube', s.youtubeUrl]]
+    .filter(x => x[1]).map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${n}</a>`).join('');
+  buildIndex();
+}
+
+/* -------------------------------------------------------------- regras: utilidades */
+function splitTitle(t) {
+  const m = /^(?:(\S{1,3})\s+)?((?:ART\.\s*[\d]+(?:\s*&\s*\d+)?)|(?:\d+(?:\.\d+)+))\s*(?:—\s*)?(.*)$/.exec(t);
+  if (m && m[2]) return { no: m[2].replace(/\s+/g, ' '), title: ((m[1] ? m[1] + ' ' : '') + m[3]).trim() };
+  return { no: '§', title: t };
+}
+function severity(r) {
+  if (r.severity && r.severity !== 'auto') return r.severity;
+  const t = (r.punishments || []).join(' ').toLowerCase();
+  if (!t) return 'info';
+  if (/ban|delet|exclus|pd do personagem|perda de todos/.test(t)) return 'ban';
+  if (/dia|suspens|\d+h/.test(t)) return 'media';
+  return 'leve';
+}
+const SEV = {
+  info: { label: 'Orientação', c: 'var(--sev-info)', n: 1 },
+  leve: { label: 'Advertência', c: 'var(--sev-leve)', n: 2 },
+  media: { label: 'Suspensão', c: 'var(--sev-media)', n: 3 },
+  ban: { label: 'Banimento', c: 'var(--sev-ban)', n: 4 },
+};
+function allRules() {
+  const out = [];
+  D.sections.forEach((s, si) => s.groups.forEach(g => g.rules.forEach(r => out.push({ r, s, si, g }))));
+  return out;
+}
+function buildIndex() {
+  INDEX = allRules().map(x => ({ ...x, ...splitTitle(x.r.title), text: norm([x.r.title, ...(x.r.body || []), x.r.example, ...(x.r.punishments || [])].join(' ')) }));
+}
+const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+function hl(text, q) {
+  const e = esc(text);
+  if (!q) return e;
+  const words = norm(q).split(/\s+/).filter(w => w.length > 1);
+  if (!words.length) return e;
+  // destaca ignorando acentos
+  const n = norm(e); let out = '', i = 0;
+  const re = new RegExp(words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
+  let m; while ((m = re.exec(n))) { out += e.slice(i, m.index) + '<mark>' + e.slice(m.index, m.index + m[0].length) + '</mark>'; i = m.index + m[0].length; }
+  return out + e.slice(i);
+}
+function renderBody(lines, q) {
+  let html = '', list = [];
+  const flush = () => { if (list.length) { html += '<ul>' + list.map(l => `<li>${hl(l, q)}</li>`).join('') + '</ul>'; list = []; } };
+  for (const raw of lines || []) {
+    const l = raw.trim(); if (!l) continue;
+    if (l.startsWith('•')) { list.push(l.replace(/^•\s*/, '')); continue; }
+    flush();
+    if (/^(❌|🚫)/.test(l)) html += `<div class="no-line">${hl(l, q)}</div>`;
+    else if (/^💡/.test(l)) html += `<div class="tip">${hl(l, q)}</div>`;
+    else if (/^(⚠️|📌)/.test(l)) html += `<div class="note">${hl(l, q)}</div>`;
+    else if ((/:$/.test(l) && l.length < 48) || (l.length < 34 && !/[.!]$/.test(l))) html += `<div class="sub">${hl(l.replace(/:$/, ''), q)}</div>`;
+    else html += `<p>${hl(l, q)}</p>`;
+  }
+  flush();
+  return I.iconize(html);
+}
+
+/* -------------------------------------------------------------- roteador */
+function parseHash() {
+  const h = location.hash.replace(/^#/, '') || '/';
+  const [p, qs] = h.split('?');
+  return { parts: p.split('/').filter(Boolean), q: new URLSearchParams(qs || '') };
+}
+let cleanup = null;
+function router() {
+  cleanup?.(); cleanup = null;
+  document.body.classList.remove('menu-open');
+  const { parts, q } = parseHash();
+  const page = parts[0] || 'home';
+  $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.r === page));
+  const app = $('#app');
+  app.innerHTML = '';
+  app.className = 'page-enter';
+  void app.offsetWidth;
+  if (page === 'regras') viewRules(app, parts[1], q);
+  else if (page === 'loja') viewStore(app, parts[1]);
+  else if (page === 'pedido') viewOrder(app, parts[1]);
+  else viewHome(app);
+  if (!(page === 'regras' && (q.get('r') || parts[1]))) window.scrollTo({ top: 0, behavior: 'instant' });
+  observeReveal();
+  onScroll();
+}
+
+/* -------------------------------------------------------------- HOME */
+function viewHome(app) {
+  const s = D.settings, st = D.status || {};
+  const total = allRules().length;
+  app.innerHTML = `
+  <section class="hero">
+    <canvas id="city"></canvas><div class="siren"></div>
+    <div class="hud" aria-hidden="true"><i></i><i></i><i></i><i></i><b class="tl rec">AO VIVO · NA CIDADE</b><b class="tr" id="hudClock"></b><b class="bl">${esc(s.serverName)} · ${esc(s.tagline)}</b><b class="br">FIVEM · ROLEPLAY</b></div>
+    <div class="hero-in">
+      <div class="logo3d" id="logo3d"><div class="face"><img src="${esc(s.logo)}" alt="${esc(s.serverName)}"><div class="shine"></div></div></div>
+      <span class="kicker"><i class="dot ${st.online ? 'live' : ''}"></i>${st.online ? `${st.players}/${st.maxPlayers || '—'} na quebrada agora` : esc(s.tagline)}</span>
+      <h1 class="mega">${esc(s.serverName).replace(/(\d+)$/, '<em>$1</em>')}</h1>
+      <p class="hero-sub">${esc(s.subtitle)}</p>
+      <div class="hero-cta">
+        <a class="btn" href="#/regras">Ler o código da quebrada</a>
+        ${s.connectUrl ? `<a class="btn red" href="${esc(connectHref(s.connectUrl))}">Entrar na cidade</a>` : ''}
+        <a class="btn ghost" href="#/loja">Loja VIP</a>
+      </div>
+      ${s.heroStats !== false ? `<div class="hero-stats">
+        <div><b data-count="${D.sections.length}">0</b><span>Seções</span></div>
+        <div><b data-count="${total}">0</b><span>Regras</span></div>
+        ${st.online ? `<div><b data-count="${st.players}">0</b><span>Online agora</span></div>` : `<div><b data-count="${D.packages.length}">0</b><span>Pacotes na loja</span></div>`}
+      </div>` : ''}
+    </div>
+    <div class="scroll-cue">ROLA</div>
+  </section>
+  <div class="led"><div class="led-track">${Array(2).fill(`<span>${esc(s.serverName)} ⇄ ${esc(s.tagline)}</span><span>${esc(s.announcement || 'Leia as regras antes de entrar')}</span><span>VIP não tem imunidade</span><span>Denúncias só com vídeo pelo Discord</span>`).join('')}</div></div>
+
+  <section class="sect"><div class="wrap">
+    <div class="reveal"><div class="eyebrow">Linha 2 · Cohab</div>
+    <h2 class="h2">O código<br><span class="out">em 10 estações</span></h2>
+    <p class="lead">Cada seção é uma parada. Embarque pela que você precisa ou faça o trajeto inteiro — o site marca o que você já leu.</p></div>
+    <div class="metro reveal" style="${LINE_COLORS.map((c, i) => `--st-${i + 1}:${c}`).join(';')}">
+      <div class="metro-rail"></div>
+      <div class="metro-stops">
+        ${D.sections.map((sc, i) => `<a class="stop" href="#/regras/${sc.id}" style="--c:${LINE_COLORS[i % 10]}"><span class="ring">${i + 1}</span><span class="stop-ic">${ic(secIcon(sc, i))}</span><span><b>${esc(sc.name)}</b><br><small>${sc.groups.reduce((n, g) => n + g.rules.length, 0)} regras</small></span></a>`).join('')}
+      </div>
+    </div>
+  </div></section>
+
+  <section class="sect" style="padding-top:0"><div class="wrap">
+    <div class="pillars">
+      <div class="pillar spot reveal"><span class="num">01</span><div class="ico">${ic('book')}</div><h3>Leia antes de colar</h3><p>"Não sabia da regra" não anula punição. Busca instantânea em todas as ${total} regras com Ctrl+K.</p><a href="#/regras">Abrir regras ${ic('arrow')}</a></div>
+      <div class="pillar spot reveal"><span class="num">02</span><div class="ico">${ic('bolt')}</div><h3>Entrega automática</h3><p>Pagou no Pix, o servidor entrega na sua conta pelo ID do passaporte — sem ticket, sem espera de staff.</p><a href="#/loja">Ver pacotes ${ic('arrow')}</a></div>
+      <div class="pillar spot reveal"><span class="num">03</span><div class="ico">${ic('headset')}</div><h3>Denúncia com prova</h3><p>Ticket no Discord com vídeo completo e áudio. Sem prova, sem análise. Staff imparcial.</p>${s.discordUrl ? `<a href="${esc(s.discordUrl)}" target="_blank" rel="noopener">Ir para o Discord ${ic('arrow')}</a>` : ''}</div>
+    </div>
+  </div></section>
+
+  <section class="sect" style="padding-top:0"><div class="wrap">
+    <div class="connect reveal">
+      <div><div class="eyebrow">Conexão direta</div><h2>Bora pra<br>quebrada?</h2>
+        <p>Abra o FiveM, cole o endereço no F8 ou clique para conectar direto.</p>
+        ${s.connectUrl ? `<div class="ip"><span id="ipTxt">connect ${esc(s.connectUrl)}</span><button class="btn sm" id="copyIp">Copiar</button></div>` : ''}
+      </div>
+      <div class="connect-side">
+        ${s.connectUrl ? `<a class="btn red block" href="${esc(connectHref(s.connectUrl))}">Conectar agora</a>` : ''}
+        ${s.discordUrl ? `<a class="btn ghost block" href="${esc(s.discordUrl)}" target="_blank" rel="noopener">Entrar no Discord</a>` : ''}
+        <a class="btn ghost block" href="#/regras">Ler as regras primeiro</a>
+      </div>
+    </div>
+  </div></section>`;
+  $('#copyIp')?.addEventListener('click', () => copy('connect ' + s.connectUrl));
+  countUp();
+  const clk = () => { const el = $('#hudClock'); if (el) el.textContent = new Date().toLocaleTimeString('pt-BR') + ' · BRT'; };
+  clk(); const clkT = setInterval(clk, 1000);
+  const stopCity = startCity($('#city'));
+  const stopTilt = tilt($('#logo3d'), $('#logo3d .face'), 18);
+  cleanup = () => { stopCity(); stopTilt(); clearInterval(clkT); };
+}
+function connectHref(u) { return /^https?:/.test(u) ? u : 'fivem://connect/' + u.replace(/^connect\s+/, ''); }
+function countUp() {
+  $$('[data-count]').forEach(el => {
+    const to = +el.dataset.count; const t0 = performance.now();
+    const f = t => { const p = Math.min(1, (t - t0) / 1400); el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(f); };
+    requestAnimationFrame(f);
+  });
+}
+
+/* skyline da COHAB: prédios, janelas acendendo, chuva e postes de sódio */
+function startCity(cv) {
+  if (!cv) return () => {};
+  const ctx = cv.getContext('2d');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let W, H, dpr, layers = [], drops = [], lamps = [], raf, last = 0, mx = 0, my = 0;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  function build() {
+    dpr = Math.min(devicePixelRatio || 1, 1.75);
+    W = cv.clientWidth; H = cv.clientHeight;
+    cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    layers = [0.35, 0.6, 1].map((depth, li) => {
+      const bs = []; let x = -60;
+      const ground = H * (0.84 + li * 0.07);
+      while (x < W + 60) {
+        const w = rnd(70, 170) * (0.6 + depth * 0.6);
+        const floors = Math.round(rnd(5, [26, 15, 7][li]));
+        const fh = Math.max(9, H / 62) * (0.6 + depth * 0.5);
+        const h = floors * fh + 10;
+        const cols = Math.max(3, Math.round(w / (14 * (0.6 + depth * 0.6))));
+        const wins = [];
+        for (let f = 0; f < floors; f++) for (let c = 0; c < cols; c++) wins.push({ f, c, on: Math.random() < 0.32, k: Math.random() < 0.08 ? 'tv' : Math.random() < 0.7 ? 'warm' : 'cold', t: Math.random() * 6 });
+        bs.push({ x, w, h, ground, floors, cols, fh, wins, tank: Math.random() < 0.6, ant: Math.random() < 0.3 });
+        x += w + rnd(6, 40);
+      }
+      return { depth, bs, li };
+    });
+    lamps = Array.from({ length: Math.ceil(W / 220) + 1 }, (_, i) => ({ x: i * 220 + 60, f: Math.random() }));
+    drops = reduce ? [] : Array.from({ length: Math.round(W / 9) }, () => ({ x: rnd(0, W), y: rnd(0, H), l: rnd(10, 24), v: rnd(9, 16) }));
+  }
+  function draw(t) {
+    raf = requestAnimationFrame(draw);
+    if (t - last < 33) return; last = t;
+    ctx.clearRect(0, 0, W, H);
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#05060a'); sky.addColorStop(0.6, '#140b0a'); sky.addColorStop(1, '#2a1406');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+    // neblina laranja da cidade
+    const glow = ctx.createRadialGradient(W / 2, H, 10, W / 2, H, H * 0.9);
+    glow.addColorStop(0, 'rgba(255,140,40,.28)'); glow.addColorStop(1, 'rgba(255,140,40,0)');
+    ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+    for (const L of layers) {
+      const ox = mx * 14 * L.depth, oy = my * 6 * L.depth;
+      const shade = 16 + L.li * 7;
+      for (const b of L.bs) {
+        const x = b.x + ox, y = b.ground - b.h + oy;
+        ctx.fillStyle = `rgb(${shade},${shade + 1},${shade + 6})`;
+        ctx.fillRect(x, y, b.w, b.h + 400);
+        ctx.fillStyle = `rgba(255,150,60,${0.05 + L.li * 0.03})`; ctx.fillRect(x, y, b.w, 2);
+        if (b.tank) { ctx.fillRect(x + b.w * 0.3, y - 10 * L.depth - 4, b.w * 0.28, 10 * L.depth + 4); }
+        if (b.ant) { ctx.fillRect(x + b.w * 0.8, y - 26 * L.depth, 2, 26 * L.depth); if ((t / 600 | 0) % 2) { ctx.fillStyle = '#ff2a2a'; ctx.fillRect(x + b.w * 0.8 - 1, y - 26 * L.depth - 2, 4, 4); } }
+        const pw = b.w / b.cols, ww = Math.max(2, pw * 0.42), wh = Math.max(2, b.fh * 0.45);
+        for (const wdw of b.wins) {
+          if (Math.random() < 0.0009) wdw.on = !wdw.on;
+          if (!wdw.on) continue;
+          let col;
+          if (wdw.k === 'tv') { const fl = 0.55 + 0.45 * Math.sin(t / 90 + wdw.t * 7) * Math.sin(t / 230 + wdw.t); col = `rgba(120,160,255,${0.35 + fl * 0.5})`; }
+          else if (wdw.k === 'warm') col = `rgba(255,${170 + (wdw.t * 10 | 0)},70,${0.75 - L.li * 0.18})`;
+          else col = `rgba(235,240,255,${0.35 + L.depth * 0.3})`;
+          ctx.fillStyle = col;
+          ctx.fillRect(x + wdw.c * pw + (pw - ww) / 2, y + 8 + wdw.f * b.fh, ww, wh);
+        }
+      }
+    }
+    // postes de sódio
+    for (const l of lamps) {
+      const x = l.x + mx * 14, y = H * 0.93;
+      const flick = l.f < 0.12 && Math.random() < 0.08 ? 0.2 : 1;
+      const g = ctx.createRadialGradient(x, y - 80, 2, x, y - 80, 140);
+      g.addColorStop(0, `rgba(255,174,43,${0.55 * flick})`); g.addColorStop(1, 'rgba(255,174,43,0)');
+      ctx.fillStyle = g; ctx.fillRect(x - 140, y - 220, 280, 280);
+      ctx.fillStyle = '#0b0b0d'; ctx.fillRect(x - 1.5, y - 80, 3, 120);
+      ctx.fillStyle = `rgba(255,200,120,${flick})`; ctx.fillRect(x - 7, y - 83, 14, 4);
+    }
+    // chuva
+    ctx.strokeStyle = 'rgba(200,210,230,.16)'; ctx.lineWidth = 1; ctx.beginPath();
+    for (const d of drops) { d.y += d.v; d.x -= d.v * 0.18; if (d.y > H) { d.y = -20; d.x = rnd(0, W + 100); } ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + d.l * 0.18, d.y - d.l); }
+    ctx.stroke();
+  }
+  const onMove = e => { mx = (e.clientX / innerWidth - 0.5) * -2; my = (e.clientY / innerHeight - 0.5) * -2; };
+  const onResize = () => build();
+  build(); raf = requestAnimationFrame(draw);
+  addEventListener('mousemove', onMove); addEventListener('resize', onResize);
+  return () => { cancelAnimationFrame(raf); removeEventListener('mousemove', onMove); removeEventListener('resize', onResize); };
+}
+function tilt(host, face, max) {
+  if (!host || matchMedia('(hover: none)').matches) return () => {};
+  const mv = e => {
+    const r = host.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+    face.style.transform = `rotateY(${x * max}deg) rotateX(${-y * max}deg)`;
+    face.style.setProperty('--mx', (x + 0.5) * 100 + '%'); face.style.setProperty('--my', (y + 0.5) * 100 + '%');
+  };
+  const doc = e => { const r = host.getBoundingClientRect(); if (Math.abs(e.clientY - r.top) < 600) mv(e); };
+  addEventListener('mousemove', doc);
+  return () => removeEventListener('mousemove', doc);
+}
+
+/* -------------------------------------------------------------- REGRAS */
+let ruleFilter = { q: '', sev: 'all' };
+function viewRules(app, secId, qs) {
+  const s = D.settings;
+  const total = allRules().length;
+  app.innerHTML = `
+  <section class="page-head"><div class="wrap">
+    <div class="eyebrow">Documento oficial · Termos de uso</div>
+    <h1 class="h2">Código da<br><span class="out">quebrada</span></h1>
+    <p class="lead">${esc(s.serverName)} — leia atentamente todas as regras antes de ingressar no servidor. Ao entrar, você declara estar ciente de todas elas.</p>
+    <div class="doc-meta">
+      <span class="chip"><b>${D.sections.length}</b> seções</span><span class="chip"><b>${total}</b> regras</span>
+      ${s.rulesUpdatedAt ? `<span class="chip">Atualizado em <b>${fmtDate(s.rulesUpdatedAt)}</b></span>` : ''}
+      ${s.rulesUpdatedBy ? `<span class="chip">por <b>${esc(s.rulesUpdatedBy)}</b></span>` : ''}
+    </div>
+    ${s.announcement ? `<div class="notice">${ic('alert')}<span>${esc(s.announcement)}</span></div>` : ''}
+  </div></section>
+  <div class="wrap rules-layout">
+    <aside class="line-nav"><h4>Linha 2 · Estações</h4><ol id="lineNav">
+      ${D.sections.map((sc, i) => `<li><a href="#/regras/${sc.id}" data-sec="${sc.id}" style="--c:${LINE_COLORS[i % 10]}"><span class="st">${i + 1}</span>${esc(sc.name)}</a></li>`).join('')}
+    </ol>
+    <div class="progress"><b style="font-size:14px">Seu progresso</b><div class="bar"><i id="progBar"></i></div><small id="progTxt"></small></div></aside>
+    <div>
+      <div class="toolbar">
+        <label class="search"><svg viewBox="0 0 24 24" width="18" height="18"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input id="rq" placeholder="Filtrar regras nesta página…" value="${esc(ruleFilter.q)}"></label>
+        <div class="sev-filter" id="sevF">
+          <button data-s="all" class="${ruleFilter.sev === 'all' ? 'on' : ''}" style="--c:var(--txt)">Todas</button>
+          ${Object.entries(SEV).map(([k, v]) => `<button data-s="${k}" class="${ruleFilter.sev === k ? 'on' : ''}" style="--c:${v.c}"><i></i>${v.label}</button>`).join('')}
+        </div>
+      </div>
+      <div id="ruleList"></div>
+    </div>
+  </div>`;
+  const draw = () => {
+    const q = ruleFilter.q.trim(); const nq = norm(q);
+    let html = '', shown = 0;
+    D.sections.forEach((sc, si) => {
+      let secHtml = '';
+      sc.groups.forEach(g => {
+        const rs = g.rules.filter(r => (ruleFilter.sev === 'all' || severity(r) === ruleFilter.sev) && (!nq || INDEX.find(x => x.r === r).text.includes(nq)));
+        if (!rs.length) return;
+        shown += rs.length;
+        secHtml += `<div class="group-h" style="--c:${LINE_COLORS[si % 10]}">${esc(g.name)}</div>` + rs.map(r => ruleCard(r, q, !!nq)).join('');
+      });
+      if (secHtml) html += `<div class="plate" id="${sc.id}"><i class="bolt l"></i><i class="bolt r"></i><div class="pl-n">${String(si + 1).padStart(2, '0')}</div><div class="pl-ic">${ic(secIcon(sc, si))}</div><div class="pl-t"><small>Seção ${si + 1} · ${esc(s.serverName)}</small><b>${esc(sc.name)}</b></div><div class="pl-c">CEP<span>0${si + 1}-${String(sc.groups.reduce((n, g) => n + g.rules.length, 0)).padStart(3, '0')}</span></div></div>` + secHtml;
+    });
+    $('#ruleList').innerHTML = html || `<div class="empty"><b>Nada encontrado</b>Tente outro termo ou limpe o filtro de gravidade.</div>`;
+    updateProgress();
+  };
+  draw();
+  let tmr; $('#rq').addEventListener('input', e => { clearTimeout(tmr); tmr = setTimeout(() => { ruleFilter.q = e.target.value; draw(); }, 160); });
+  $('#sevF').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; ruleFilter.sev = b.dataset.s; $$('#sevF button').forEach(x => x.classList.toggle('on', x === b)); draw(); });
+  $('#ruleList').addEventListener('click', e => {
+    const h = e.target.closest('.rule-h');
+    if (h) { const card = h.parentElement; card.classList.toggle('open'); if (card.classList.contains('open')) markRead(card.dataset.id); return; }
+    const cp = e.target.closest('[data-copy]');
+    if (cp) copy(location.origin + location.pathname + '#/regras?r=' + cp.dataset.copy, 'Link da regra copiado');
+  });
+  // navegação pela linha
+  $('#lineNav').addEventListener('click', e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); history.replaceState(null, '', '#/regras/' + a.dataset.sec); goSec(a.dataset.sec); });
+  const io = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) $$('#lineNav a').forEach(a => a.classList.toggle('on', a.dataset.sec === en.target.id)); }), { rootMargin: '-30% 0px -60% 0px' });
+  $$('.plate').forEach(p => io.observe(p));
+  cleanup = () => io.disconnect();
+  const rid = qs.get('r');
+  if (rid) setTimeout(() => openRule(rid), 80);
+  else if (secId) setTimeout(() => goSec(secId), 80);
+}
+function goSec(id) { const el = document.getElementById(id); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + scrollY - 150, behavior: 'smooth' }); }
+function openRule(id) {
+  const card = $(`.rule[data-id="${CSS.escape(id)}"]`);
+  if (!card) return;
+  card.classList.add('open', 'flash'); markRead(id);
+  window.scrollTo({ top: card.getBoundingClientRect().top + scrollY - 160, behavior: 'smooth' });
+  setTimeout(() => card.classList.remove('flash'), 1700);
+}
+function ruleCard(r, q, open) {
+  const { no, title } = splitTitle(r.title);
+  const sv = SEV[severity(r)];
+  const tIc = I.firstIcon(title);
+  return `<article class="rule spot${open ? ' open' : ''}" data-id="${esc(r.id)}" style="--sev:${sv.c}">
+    <button class="rule-h" aria-expanded="${open}">${no !== '§' ? `<span class="no">${esc(no)}</span>` : ''}<span class="tt">${tIc ? ic(tIc, 'tt-ic') : ''}<span>${hl(I.strip(title), q)}</span></span>
+      <span class="sev"><i>${[1, 2, 3, 4].map(n => `<s class="${n <= sv.n ? 'f' : ''}"></s>`).join('')}</i>${sv.label}</span>
+      <span class="chev"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></button>
+    <div class="rule-b"><div><div class="rule-c">
+      ${renderBody(r.body, q)}
+      ${r.example ? `<div class="tape"><div class="tape-h"><span>${ic('ban')} NÃO FAÇA ISSO</span></div><p>${I.iconize(hl(r.example, q))}</p></div>` : ''}
+      ${r.punishments?.length ? `<div class="puni"><div class="puni-h"><span>${ic('scale')} PUNIÇÕES</span><span>${sv.label.toUpperCase()}</span></div><ol>${r.punishments.map(p => `<li><span>${I.iconize(hl(p, q))}</span></li>`).join('')}</ol></div>` : ''}
+      <div class="rule-tools"><button data-copy="${esc(r.id)}">${ic('link')} Copiar link</button></div>
+    </div></div></div></article>`;
+}
+function markRead(id) { if (read.has(id)) return; read.add(id); store.set('c2_read', [...read]); updateProgress(); }
+function updateProgress() {
+  const all = allRules(); const done = all.filter(x => read.has(x.r.id)).length;
+  const bar = $('#progBar'); if (!bar) return;
+  bar.style.width = (done / all.length * 100) + '%';
+  $('#progTxt').textContent = `${done} de ${all.length} regras lidas`;
+  D.sections.forEach(sc => {
+    const rs = sc.groups.flatMap(g => g.rules);
+    $(`#lineNav a[data-sec="${sc.id}"]`)?.classList.toggle('done', rs.every(r => read.has(r.id)));
+  });
+}
+
+/* -------------------------------------------------------------- busca rápida */
+let palSel = 0, palList = [];
+function openPalette() { $('#palette').hidden = false; $('#palInput').value = ''; drawPalette(''); setTimeout(() => $('#palInput').focus(), 20); }
+function closePalette() { $('#palette').hidden = true; }
+function drawPalette(q) {
+  const nq = norm(q).trim();
+  const words = nq.split(/\s+/).filter(Boolean);
+  palList = (words.length ? INDEX.filter(x => words.every(w => x.text.includes(w))).sort((a, b) => (norm(b.r.title).includes(nq) ? 1 : 0) - (norm(a.r.title).includes(nq) ? 1 : 0)) : INDEX.slice(0, 8)).slice(0, 30);
+  palSel = 0;
+  $('#palRes').innerHTML = palList.length ? palList.map((x, i) => {
+    const sv = SEV[severity(x.r)];
+    const snippet = [...(x.r.body || []), x.r.example].find(l => words.some(w => norm(l).includes(w))) || x.r.body?.[0] || '';
+    return `<button class="pal-item ${i === 0 ? 'on' : ''}" data-i="${i}" style="--sev:${sv.c}"><span class="no">${esc(x.no)}</span><span><b>${hl(I.strip(x.title), q)}</b><small>${esc(x.s.name)} · ${hl(I.strip(snippet), q)}</small></span></button>`;
+  }).join('') : `<div class="pal-empty">Nenhuma regra com "${esc(q)}"</div>`;
+}
+function pickPalette(i) {
+  const x = palList[i]; if (!x) return;
+  closePalette(); ruleFilter = { q: '', sev: 'all' };
+  location.hash = '#/regras?r=' + x.r.id;
+}
+
+/* -------------------------------------------------------------- LOJA */
+let storeCat = 'all';
+function emblem(p) {
+  if (p.emblem) return p.emblem;
+  return { vip: 'VIP', money: 'R$', cars: 'V8', extras: '+' }[p.category] || '★';
+}
+function viewStore(app) {
+  const s = D.settings;
+  const cats = [{ id: 'all', name: 'Tudo' }, ...(D.categories || []).filter(c => D.packages.some(p => p.category === c.id))];
+  app.innerHTML = `
+  <section class="page-head"><div class="wrap">
+    <div class="eyebrow">Loja oficial · Entrega automática</div>
+    <h1 class="h2">Loja da<br><span class="out">Cohab</span></h1>
+    <p class="lead">${esc(s.storeNotice || '')}</p>
+  </div></section>
+  <div class="wrap">
+    ${s.storeOpen === false ? `<div class="empty" style="margin-bottom:100px"><b>Loja fechada</b>Volte em breve.</div>` : `
+    <div class="store-trust">
+      <div class="trust spot"><span class="i">${ic('pix')}</span><div><b>Pix na hora</b><small>Aprovação automática</small></div></div>
+      <div class="trust spot"><span class="i">${ic('pad')}</span><div><b>Cai direto na conta</b><small>Pelo ID do seu passaporte</small></div></div>
+      <div class="trust spot"><span class="i">${ic('shieldok')}</span><div><b>Acompanhe o pedido</b><small>Status em tempo real</small></div></div>
+    </div>
+    <div class="store-tabs" id="tabs">${cats.map(c => `<button data-c="${c.id}" class="${storeCat === c.id ? 'on' : ''}">${esc(c.name)}</button>`).join('')}</div>
+    <div class="grid-pk" id="pkGrid"></div>`}
+  </div>`;
+  if (s.storeOpen === false) return;
+  const draw = () => {
+    const list = D.packages.filter(p => storeCat === 'all' || p.category === storeCat);
+    $('#pkGrid').innerHTML = list.map((p, i) => `
+      <div class="pk reveal" data-tier="${esc(p.tier || '')}" style="transition-delay:${i * 50}ms">
+        <div class="pk-in">
+          ${p.badge ? `<span class="pk-badge">${esc(p.badge)}</span>` : ''}
+          <div class="pk-art"><div class="grid-bg"></div>${p.image ? `<img src="${esc(p.image)}" alt="" loading="lazy">` : `<span class="emblem">${esc(emblem(p))}</span>`}</div>
+          <div class="pk-body">
+            <span class="pk-tier">${esc((D.categories || []).find(c => c.id === p.category)?.name || '')}</span>
+            <h3>${esc(p.name)}</h3>
+            <p>${esc(p.description)}</p>
+            <ul>${(p.perks || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+            <div class="pk-foot">
+              <div class="price">${p.oldPrice ? `<small>${BRL(p.oldPrice)}</small>` : ''}<b>${BRL(p.price).replace('R$', '<sup>R$</sup>')}</b></div>
+              <button class="add" data-add="${esc(p.id)}" ${p.stock !== '' && p.stock != null && +p.stock <= 0 ? 'disabled style="opacity:.4"' : ''}>${p.stock !== '' && p.stock != null && +p.stock <= 0 ? 'Esgotado' : ic('cart') + 'Comprar'}</button>
+            </div>
+          </div>
+        </div>
+      </div>`).join('') || `<div class="empty"><b>Sem pacotes</b>Nenhum pacote nessa categoria.</div>`;
+    observeReveal();
+    $$('.pk').forEach(el => {
+      el.addEventListener('mousemove', e => {
+        const r = el.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+        el.style.transform = `perspective(900px) rotateY(${x * 10}deg) rotateX(${-y * 10}deg) translateY(-4px)`;
+        el.style.setProperty('--sx', (x + 0.5) * 100 + '%');
+      });
+      el.addEventListener('mouseleave', () => (el.style.transform = ''));
+    });
+  };
+  draw();
+  $('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; storeCat = b.dataset.c; $$('#tabs button').forEach(x => x.classList.toggle('on', x === b)); draw(); });
+  $('#pkGrid').addEventListener('click', e => { const b = e.target.closest('[data-add]'); if (b && !b.disabled) addToCart(b.dataset.add); });
+}
+
+/* -------------------------------------------------------------- carrinho */
+function saveCart() { store.set('c2_cart', cart); drawCart(); }
+function addToCart(id) {
+  const it = cart.find(x => x.id === id);
+  if (it) it.qty = Math.min(10, it.qty + 1); else cart.push({ id, qty: 1 });
+  saveCart(); toast('Adicionado ao carrinho');
+  const b = $('#cartBtn'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump');
+}
+function cartItems() { return cart.map(c => ({ ...c, p: D.packages.find(p => p.id === c.id) })).filter(c => c.p); }
+let coupon = null;
+function cartTotals() {
+  const items = cartItems();
+  const sub = items.reduce((s, c) => s + c.p.price * c.qty, 0);
+  const disc = coupon ? Math.round(sub * coupon.percent) / 100 : 0;
+  return { items, sub, disc, total: Math.max(items.length ? 1 : 0, sub - disc) };
+}
+function drawCart() {
+  const { items, sub, disc, total } = cartTotals();
+  const n = items.reduce((s, c) => s + c.qty, 0);
+  const cc = $('#cartCount'); cc.textContent = n; cc.classList.toggle('has', n > 0);
+  $('#cartList').innerHTML = items.length ? items.map(c => `
+    <div class="ci" data-tier="${esc(c.p.tier || '')}"><span class="sw">${esc(emblem(c.p)).slice(0, 3)}</span>
+      <div class="nm"><b>${esc(c.p.name)}</b><small>${BRL(c.p.price)}</small></div>
+      <div class="qty"><button data-q="-1" data-id="${esc(c.id)}">−</button><span>${c.qty}</span><button data-q="1" data-id="${esc(c.id)}">+</button></div></div>`).join('')
+    : `<div class="empty" style="margin-top:20px"><b>Vazio</b>Escolha um pacote na loja.</div>`;
+  $('#cartFoot').innerHTML = items.length ? `
+    <div class="sum-row"><span>Subtotal</span><span>${BRL(sub)}</span></div>
+    ${disc ? `<div class="sum-row" style="color:var(--ok)"><span>Cupom ${esc(coupon.code)} (−${coupon.percent}%)</span><span>−${BRL(disc)}</span></div>` : ''}
+    <div class="sum-row total"><span>Total</span><b>${BRL(total)}</b></div>
+    <button class="btn block" id="goCheckout">Finalizar com Pix</button>` : `<a class="btn ghost block" href="#/loja" data-close-drawer>Ir para a loja</a>`;
+}
+function openDrawer() { $('#drawer').classList.add('on'); $('#scrim').classList.add('on'); $('#drawer').setAttribute('aria-hidden', 'false'); }
+function closeDrawer() { $('#drawer').classList.remove('on'); $('#scrim').classList.remove('on'); $('#drawer').setAttribute('aria-hidden', 'true'); }
+
+/* -------------------------------------------------------------- checkout */
+let poll = null;
+function closeCheckout() { $('#checkout').hidden = true; clearInterval(poll); }
+function steps(n) { return `<div class="steps">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</div>`; }
+function openCheckout() {
+  closeDrawer();
+  const { total } = cartTotals();
+  const saved = store.get('c2_buyer', {});
+  $('#checkout').hidden = false;
+  $('#checkoutBox').innerHTML = `
+    <div class="mh"><h3>Identificação</h3><button class="x" data-close-modal>×</button></div>${steps(1)}
+    <form class="mb" id="ckForm">
+      <div class="row2">
+        <div class="field"><label>ID / Passaporte na cidade *</label><input name="gameId" inputmode="numeric" required placeholder="Ex.: 1234" value="${esc(saved.gameId || '')}"><small>É nessa conta que a compra será entregue.</small></div>
+        <div class="field"><label>Nome do personagem</label><input name="name" placeholder="Ex.: Vinicius Kauã" value="${esc(saved.name || '')}"></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>E-mail *</label><input name="email" type="email" required placeholder="voce@email.com" value="${esc(saved.email || '')}"></div>
+        <div class="field"><label>Discord</label><input name="discord" placeholder="@seuusuario" value="${esc(saved.discord || '')}"></div>
+      </div>
+      <div class="field"><label>Cupom</label><div class="coupon"><input id="cpIn" placeholder="Opcional" value="${esc(coupon?.code || '')}" style="height:50px;padding:0 16px;border-radius:12px;background:var(--concrete);border:1px solid var(--line2);outline:0"><button type="button" class="btn ghost sm" id="cpBtn" style="height:50px">Aplicar</button></div></div>
+      <label class="check"><input type="checkbox" name="accept" required> <span>Confirmo que o ID está correto, li as <a href="#/regras" style="color:var(--sodium)" data-close-modal>regras da cidade</a> e entendo que VIP não dá imunidade e que não há reembolso por punições.</span></label>
+      <div class="err" id="ckErr"></div>
+      <div class="sum-row total"><span>Total</span><b id="ckTotal">${BRL(total)}</b></div>
+      <button class="btn block" id="ckBtn">Gerar Pix</button>
+    </form>`;
+  $('#cpBtn').onclick = applyCoupon;
+  $('#ckForm').onsubmit = async e => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target));
+    f.accept = !!f.accept;
+    store.set('c2_buyer', { gameId: f.gameId, name: f.name, email: f.email, discord: f.discord });
+    const btn = $('#ckBtn'); btn.disabled = true; btn.textContent = 'Gerando Pix…'; $('#ckErr').textContent = '';
+    try {
+      const body = { ...f, items: cart, coupon: coupon?.code };
+      const o = DEMO ? demoOrder(body) : await api('/api/orders', body);
+      saveOrderRef(o.code);
+      cart = []; coupon = null; saveCart();
+      showPayment(o);
+    } catch (err) { $('#ckErr').textContent = err.message; btn.disabled = false; btn.textContent = 'Gerar Pix'; }
+  };
+}
+async function applyCoupon() {
+  const code = $('#cpIn').value.trim();
+  if (!code) { coupon = null; drawCart(); $('#ckTotal').textContent = BRL(cartTotals().total); return; }
+  try {
+    coupon = DEMO ? (code.toUpperCase() === 'COHAB10' ? { code: 'COHAB10', percent: 10 } : (() => { throw new Error('Cupom inválido ou esgotado'); })()) : await api('/api/coupon', { code });
+    toast(`Cupom ${coupon.code}: −${coupon.percent}%`); drawCart(); $('#ckTotal').textContent = BRL(cartTotals().total); $('#ckErr').textContent = '';
+  } catch (e) { coupon = null; $('#ckErr').textContent = e.message; }
+}
+function showPayment(o) {
+  const box = $('#checkoutBox');
+  if (o.status !== 'pending') return showDelivery(o);
+  const pix = o.payMode === 'pix' && o.qr;
+  box.innerHTML = `
+    <div class="mh"><h3>Pagamento</h3><button class="x" data-close-modal>×</button></div>${steps(2)}
+    <div class="mb">
+      <div class="pix">
+        <span class="chip">Pedido <b>${esc(o.code)}</b> · ${BRL(o.total)}</span>
+        ${pix ? `<div class="qr">${o.qrBase64 ? `<img src="data:image/png;base64,${o.qrBase64}" alt="QR Code Pix">` : ''}</div>
+          <div class="copyline"><input readonly value="${esc(o.qr)}" id="pixCode"><button class="btn sm" id="pixCopy">Copiar</button></div>
+          <span class="timer" id="pixTimer">O Pix expira em 30:00</span>
+          <p style="margin:0;color:var(--muted)">Abra o app do seu banco → Pix → <b>Pagar com QR Code</b> ou <b>Pix Copia e Cola</b>. A confirmação é automática.</p>`
+        : `<div class="order-card" style="text-align:left;width:100%"><b>Pagamento manual</b><p style="color:var(--muted);margin:6px 0 10px">${esc(o.manualPixInstructions || 'Aguardando configuração do Pix automático pela staff.')}</p>
+            ${o.manualPixKey ? `<div class="copyline"><input readonly value="${esc(o.manualPixKey)}" id="pixCode"><button class="btn sm" id="pixCopy">Copiar chave</button></div>` : ''}
+            <p style="color:var(--muted);margin:10px 0 0;font-size:14px">Assim que a staff aprovar, a entrega na cidade é automática.</p></div>`}
+        <div class="chip" id="waitChip"><i class="dot" style="width:8px;height:8px;border-radius:50%;background:var(--sodium);animation:pulse 1.4s infinite"></i> Aguardando pagamento…</div>
+        ${DEMO ? `<button class="btn ghost sm" id="demoPay">Simular pagamento (demonstração)</button>` : ''}
+        <a href="#/pedido/${esc(o.code)}" data-close-modal style="color:var(--muted);font-size:14px">Acompanhar depois pelo código ${esc(o.code)} →</a>
+      </div>
+    </div>`;
+  $('#pixCopy')?.addEventListener('click', () => copy($('#pixCode').value, 'Código Pix copiado'));
+  const exp = o.createdAt + 30 * 60e3;
+  const tick = () => { const t = Math.max(0, exp - Date.now()); const el = $('#pixTimer'); if (el) el.textContent = t ? `O Pix expira em ${String(t / 60e3 | 0).padStart(2, '0')}:${String((t % 60e3) / 1e3 | 0).padStart(2, '0')}` : 'Pix expirado — gere um novo pedido'; };
+  tick();
+  clearInterval(poll);
+  let n = 0;
+  poll = setInterval(async () => {
+    tick();
+    if (++n % 4) return;
+    const u = DEMO ? demoGet(o.code) : await api('/api/orders/' + o.id).catch(() => null);
+    if (u && u.status !== 'pending') { clearInterval(poll); showDelivery(u); }
+  }, 1000);
+  $('#demoPay')?.addEventListener('click', () => { demoAdvance(o.code); });
+}
+function showDelivery(o) {
+  clearInterval(poll);
+  const box = $('#checkoutBox');
+  const draw = o => {
+    const ds = o.delivery?.status;
+    const delivered = o.status === 'delivered';
+    box.innerHTML = `
+      <div class="mh"><h3>${delivered ? 'Entregue!' : o.status === 'cancelled' ? 'Cancelado' : 'Pagamento aprovado'}</h3><button class="x" data-close-modal>×</button></div>${steps(3)}
+      <div class="mb">
+        ${delivered ? `<div class="big-ok"><div class="seal">${ic('check')}</div><h4>Caiu na conta</h4><p style="color:var(--muted);margin:0">Tudo entregue no ID <b>${esc(o.gameId)}</b>. Bom jogo na Cohab!</p></div>` : ''}
+        ${timeline(o)}
+        <a class="btn ghost block" href="#/pedido/${esc(o.code)}" data-close-modal>Ver detalhes do pedido</a>
+      </div>`;
+    if (delivered) confetti();
+    return delivered || o.status === 'cancelled';
+  };
+  if (draw(o)) return;
+  poll = setInterval(async () => {
+    const u = DEMO ? demoGet(o.code) : await api('/api/orders/' + o.id).catch(() => null);
+    if (u && draw(u)) clearInterval(poll);
+  }, 4000);
+}
+function timeline(o) {
+  const ds = o.delivery?.status;
+  const st = [
+    { k: 'created', t: 'Pedido criado', d: fmtDate(o.createdAt), done: true },
+    { k: 'paid', t: 'Pagamento aprovado', d: o.paidAt ? fmtDate(o.paidAt) : 'Aguardando Pix', done: !!o.paidAt || ['paid', 'delivered'].includes(o.status) },
+    { k: 'queue', t: ds === 'waiting' ? 'Aguardando você entrar na cidade' : 'Na fila do servidor', d: ds === 'waiting' ? `Entre com o ID ${o.gameId} para receber` : ds === 'error' ? 'A staff foi avisada e vai reenviar' : 'O servidor verifica a fila a cada 30s', done: o.status === 'delivered' },
+    { k: 'done', t: 'Entregue na conta', d: o.delivery?.at ? fmtDate(o.delivery.at) : `ID ${o.gameId}`, done: o.status === 'delivered' },
+  ];
+  const nowIdx = st.findIndex(s => !s.done);
+  return `<ol class="timeline">${st.map((s, i) => `<li class="${s.done ? 'done' : i === nowIdx ? 'now' : ''}"><span class="b">${s.done ? ic('check') : ''}</span><div><b>${s.t}</b><small>${esc(s.d)}</small></div></li>`).join('')}</ol>`;
+}
+
+/* -------------------------------------------------------------- meu pedido */
+function saveOrderRef(code) { const l = store.get('c2_orders', []).filter(c => c !== code); l.unshift(code); store.set('c2_orders', l.slice(0, 10)); }
+function viewOrder(app, code) {
+  const mine = store.get('c2_orders', []);
+  app.innerHTML = `
+  <section class="page-head"><div class="wrap">
+    <div class="eyebrow">Rastreio</div><h1 class="h2">Meu<br><span class="out">pedido</span></h1>
+    <p class="lead">Digite o código do pedido (ex.: C2-A1B2C3) para ver pagamento e entrega.</p>
+  </div></section>
+  <div class="wrap" style="padding-bottom:100px;display:grid;gap:20px;max-width:760px">
+    <form id="ordForm" class="coupon"><input id="ordIn" placeholder="C2-XXXXXX" value="${esc(code || '')}" style="height:54px;padding:0 18px;border-radius:12px;background:var(--concrete);border:1px solid var(--line2);outline:0;font:600 16px var(--mono);text-transform:uppercase"><button class="btn">Buscar</button></form>
+    ${mine.length ? `<div class="doc-meta" style="margin:0">${mine.map(c => `<a class="chip" href="#/pedido/${esc(c)}">${esc(c)}</a>`).join('')}</div>` : ''}
+    <div id="ordOut"></div>
+  </div>`;
+  $('#ordForm').onsubmit = e => { e.preventDefault(); const v = $('#ordIn').value.trim().toUpperCase(); if (v) location.hash = '#/pedido/' + v; };
+  if (!code) return;
+  const out = $('#ordOut');
+  const draw = async () => {
+    const o = DEMO ? demoGet(code) : await api('/api/orders/' + code).catch(e => ({ error: e.message }));
+    if (!o || o.error) { out.innerHTML = `<div class="empty"><b>Não encontrado</b>${esc(o?.error || 'Confira o código.')}</div>`; return true; }
+    out.innerHTML = `<div class="order-card">
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b style="font:400 30px var(--display)">${esc(o.code)}</b><span class="chip"><b>${{ pending: 'Aguardando pagamento', paid: 'Pago · entregando', delivered: 'Entregue', cancelled: 'Cancelado' }[o.status]}</b></span></div>
+      <div class="items">${o.items.map(i => `<div><span>${i.qty}× ${esc(i.name)}</span><span>${BRL(i.price * i.qty)}</span></div>`).join('')}
+      ${o.discount ? `<div style="color:var(--ok)"><span>Cupom ${esc(o.coupon)}</span><span>−${BRL(o.discount)}</span></div>` : ''}
+      <div style="border-top:1px solid var(--line2);padding-top:8px"><span>Total</span><b>${BRL(o.total)}</b></div></div>
+      <div style="margin-top:18px">${timeline(o)}</div>
+      ${o.status === 'pending' ? `<button class="btn block" id="payNow">Ver Pix para pagar</button>` : ''}
+    </div>`;
+    $('#payNow')?.addEventListener('click', () => { $('#checkout').hidden = false; showPayment(o); });
+    return ['delivered', 'cancelled'].includes(o.status);
+  };
+  draw().then(fin => { if (fin) return; const t = setInterval(async () => { if (await draw()) clearInterval(t); }, 6000); cleanup = () => clearInterval(t); });
+}
+
+/* -------------------------------------------------------------- modo demonstração (sem servidor) */
+function demoDb() { return store.get('c2_demo_orders', {}); }
+function demoOrder(b) {
+  if (!/^\d+$/.test(b.gameId || '')) throw new Error('Informe seu ID (passaporte) da cidade — apenas números.');
+  if (!b.accept) throw new Error('Você precisa aceitar os termos da loja.');
+  const items = b.items.map(c => { const p = D.packages.find(p => p.id === c.id); return { id: p.id, name: p.name, price: p.price, qty: c.qty }; });
+  const sub = items.reduce((s, i) => s + i.price * i.qty, 0);
+  const discount = coupon ? Math.round(sub * coupon.percent) / 100 : 0;
+  const o = { id: 'demo-' + Date.now(), code: 'C2-' + Math.random().toString(16).slice(2, 8).toUpperCase(), status: 'pending', createdAt: Date.now(), gameId: b.gameId, items, subtotal: sub, discount, coupon: coupon?.code, total: sub - discount, payMode: 'pix', qr: '00020126580014BR.GOV.BCB.PIX0136demonstracao-cohab2-sem-cobranca5204000053039865802BR5907COHAB 26009SAO PAULO6304DEMO', qrBase64: demoQr(), history: [] };
+  const d = demoDb(); d[o.code] = o; store.set('c2_demo_orders', d); return o;
+}
+function demoGet(code) { return demoDb()[String(code).toUpperCase()] || null; }
+function demoAdvance(code) {
+  const d = demoDb(); const o = d[code]; if (!o) return;
+  o.status = 'paid'; o.paidAt = Date.now(); o.delivery = { status: 'queued' }; store.set('c2_demo_orders', d);
+  setTimeout(() => { const d2 = demoDb(); d2[code].delivery = { status: 'waiting' }; store.set('c2_demo_orders', d2); }, 2500);
+  setTimeout(() => { const d3 = demoDb(); d3[code].status = 'delivered'; d3[code].delivery = { status: 'delivered', at: Date.now() }; store.set('c2_demo_orders', d3); }, 7000);
+}
+function demoQr() {
+  const c = document.createElement('canvas'); c.width = c.height = 29; const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, 29, 29); x.fillStyle = '#000';
+  for (let i = 0; i < 29; i++) for (let j = 0; j < 29; j++) if (Math.random() < 0.45) x.fillRect(i, j, 1, 1);
+  [[0, 0], [22, 0], [0, 22]].forEach(([a, b]) => { x.fillStyle = '#000'; x.fillRect(a, b, 7, 7); x.fillStyle = '#fff'; x.fillRect(a + 1, b + 1, 5, 5); x.fillStyle = '#000'; x.fillRect(a + 2, b + 2, 3, 3); });
+  return c.toDataURL('image/png').split(',')[1];
+}
+
+/* -------------------------------------------------------------- utilidades */
+async function api(url, body) {
+  const r = await fetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Erro de conexão');
+  return j;
+}
+function copy(t, msg = 'Copiado!') { navigator.clipboard?.writeText(t).then(() => toast(msg), () => toast('Não foi possível copiar')); }
+function toast(t) { const el = document.createElement('div'); el.className = 'toast'; el.textContent = t; $('#toasts').append(el); setTimeout(() => el.remove(), 2900); }
+function confetti() {
+  const cv = document.createElement('canvas'); cv.style.cssText = 'position:fixed;inset:0;z-index:250;pointer-events:none'; document.body.append(cv);
+  const c = cv.getContext('2d'); cv.width = innerWidth; cv.height = innerHeight;
+  const cols = ['#ffae2b', '#ff2a2a', '#2f6bff', '#27d17f', '#ffffff'];
+  const ps = Array.from({ length: 160 }, () => ({ x: innerWidth / 2, y: innerHeight / 2, vx: (Math.random() - 0.5) * 18, vy: Math.random() * -18 - 4, r: Math.random() * 6 + 3, c: cols[Math.random() * 5 | 0], a: Math.random() * 6 }));
+  let f = 0; (function step() { c.clearRect(0, 0, cv.width, cv.height); ps.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.5; p.vx *= 0.99; p.a += 0.2; c.save(); c.translate(p.x, p.y); c.rotate(p.a); c.fillStyle = p.c; c.fillRect(-p.r / 2, -p.r / 2, p.r, p.r * 0.5); c.restore(); }); if (++f < 140) requestAnimationFrame(step); else cv.remove(); })();
+}
+let ro;
+function observeReveal() {
+  ro ||= new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); ro.unobserve(e.target); } }), { threshold: 0.12 });
+  $$('.reveal:not(.in)').forEach(el => ro.observe(el));
+}
+function onScroll() { $('#topbar').classList.toggle('solid', scrollY > 40 || parseHash().parts[0]); }
+
+/* -------------------------------------------------------------- eventos globais */
+addEventListener('scroll', onScroll, { passive: true });
+addEventListener('hashchange', router);
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('#palette').hidden ? openPalette() : closePalette(); }
+  if (e.key === '/' && !/input|textarea/i.test(document.activeElement.tagName)) { e.preventDefault(); openPalette(); }
+  if (e.key === 'Escape') { closePalette(); closeDrawer(); closeCheckout(); }
+  if (!$('#palette').hidden) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault(); palSel = Math.max(0, Math.min(palList.length - 1, palSel + (e.key === 'ArrowDown' ? 1 : -1)));
+      $$('.pal-item').forEach((el, i) => el.classList.toggle('on', i === palSel)); $$('.pal-item')[palSel]?.scrollIntoView({ block: 'nearest' });
+    }
+    if (e.key === 'Enter') { e.preventDefault(); pickPalette(palSel); }
+  }
+});
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-close-drawer]') || e.target.id === 'scrim') closeDrawer();
+  if (e.target.closest('[data-close-modal]') || e.target.id === 'checkout') closeCheckout();
+  if (e.target.id === 'palette') closePalette();
+  const pi = e.target.closest('.pal-item'); if (pi) pickPalette(+pi.dataset.i);
+  const q = e.target.closest('[data-q]');
+  if (q) { const it = cart.find(c => c.id === q.dataset.id); if (it) { it.qty += +q.dataset.q; if (it.qty <= 0) cart = cart.filter(c => c !== it); if (it.qty > 10) it.qty = 10; saveCart(); } }
+  if (e.target.id === 'goCheckout') openCheckout();
+});
+$('#openSearch').onclick = openPalette;
+document.addEventListener('pointermove', e => {
+  const el = e.target.closest?.('.spot'); if (!el) return;
+  const r = el.getBoundingClientRect();
+  el.style.setProperty('--mx', e.clientX - r.left + 'px'); el.style.setProperty('--my', e.clientY - r.top + 'px');
+}, { passive: true });
+$('#palInput').addEventListener('input', e => drawPalette(e.target.value));
+$('#cartBtn').onclick = openDrawer;
+$('#burger').onclick = () => document.body.classList.toggle('menu-open');
+
+load().then(() => { drawCart(); router(); setTimeout(() => $('#boot').classList.add('off'), 350); }).catch(err => { $('#app').innerHTML = `<div class="wrap page-head"><div class="empty"><b>Erro ao carregar</b>${esc(err.message)}</div></div>`; });
+// atualiza status do servidor a cada minuto
+setInterval(async () => { if (DEMO) return; try { D.status = await (await fetch('/api/status')).json(); } catch {} }, 60e3);
+})();

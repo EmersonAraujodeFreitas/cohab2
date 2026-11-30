@@ -1,0 +1,444 @@
+/* =====================================================================
+   COHAB 2 RP — Servidor do site (regras, loja e painel administrativo)
+   Node 18+ · sem dependências externas (não precisa de npm install)
+   ===================================================================== */
+'use strict';
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const PORT = Number(process.env.PORT || 80);
+const ROOT = __dirname;
+const PUBLIC = path.join(ROOT, 'public');
+const DATA_DIR = path.join(ROOT, 'data');
+const DB_FILE = path.join(DATA_DIR, 'db.json');
+const SEED_FILE = path.join(DATA_DIR, 'seed.json');
+const UPLOADS = path.join(PUBLIC, 'uploads');
+
+/* ---------------------------------------------------------- banco JSON */
+let db;
+function loadDb() {
+  if (!fs.existsSync(DB_FILE)) {
+    fs.copyFileSync(SEED_FILE, DB_FILE);
+    console.log('[db] banco criado a partir do seed.json');
+  }
+  db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+  db.orders ||= []; db.users ||= []; db.coupons ||= []; db.log ||= [];
+  db.settings.fivemApiKey ||= crypto.randomBytes(24).toString('hex');
+  if (!db.users.length) {
+    const pass = process.env.ADMIN_PASSWORD || crypto.randomBytes(6).toString('base64url');
+    db.users.push({ user: process.env.ADMIN_USER || 'admin', name: 'Administrador', role: 'owner', hash: hashPass(pass) });
+    console.log('\n==============================================');
+    console.log(' PAINEL ADMIN  →  /admin');
+    console.log(' usuário: ' + (process.env.ADMIN_USER || 'admin'));
+    console.log(' senha:   ' + (process.env.ADMIN_PASSWORD ? '(definida em ADMIN_PASSWORD)' : pass));
+    console.log('==============================================\n');
+  }
+  saveDb();
+}
+let saveTimer = null;
+function saveDb() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const tmp = DB_FILE + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(db, null, 1));
+    fs.renameSync(tmp, DB_FILE);
+  }, 50);
+}
+function audit(who, what) {
+  db.log.unshift({ at: new Date().toISOString(), who, what });
+  db.log = db.log.slice(0, 300);
+}
+
+/* ---------------------------------------------------------- senhas / sessões */
+function hashPass(p) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  return salt + ':' + crypto.scryptSync(p, salt, 64).toString('hex');
+}
+function checkPass(p, stored) {
+  const [salt, h] = String(stored).split(':');
+  const test = crypto.scryptSync(p, salt, 64);
+  return crypto.timingSafeEqual(test, Buffer.from(h, 'hex'));
+}
+const sessions = new Map(); // token -> {user, exp}
+function newSession(user) {
+  const t = crypto.randomBytes(32).toString('hex');
+  sessions.set(t, { user, exp: Date.now() + 12 * 3600e3 });
+  return t;
+}
+function getSession(req) {
+  const m = /(?:^|;\s*)c2s=([a-f0-9]+)/.exec(req.headers.cookie || '');
+  if (!m) return null;
+  const s = sessions.get(m[1]);
+  if (!s || s.exp < Date.now()) { sessions.delete(m?.[1]); return null; }
+  return { token: m[1], ...s };
+}
+
+/* ---------------------------------------------------------- limites simples */
+const hits = new Map();
+function rateLimit(key, max, windowMs) {
+  const now = Date.now();
+  const h = hits.get(key) || { n: 0, t: now };
+  if (now - h.t > windowMs) { h.n = 0; h.t = now; }
+  h.n++; hits.set(key, h);
+  return h.n <= max;
+}
+setInterval(() => { const n = Date.now(); for (const [k, v] of hits) if (n - v.t > 3600e3) hits.delete(k); }, 600e3).unref();
+
+/* ---------------------------------------------------------- helpers HTTP */
+function send(res, code, obj, headers = {}) {
+  const body = typeof obj === 'string' ? obj : JSON.stringify(obj);
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
+  res.end(body);
+}
+function readBody(req, limit = 6e6) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', c => { size += c.length; if (size > limit) { reject(new Error('payload grande demais')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => {
+      const raw = Buffer.concat(chunks).toString('utf8');
+      if (!raw) return resolve({});
+      try { resolve(JSON.parse(raw)); } catch { resolve({ _raw: raw }); }
+    });
+    req.on('error', reject);
+  });
+}
+const ip = req => (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+const clean = (v, max = 200) => String(v ?? '').replace(/[<>]/g, '').trim().slice(0, max);
+const money = n => Math.round(Number(n) * 100) / 100;
+const baseUrl = req => db.settings.publicUrl?.replace(/\/$/, '') || `https://${req.headers.host}`;
+
+/* ---------------------------------------------------------- dados públicos */
+function publicSettings() {
+  const s = db.settings;
+  return {
+    serverName: s.serverName, tagline: s.tagline, subtitle: s.subtitle, discordUrl: s.discordUrl,
+    connectUrl: s.connectUrl, instagramUrl: s.instagramUrl, tiktokUrl: s.tiktokUrl, youtubeUrl: s.youtubeUrl,
+    announcement: s.announcement, accent: s.accent, logo: s.logo, storeOpen: s.storeOpen !== false,
+    storeNotice: s.storeNotice, rulesUpdatedAt: s.rulesUpdatedAt, rulesUpdatedBy: s.rulesUpdatedBy,
+    footer: s.footer, payMode: s.mpAccessToken ? 'pix' : 'manual', heroStats: s.heroStats,
+  };
+}
+function serverStatus() {
+  const hb = db.heartbeat;
+  const online = hb && Date.now() - hb.at < 120e3;
+  return { online: !!online, players: online ? hb.players : 0, maxPlayers: online ? hb.maxPlayers : (hb?.maxPlayers || 0), lastSeen: hb?.at || null };
+}
+
+/* ---------------------------------------------------------- Mercado Pago (Pix) */
+async function mpCreatePix(order, req) {
+  const r = await fetch('https://api.mercadopago.com/v1/payments', {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + db.settings.mpAccessToken,
+      'Content-Type': 'application/json',
+      'X-Idempotency-Key': order.id,
+    },
+    body: JSON.stringify({
+      transaction_amount: order.total,
+      description: `${db.settings.serverName} - Pedido ${order.code}`,
+      payment_method_id: 'pix',
+      external_reference: order.id,
+      notification_url: baseUrl(req) + '/api/webhooks/mercadopago',
+      date_of_expiration: new Date(Date.now() + 30 * 60e3).toISOString().replace('Z', '-00:00'),
+      payer: { email: order.email, first_name: order.name || 'Jogador' },
+    }),
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.message || 'Falha ao gerar Pix');
+  const td = j.point_of_interaction?.transaction_data || {};
+  return { paymentId: String(j.id), qr: td.qr_code, qrBase64: td.qr_code_base64, ticketUrl: td.ticket_url };
+}
+async function mpCheck(order) {
+  if (!order.paymentId || !db.settings.mpAccessToken) return;
+  const r = await fetch('https://api.mercadopago.com/v1/payments/' + order.paymentId, {
+    headers: { Authorization: 'Bearer ' + db.settings.mpAccessToken },
+  });
+  if (!r.ok) return;
+  const p = await r.json();
+  if (p.external_reference !== order.id) return;
+  if (p.status === 'approved' && order.status === 'pending') markPaid(order, 'mercadopago');
+  else if (['cancelled', 'rejected', 'expired'].includes(p.status) && order.status === 'pending') {
+    order.status = 'cancelled'; order.history.push({ at: Date.now(), msg: 'Pagamento ' + p.status });
+  }
+  saveDb();
+}
+function markPaid(order, by) {
+  order.status = 'paid';
+  order.paidAt = Date.now();
+  order.delivery = { status: 'queued', attempts: 0, nonce: crypto.randomBytes(4).toString('hex') };
+  order.history.push({ at: Date.now(), msg: 'Pagamento aprovado (' + by + ') — entrega na fila do servidor' });
+  const c = db.coupons.find(c => c.code === order.coupon);
+  if (c) c.uses = (c.uses || 0) + 1;
+  for (const it of order.items) {
+    const p = db.packages.find(p => p.id === it.id);
+    if (p && p.stock != null && p.stock !== '') p.stock = Math.max(0, Number(p.stock) - it.qty);
+  }
+}
+
+/* ---------------------------------------------------------- arquivos estáticos */
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.mp4': 'video/mp4', '.woff2': 'font/woff2' };
+function serveStatic(req, res, urlPath) {
+  let p = decodeURIComponent(urlPath);
+  if (p === '/admin' || p === '/admin/') p = '/admin.html';
+  if (p === '/' || !path.extname(p)) p = '/index.html'; // SPA
+  const file = path.normalize(path.join(PUBLIC, p));
+  if (!file.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
+  fs.readFile(file, (err, buf) => {
+    if (err) { res.writeHead(404); return res.end('404'); }
+    const ext = path.extname(file).toLowerCase();
+    res.writeHead(200, {
+      'Content-Type': MIME[ext] || 'application/octet-stream',
+      'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    res.end(buf);
+  });
+}
+
+/* ---------------------------------------------------------- rotas */
+async function route(req, res) {
+  const url = new URL(req.url, 'http://x');
+  const p = url.pathname;
+  const M = req.method;
+
+  if (!p.startsWith('/api/')) return serveStatic(req, res, p);
+  if (!rateLimit('all:' + ip(req), 600, 60e3)) return send(res, 429, { error: 'Muitas requisições' });
+
+  /* -------- público */
+  if (M === 'GET' && p === '/api/public') {
+    return send(res, 200, {
+      settings: publicSettings(),
+      sections: db.sections,
+      packages: db.packages.filter(x => x.active !== false).map(({ actions, ...rest }) => rest),
+      categories: db.categories,
+      status: serverStatus(),
+    });
+  }
+  if (M === 'GET' && p === '/api/status') return send(res, 200, serverStatus());
+
+  if (M === 'POST' && p === '/api/coupon') {
+    const b = await readBody(req);
+    const c = db.coupons.find(c => c.active && c.code === clean(b.code, 30).toUpperCase());
+    if (!c || (c.maxUses && (c.uses || 0) >= c.maxUses)) return send(res, 404, { error: 'Cupom inválido ou esgotado' });
+    return send(res, 200, { code: c.code, percent: c.percent });
+  }
+
+  if (M === 'POST' && p === '/api/orders') {
+    if (!rateLimit('order:' + ip(req), 8, 10 * 60e3)) return send(res, 429, { error: 'Aguarde alguns minutos para gerar outro pedido.' });
+    if (db.settings.storeOpen === false) return send(res, 400, { error: 'A loja está fechada no momento.' });
+    const b = await readBody(req);
+    const gameId = clean(b.gameId, 20);
+    const email = clean(b.email, 120);
+    if (!/^\d{1,10}$/.test(gameId)) return send(res, 400, { error: 'Informe seu ID (passaporte) da cidade — apenas números.' });
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return send(res, 400, { error: 'E-mail inválido.' });
+    if (!b.accept) return send(res, 400, { error: 'Você precisa aceitar os termos da loja.' });
+    const items = [];
+    for (const it of (Array.isArray(b.items) ? b.items : []).slice(0, 20)) {
+      const pk = db.packages.find(x => x.id === it.id && x.active !== false);
+      const qty = Math.max(1, Math.min(10, parseInt(it.qty) || 1));
+      if (!pk) return send(res, 400, { error: 'Pacote indisponível.' });
+      if (pk.stock != null && pk.stock !== '' && Number(pk.stock) < qty) return send(res, 400, { error: `Sem estoque: ${pk.name}` });
+      items.push({ id: pk.id, name: pk.name, price: money(pk.price), qty });
+    }
+    if (!items.length) return send(res, 400, { error: 'Carrinho vazio.' });
+    let subtotal = money(items.reduce((s, i) => s + i.price * i.qty, 0));
+    let discount = 0, coupon = null;
+    if (b.coupon) {
+      const c = db.coupons.find(c => c.active && c.code === clean(b.coupon, 30).toUpperCase());
+      if (c && !(c.maxUses && (c.uses || 0) >= c.maxUses)) { coupon = c.code; discount = money(subtotal * c.percent / 100); }
+    }
+    const total = money(Math.max(1, subtotal - discount));
+    const order = {
+      id: crypto.randomUUID(),
+      code: 'C2-' + crypto.randomBytes(3).toString('hex').toUpperCase(),
+      createdAt: Date.now(), status: 'pending', gameId, email,
+      name: clean(b.name, 60), discord: clean(b.discord, 60),
+      items, subtotal, discount, coupon, total, history: [{ at: Date.now(), msg: 'Pedido criado' }],
+    };
+    if (db.settings.mpAccessToken) {
+      try { Object.assign(order, await mpCreatePix(order, req)); order.payMode = 'pix'; }
+      catch (e) { return send(res, 502, { error: 'Não foi possível gerar o Pix agora: ' + e.message }); }
+    } else order.payMode = 'manual';
+    db.orders.unshift(order); saveDb();
+    return send(res, 201, orderView(order));
+  }
+
+  let m;
+  if (M === 'GET' && (m = /^\/api\/orders\/([\w-]+)$/.exec(p))) {
+    const o = db.orders.find(o => o.id === m[1] || o.code === m[1].toUpperCase());
+    if (!o) return send(res, 404, { error: 'Pedido não encontrado' });
+    if (o.status === 'pending' && (!o._chk || Date.now() - o._chk > 8000)) { o._chk = Date.now(); await mpCheck(o).catch(() => {}); }
+    return send(res, 200, orderView(o));
+  }
+
+  if (p === '/api/webhooks/mercadopago') {
+    const b = await readBody(req).catch(() => ({}));
+    const pid = String(b?.data?.id || url.searchParams.get('data.id') || url.searchParams.get('id') || '');
+    const o = db.orders.find(o => o.paymentId && o.paymentId === pid);
+    if (o) await mpCheck(o).catch(() => {}); // sempre confirma direto na API do MP
+    return send(res, 200, { ok: true });
+  }
+
+  /* -------- FiveM (resource cohab2_loja) */
+  if (p.startsWith('/api/fivem/')) {
+    const key = req.headers['x-api-key'] || '';
+    const ok = key && key.length === db.settings.fivemApiKey.length && crypto.timingSafeEqual(Buffer.from(key), Buffer.from(db.settings.fivemApiKey));
+    if (!ok) return send(res, 401, { error: 'chave inválida' });
+
+    if (M === 'POST' && p === '/api/fivem/heartbeat') {
+      const b = await readBody(req);
+      db.heartbeat = { at: Date.now(), players: Number(b.players) || 0, maxPlayers: Number(b.maxPlayers) || 0, resource: clean(b.version, 20) };
+      saveDb(); return send(res, 200, { ok: true });
+    }
+    if (M === 'GET' && p === '/api/fivem/pending') {
+      const list = db.orders.filter(o => o.status === 'paid' && o.delivery && ['queued', 'waiting'].includes(o.delivery.status)).slice(0, 25).map(o => ({
+        orderId: o.id, code: o.code, gameId: o.gameId, nonce: o.delivery.nonce || 'x',
+        actions: o.items.flatMap(it => {
+          const pk = db.packages.find(x => x.id === it.id);
+          return Array.from({ length: it.qty }, () => (pk?.actions || [])).flat();
+        }),
+      }));
+      return send(res, 200, { deliveries: list });
+    }
+    if (M === 'POST' && p === '/api/fivem/ack') {
+      const b = await readBody(req);
+      const o = db.orders.find(o => o.id === b.orderId);
+      if (!o || !o.delivery) return send(res, 404, { error: 'pedido não encontrado' });
+      o.delivery.attempts++;
+      if (b.status === 'delivered') {
+        o.delivery.status = 'delivered'; o.delivery.at = Date.now(); o.status = 'delivered';
+        o.history.push({ at: Date.now(), msg: 'Entregue na conta ID ' + o.gameId + (b.message ? ' — ' + clean(b.message, 300) : '') });
+      } else if (b.status === 'waiting') {
+        if (o.delivery.status !== 'waiting') o.history.push({ at: Date.now(), msg: 'Aguardando o jogador entrar na cidade' });
+        o.delivery.status = 'waiting';
+      } else {
+        o.delivery.status = 'error'; o.delivery.error = clean(b.message, 300);
+        o.history.push({ at: Date.now(), msg: 'Falha na entrega: ' + o.delivery.error });
+      }
+      saveDb(); return send(res, 200, { ok: true });
+    }
+    return send(res, 404, { error: 'rota fivem inválida' });
+  }
+
+  /* -------- admin */
+  if (p === '/api/admin/login' && M === 'POST') {
+    if (!rateLimit('login:' + ip(req), 10, 15 * 60e3)) return send(res, 429, { error: 'Muitas tentativas. Aguarde 15 minutos.' });
+    const b = await readBody(req);
+    const u = db.users.find(u => u.user === clean(b.user, 40));
+    if (!u || !checkPass(String(b.pass || ''), u.hash)) return send(res, 401, { error: 'Usuário ou senha incorretos' });
+    const t = newSession(u.user);
+    audit(u.user, 'Login no painel');
+    return send(res, 200, { ok: true }, { 'Set-Cookie': `c2s=${t}; HttpOnly; Path=/; SameSite=Strict; Max-Age=43200${req.headers['x-forwarded-proto'] === 'https' || db.settings.publicUrl?.startsWith('https') ? '; Secure' : ''}` });
+  }
+  if (p.startsWith('/api/admin/')) {
+    const s = getSession(req);
+    if (!s) return send(res, 401, { error: 'Sessão expirada' });
+    const me = db.users.find(u => u.user === s.user);
+    if (!me) return send(res, 401, { error: 'Usuário removido' });
+    const who = me.name || me.user;
+
+    if (p === '/api/admin/logout') { sessions.delete(s.token); return send(res, 200, { ok: true }, { 'Set-Cookie': 'c2s=; Path=/; Max-Age=0' }); }
+    if (M === 'GET' && p === '/api/admin/data') {
+      const { mpAccessToken, ...settings } = db.settings;
+      return send(res, 200, {
+        me: { user: me.user, name: me.name, role: me.role },
+        settings: { ...settings, mpConfigured: !!mpAccessToken },
+        sections: db.sections, packages: db.packages, categories: db.categories, coupons: db.coupons,
+        orders: db.orders.slice(0, 500).map(({ qrBase64, ...o }) => o),
+        users: db.users.map(u => ({ user: u.user, name: u.name, role: u.role })),
+        log: db.log.slice(0, 80), status: serverStatus(),
+      });
+    }
+    if (M === 'PUT' && p === '/api/admin/settings') {
+      const b = await readBody(req);
+      const allowed = ['serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'storeOpen', 'storeNotice', 'footer', 'publicUrl', 'manualPixKey', 'manualPixInstructions', 'heroStats'];
+      for (const k of allowed) if (k in b) db.settings[k] = b[k];
+      if (b.mpAccessToken) db.settings.mpAccessToken = String(b.mpAccessToken).trim();
+      if (b.mpAccessToken === null) db.settings.mpAccessToken = '';
+      if (b.regenFivemKey) db.settings.fivemApiKey = crypto.randomBytes(24).toString('hex');
+      audit(who, 'Alterou configurações'); saveDb(); return send(res, 200, { ok: true, fivemApiKey: db.settings.fivemApiKey });
+    }
+    if (M === 'PUT' && p === '/api/admin/sections') {
+      const b = await readBody(req);
+      if (!Array.isArray(b.sections)) return send(res, 400, { error: 'formato inválido' });
+      db.sections = b.sections;
+      db.settings.rulesUpdatedAt = Date.now(); db.settings.rulesUpdatedBy = who + (b.note ? ' · ' + clean(b.note, 120) : '');
+      audit(who, 'Atualizou regras' + (b.note ? ': ' + clean(b.note, 120) : '')); saveDb(); return send(res, 200, { ok: true });
+    }
+    if (M === 'PUT' && p === '/api/admin/store') {
+      const b = await readBody(req);
+      if (Array.isArray(b.packages)) db.packages = b.packages;
+      if (Array.isArray(b.categories)) db.categories = b.categories;
+      if (Array.isArray(b.coupons)) db.coupons = b.coupons.map(c => ({ ...c, code: clean(c.code, 30).toUpperCase() }));
+      audit(who, 'Atualizou a loja'); saveDb(); return send(res, 200, { ok: true });
+    }
+    if (M === 'POST' && (m = /^\/api\/admin\/orders\/([\w-]+)\/(approve|redeliver|cancel|delivered)$/.exec(p))) {
+      const o = db.orders.find(o => o.id === m[1]);
+      if (!o) return send(res, 404, { error: 'Pedido não encontrado' });
+      if (m[2] === 'approve' && o.status === 'pending') markPaid(o, 'manual por ' + who);
+      if (m[2] === 'redeliver' && ['paid', 'delivered'].includes(o.status)) { o.status = 'paid'; o.delivery = { status: 'queued', attempts: 0, nonce: crypto.randomBytes(4).toString('hex') }; o.history.push({ at: Date.now(), msg: 'Reenvio solicitado por ' + who }); }
+      if (m[2] === 'cancel') { o.status = 'cancelled'; o.history.push({ at: Date.now(), msg: 'Cancelado por ' + who }); }
+      if (m[2] === 'delivered') { o.status = 'delivered'; o.delivery = { ...(o.delivery || {}), status: 'delivered', at: Date.now() }; o.history.push({ at: Date.now(), msg: 'Marcado como entregue por ' + who }); }
+      audit(who, `Pedido ${o.code}: ${m[2]}`); saveDb(); return send(res, 200, { ok: true });
+    }
+    if (M === 'POST' && p === '/api/admin/upload') {
+      const b = await readBody(req, 8e6);
+      const mm = /^data:image\/(png|jpe?g|gif|webp);base64,(.+)$/.exec(b.data || '');
+      if (!mm) return send(res, 400, { error: 'Envie uma imagem PNG, JPG, GIF ou WEBP' });
+      const name = Date.now().toString(36) + crypto.randomBytes(3).toString('hex') + '.' + mm[1].replace('jpeg', 'jpg');
+      fs.mkdirSync(UPLOADS, { recursive: true });
+      fs.writeFileSync(path.join(UPLOADS, name), Buffer.from(mm[2], 'base64'));
+      return send(res, 200, { url: '/uploads/' + name });
+    }
+    if (M === 'POST' && p === '/api/admin/users') {
+      if (me.role !== 'owner') return send(res, 403, { error: 'Apenas o dono pode gerenciar usuários' });
+      const b = await readBody(req);
+      if (b.remove) { db.users = db.users.filter(u => u.user !== b.remove || u.role === 'owner'); }
+      else {
+        const user = clean(b.user, 40).toLowerCase();
+        if (!user || String(b.pass || '').length < 6) return send(res, 400, { error: 'Usuário e senha (mín. 6) obrigatórios' });
+        const ex = db.users.find(u => u.user === user);
+        if (ex) { ex.hash = hashPass(b.pass); ex.name = clean(b.name, 60) || ex.name; }
+        else db.users.push({ user, name: clean(b.name, 60) || user, role: 'staff', hash: hashPass(b.pass) });
+      }
+      audit(who, 'Gerenciou usuários'); saveDb(); return send(res, 200, { ok: true });
+    }
+    if (M === 'POST' && p === '/api/admin/password') {
+      const b = await readBody(req);
+      if (!checkPass(String(b.current || ''), me.hash)) return send(res, 400, { error: 'Senha atual incorreta' });
+      if (String(b.next || '').length < 6) return send(res, 400, { error: 'Nova senha precisa de 6+ caracteres' });
+      me.hash = hashPass(b.next); audit(who, 'Trocou a própria senha'); saveDb(); return send(res, 200, { ok: true });
+    }
+    if (M === 'GET' && p === '/api/admin/export') {
+      const { users, ...rest } = db;
+      return send(res, 200, rest, { 'Content-Disposition': 'attachment; filename="cohab2-backup.json"' });
+    }
+    if (M === 'POST' && p === '/api/admin/import') {
+      if (me.role !== 'owner') return send(res, 403, { error: 'Apenas o dono pode importar backup' });
+      const b = await readBody(req, 2e7);
+      for (const k of ['settings', 'sections', 'packages', 'categories', 'coupons', 'orders']) if (b[k]) db[k] = b[k];
+      audit(who, 'Importou backup'); saveDb(); return send(res, 200, { ok: true });
+    }
+    return send(res, 404, { error: 'rota admin inválida' });
+  }
+  return send(res, 404, { error: 'rota inválida' });
+}
+
+function orderView(o) {
+  return {
+    id: o.id, code: o.code, status: o.status, createdAt: o.createdAt, paidAt: o.paidAt,
+    gameId: o.gameId, items: o.items, subtotal: o.subtotal, discount: o.discount, total: o.total, coupon: o.coupon,
+    payMode: o.payMode, qr: o.status === 'pending' ? o.qr : undefined, qrBase64: o.status === 'pending' ? o.qrBase64 : undefined,
+    manualPixKey: o.payMode === 'manual' ? db.settings.manualPixKey : undefined,
+    manualPixInstructions: o.payMode === 'manual' ? db.settings.manualPixInstructions : undefined,
+    delivery: o.delivery ? { status: o.delivery.status, at: o.delivery.at } : null,
+    history: o.history,
+  };
+}
+
+loadDb();
+http.createServer((req, res) => {
+  route(req, res).catch(e => { console.error(e); if (!res.headersSent) send(res, 500, { error: 'Erro interno' }); });
+}).listen(PORT, () => console.log(`[cohab2] site no ar na porta ${PORT}`));

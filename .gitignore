@@ -1,0 +1,7 @@
+# banco gerado em produção (nunca versionar: tem pedidos e senhas)
+data/db.json
+data/db.json.tmp
+public/uploads/*
+!public/uploads/.keep
+node_modules/
+.DS_Store

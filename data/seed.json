@@ -1,0 +1,2349 @@
+{
+ "settings": {
+  "serverName": "COHAB 2",
+  "tagline": "Roleplay · FiveM",
+  "subtitle": "A quebrada tem lei. Leia antes de colar na cidade.",
+  "discordUrl": "https://discord.gg/",
+  "connectUrl": "",
+  "instagramUrl": "",
+  "tiktokUrl": "",
+  "youtubeUrl": "",
+  "announcement": "Leitura obrigatória: o desconhecimento da regra não isenta a punição.",
+  "accent": "#ff2a2a",
+  "logo": "/assets/logo.gif",
+  "storeOpen": true,
+  "storeNotice": "Compras são contribuições voluntárias para manter o servidor. VIP não dá imunidade às regras.",
+  "rulesUpdatedAt": 1786583520000,
+  "rulesUpdatedBy": "Emerson Analista · Regras da Polícia → ART. 34",
+  "footer": "Site produzido por Delmondes Store",
+  "publicUrl": "",
+  "mpAccessToken": "",
+  "manualPixKey": "",
+  "manualPixInstructions": "Envie o comprovante com o código do pedido no ticket do Discord.",
+  "heroStats": true
+ },
+ "categories": [
+  {
+   "id": "vip",
+   "name": "VIPs"
+  },
+  {
+   "id": "money",
+   "name": "Dinheiro"
+  },
+  {
+   "id": "cars",
+   "name": "Garagem"
+  },
+  {
+   "id": "extras",
+   "name": "Extras"
+  }
+ ],
+ "packages": [
+  {
+   "id": "vip-bronze",
+   "category": "vip",
+   "name": "VIP Bronze",
+   "tier": "bronze",
+   "price": 19.9,
+   "oldPrice": null,
+   "badge": "",
+   "image": "",
+   "active": true,
+   "stock": "",
+   "description": "Entrada no clube. Prioridade na fila e salário extra.",
+   "perks": [
+    "Prioridade na fila",
+    "Salário +R$ 2.000 in-game",
+    "Tag VIP no Discord",
+    "30 dias"
+   ],
+   "actions": [
+    {
+     "type": "group",
+     "value": "VipBronze",
+     "days": 30
+    },
+    {
+     "type": "money",
+     "value": 50000
+    }
+   ]
+  },
+  {
+   "id": "vip-prata",
+   "category": "vip",
+   "name": "VIP Prata",
+   "tier": "prata",
+   "price": 39.9,
+   "oldPrice": null,
+   "badge": "",
+   "image": "",
+   "active": true,
+   "stock": "",
+   "description": "Pra quem já é da casa.",
+   "perks": [
+    "Tudo do Bronze",
+    "Salário +R$ 5.000 in-game",
+    "1 carro exclusivo",
+    "30 dias"
+   ],
+   "actions": [
+    {
+     "type": "group",
+     "value": "VipPrata",
+     "days": 30
+    },
+    {
+     "type": "money",
+     "value": 150000
+    }
+   ]
+  },
+  {
+   "id": "vip-ouro",
+   "category": "vip",
+   "name": "VIP Ouro",
+   "tier": "ouro",
+   "price": 69.9,
+   "oldPrice": 89.9,
+   "badge": "MAIS VENDIDO",
+   "image": "",
+   "active": true,
+   "stock": "",
+   "description": "Respeito na quebrada.",
+   "perks": [
+    "Tudo do Prata",
+    "Salário +R$ 10.000 in-game",
+    "2 carros exclusivos",
+    "Casa VIP",
+    "30 dias"
+   ],
+   "actions": [
+    {
+     "type": "group",
+     "value": "VipOuro",
+     "days": 30
+    },
+    {
+     "type": "money",
+     "value": 400000
+    }
+   ]
+  },
+  {
+   "id": "vip-diamante",
+   "category": "vip",
+   "name": "VIP Diamante",
+   "tier": "diamante",
+   "price": 129.9,
+   "oldPrice": null,
+   "badge": "TOPO",
+   "image": "",
+   "active": true,
+   "stock": "",
+   "description": "O topo da Cohab.",
+   "perks": [
+    "Tudo do Ouro",
+    "Salário +R$ 20.000 in-game",
+    "Helicóptero civil",
+    "Mansão",
+    "30 dias"
+   ],
+   "actions": [
+    {
+     "type": "group",
+     "value": "VipDiamante",
+     "days": 30
+    },
+    {
+     "type": "money",
+     "value": 1000000
+    }
+   ]
+  },
+  {
+   "id": "cash-500k",
+   "category": "money",
+   "name": "Maleta R$ 500 mil",
+   "tier": "cash",
+   "price": 24.9,
+   "oldPrice": null,
+   "badge": "",
+   "image": "",
+   "active": true,
+   "stock": "",
+   "description": "Dinheiro limpo direto no banco do personagem.",
+   "perks": [
+    "R$ 500.000 in-game",
+    "Crédito no banco"
+   ],
+   "actions": [
+    {
+     "type": "money",
+     "value": 500000
+    }
+   ]
+  },
+  {
+   "id": "cash-2m",
+   "category": "money",
+   "name": "Cofre R$ 2 milhões",
+   "tier": "cash",
+   "price": 79.9,
+   "oldPrice": 99.9,
+   "badge": "-20%",
+   "image": "",
+   "active": true,
+   "stock": "",
+   "description": "Pra montar o império.",
+   "perks": [
+    "R$ 2.000.000 in-game",
+    "Crédito no banco"
+   ],
+   "actions": [
+    {
+     "type": "money",
+     "value": 2000000
+    }
+   ]
+  },
+  {
+   "id": "car-exclusivo",
+   "category": "cars",
+   "name": "Carro Exclusivo",
+   "tier": "car",
+   "price": 49.9,
+   "oldPrice": null,
+   "badge": "",
+   "image": "",
+   "active": true,
+   "stock": "",
+   "description": "Veículo exclusivo entregue na sua garagem.",
+   "perks": [
+    "Modelo exclusivo",
+    "Direto na garagem"
+   ],
+   "actions": [
+    {
+     "type": "vehicle",
+     "value": "sultanrs"
+    }
+   ]
+  },
+  {
+   "id": "troca-nome",
+   "category": "extras",
+   "name": "Troca de Identidade",
+   "tier": "extra",
+   "price": 14.9,
+   "oldPrice": null,
+   "badge": "",
+   "image": "",
+   "active": true,
+   "stock": "",
+   "description": "Novo nome no RG (respeitando a regra de PD).",
+   "perks": [
+    "Libera 1 troca de nome"
+   ],
+   "actions": [
+    {
+     "type": "item",
+     "value": "identidade",
+     "amount": 1
+    }
+   ]
+  }
+ ],
+ "coupons": [
+  {
+   "code": "COHAB10",
+   "percent": 10,
+   "active": true,
+   "maxUses": 100,
+   "uses": 0
+  }
+ ],
+ "sections": [
+  {
+   "id": "s1",
+   "name": "Autorização e Acordo",
+   "icon": "📜",
+   "groups": [
+    {
+     "id": "s1g0",
+     "name": "Acordos Iniciais",
+     "rules": [
+      {
+       "id": "r1_0_0",
+       "title": "1.1 Uso de Imagem e Voz 🎥",
+       "body": [
+        "Ao acessar o servidor, o jogador autoriza o uso de sua imagem e voz para divulgação oficial.",
+        "Concorda com gravações para redes sociais do servidor.",
+        "É proibido:",
+        "• Utilizar gravações para difamar jogadores.",
+        "• Editar vídeos para prejudicar reputações.",
+        "• Criar cortes fora de contexto para atacar staff ou membros."
+       ],
+       "example": "Pegar um vídeo da live de outro jogador, editar cortando partes importantes e postar fora de contexto só para fazer a pessoa parecer ruim. Isso é exposição maliciosa e dá ban permanente.",
+       "punishments": [
+        "1ª ocorrência: Advertência formal.",
+        "2ª ocorrência: Suspensão de 3 a 7 dias.",
+        "Caso grave (difamação ou exposição maliciosa): Ban permanente."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r1_0_1",
+       "title": "1.2 Aceite das Regras 📖",
+       "body": [
+        "Ao entrar no servidor, o jogador declara estar ciente de todas as regras.",
+        "Concordar com punições aplicadas.",
+        "Estar ciente que VIP não possui imunidade.",
+        "Não há reembolso por punições."
+       ],
+       "example": "Cometer uma infração e, na hora da punição, dizer 'mas eu não sabia que era proibido' achando que isso anula a punição. Não anula. Outro exemplo proibido: tentar conversar com um amigo da staff no privado para cancelar uma punição.",
+       "punishments": [
+        "Descumprimento por \"não saber da regra\" não isenta a penalidade.",
+        "Tentativa de manipulação de staff: 3 a 15 dias ou ban."
+       ],
+       "severity": "auto"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s2",
+   "name": "Conhecimento Geral",
+   "icon": "🧠",
+   "groups": [
+    {
+     "id": "s2g0",
+     "name": "Princípios de Conduta",
+     "rules": [
+      {
+       "id": "r2_0_0",
+       "title": "0.1 Anti-RP 🚫",
+       "body": [
+        "Assédio, racismo, homofobia, xenofobia — ZERO tolerância.",
+        "DARK-RP (cenas inapropriadas e explícitas).",
+        "Corrupção em empregos públicos sem sistema oficial.",
+        "Xingamentos tóxicos fora do contexto de RP.",
+        "Usar rádio/celular enquanto rendido.",
+        "Usar veículo para bloquear tiros como escudo improvisado.",
+        "Ignorar ferimentos, acidentes e ameaças como se nada tivesse acontecido.",
+        "Reagir de forma imune a situações que causariam medo ou dor real.",
+        "Qualquer corrupção deve estar prevista no sistema oficial do servidor.",
+        "Comportamento que quebra a lógica do mundo real da cidade é Anti-RP.",
+        "Jogadores tentando \"simular\" corrupção com consentimento informal.",
+        "Não demonstrar reação ao ser baleado, atropelado ou ameaçado caracteriza Anti-RP.",
+        "⚠️ ⚠️ IMERSÃO É TUDO: Toda ação tem consequência narrativa. Um soco dói, um tiro fere, um capotamento atordoa. Viver o personagem é sentir o que ele sente — medo, dor, raiva, alívio. Ignorar isso é Anti-RP."
+       ],
+       "example": "Ser rendido de arma em punho e, em vez de render, puxar o celular e mandar mensagem no Discord pedindo ajuda. Outro exemplo: levar um tiro na perna e sair correndo igual nada aconteceu, sem mancar ou sentir dor.",
+       "punishments": [
+        "Anti-RP leve: Advertência + 2h cadeia ADM.",
+        "Anti-RP médio: 1 a 5 dias.",
+        "Anti-RP grave (discurso de ódio, corrupção indevida): Ban permanente."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r2_0_1",
+       "title": "0.2 Amor à Vida ❤️‍🩹",
+       "body": [
+        "A vida do seu personagem é única e preciosa — valorize-a em cada cena.",
+        "Interpretar dor, medo, choque e pânico de forma realista diante de violência, acidentes ou ameaças.",
+        "Proibido suicídio para fugir de ação, prisão ou perda de itens.",
+        "Ao ser baleado, demonstrar o impacto: gemidos, mancar, segurar o ferimento, perder mobilidade.",
+        "Em acidente grave, o personagem NÃO levanta e continua como se nada houvesse — sinta a dor.",
+        "Sob mira de arma, demonstrar submissão real (mãos na cabeça, tremer, implorar) — nunca reagir de forma heróica sem contexto.",
+        "Desrespeito repetitivo à própria vida caracteriza Anti-RP grave.",
+        "Após uma colisão forte em alta velocidade, deite-se ao solo e simule dor, tontura ou ferimentos antes de se levantar.",
+        "Se o cinto de segurança falhar ou o capotamento for violento, role no chão, verbalize dor e aguarde socorro — não saia correndo.",
+        "Levantar e correr imediatamente após capotamento em alta velocidade = Anti-RP.",
+        "Ignorar tiros recebidos e continuar agindo normalmente = Power Gaming + Amor à Vida.",
+        "Não demonstrar medo diante de arma apontada quebra a imersão.",
+        "💡 EXEMPLO IMERSIVO: Seu carro capotou em alta velocidade após uma perseguição. Você não levanta e sai andando — deita no chão, segura o braço, geme de dor, verifica se há ferimentos. Se um pneu estourou, o veículo perde controle: você desce cambaleando, expressa frustração e decide fugir a pé pela falta de condições do carro."
+       ],
+       "example": "Estar cercado por 3 criminosos armados e tentar reação heróica socando todos, como se não tivesse medo de morrer. O correto é render, tremer, implorar — agir como uma pessoa normal sem superpoderes.",
+       "punishments": [
+        "1ª ocorrência: Advertência.",
+        "Reincidência: 3 dias.",
+        "Abuso contínuo: 7 dias."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r2_0_2",
+       "title": "0.3 Power Gaming 🎮",
+       "body": [
+        "Subir montanha impossível com veículo comum.",
+        "Reparar carro capotado como se nada tivesse acontecido.",
+        "Dirigir com pneus estourados acima do limite seguro.",
+        "Subir escadas de carro.",
+        "Saltos irreais que a física do jogo não justifica.",
+        "Ignorar danos visíveis e continuar pilotando como se o veículo estivesse intacto.",
+        "Qualquer uso de mecânica para burlar física será considerado abuso.",
+        "Com 1 pneu furado: o veículo manca e puxa para um lado — reduza velocidade e evite manobras.",
+        "Com 2 pneus furados: o veículo NÃO tem condições de fuga — desça e fuja a pé, simulando o abandono.",
+        "Após capotamento em alta velocidade: o personagem deve sentir o impacto — deite-se, verbalize dor e não retome a direção imediatamente.",
+        "Continuar em alta velocidade com pneus estourados = Power Gaming grave.",
+        "Reaparecer dirigindo após capotamento sem interpretar o acidente = Anti-RP + Power Gaming.",
+        "É proibido:",
+        "• Dirigir com 2 ou mais pneus furados e continuar fuga normalmente.",
+        "• Levantar e voltar a dirigir após capotamento sem simular dor/ferimentos.",
+        "• Ignorar colisões frontais e seguir como se o carro não tivesse sofrido dano.",
+        "⚠️ ⚠️ EXEMPLO: Se os 2 pneus do seu carro forem furados durante uma fuga, NÃO continue dirigindo. Desça do veículo e fuja a pé — o carro está inutilizável. Continuar pilotando quebra a imersão e caracteriza Power Gaming."
+       ],
+       "example": "Subir uma ladeira íngreme de carro comum como se fosse um jipe, ou pular de um prédio com a moto e sair dirigindo normal como se a queda não existisse. Usar a física do jogo para fazer o impossível é Power Gaming.",
+       "punishments": [
+        "Leve: 2h cadeia ADM.",
+        "Médio: 3 dias.",
+        "Grave/reincidência: 7 dias + wipe de itens da ação."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r2_0_3",
+       "title": "0.4 Metagaming / Ghost 👁",
+       "body": [
+        "Usar call.",
+        "Usar live.",
+        "Usar informação externa.",
+        "Se comprovado que informação não poderia ser obtida em RP → presume-se metagaming."
+       ],
+       "example": "Estar assistindo a live de um amigo e descobrir onde o inimigo está escondido, e depois ir até lá no jogo como se soubesse por RP. Outro exemplo: combinar em call externa para atacar uma facção sem nenhum contato dentro do jogo. Toda informação tem que vir de dentro do RP.",
+       "punishments": [
+        "1ª ocorrência: 5 dias.",
+        "Grave (ação policial/criminal alterada): 10 dias.",
+        "Reincidência: Ban permanente."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r2_0_4",
+       "title": "0.5 Saída durante Combate",
+       "body": [
+        "Sair para evitar prisão.",
+        "Sair para evitar morte.",
+        "Sair para evitar perda de itens.",
+        "Desconectar em perseguição ativa presume CL."
+       ],
+       "example": "Estar sendo perseguido pela polícia, ver que vai ser pego, e apertar Alt+F4 ou fechar o jogo para não ser preso. Ou deslogar no meio de um tiroteio para não perder as armas. Isso é Combat Login e dá ban direto.",
+       "punishments": [
+        "Ban imediato.",
+        "Remoção de itens ilegais.",
+        "Reincidência: Ban permanente sem revisão."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r2_0_5",
+       "title": "0.6 Atropelamento e Assassinato Sem Motivo 🚗💥",
+       "body": [
+        "Assassinato sem motivo (RDM): Matar sem contexto de RP.",
+        "Atropelamento intencional (VDM): Usar veículo como arma.",
+        "Colisão proposital para eliminar oponentes sem motivação narrativa.",
+        "Desviar para cima de pedestres que não representam ameaça.",
+        "Discussões verbais NÃO justificam execução.",
+        "Atropelamentos acidentais devem ser interpretados: parar, socorrer ou demonstrar pânico.",
+        "Atropelar e seguir como se nada houvesse, sem interpretar o choque, é Anti-RP.",
+        "Após atropelar acidentalmente, o motorista demonstra impacto emocional — não foge friamente sem reação.",
+        "💡 EXEMPLO IMERSIVO: Você perde o controle e atropela um pedestre. Em vez de acelerar e fugir sem reação, você para o veículo, desce assustado, verifica a vítima e verbaliza choque — ou, se for criminoso, reage com o medo real de ter sido pego. O atropelamento tem peso narrativo."
+       ],
+       "example": "Ver um jogador parado na calçada, sem nenhuma interação, e acelerar o carro em cima dele só para matar. Não tinha motivo de RP, não tinha história — isso é RDM/VDM e dá banimento permanente se virar hábito.",
+       "punishments": [
+        "Assassinato sem motivo (leve): 5 dias.",
+        "Assassinato sem motivo (grave): Banimento permanente.",
+        "Atropelamento intencional: 7 dias.",
+        "Múltiplas vítimas: Banimento permanente."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r2_0_6",
+       "title": "0.7 Dark-RP",
+       "body": [
+        "Abuso sexual — PROIBIÇÃO TOTAL.",
+        "Tortura explícita.",
+        "Suicídio interpretado.",
+        "Mutilação."
+       ],
+       "example": "Forçar cenas de tortura gráfica, abuso ou automutilação durante um sequestro. Qualquer cena que envolva violência sexual, suicídio encenado ou mutilação explícita é proibida de imediato, sem aviso, sem segunda chance — ban permanente na hora.",
+       "punishments": [
+        "Ban permanente imediato."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r2_0_7",
+       "title": "0.8 Bloqueio com Veículo",
+       "body": [
+        "Bloquear jogadores com veículo."
+       ],
+       "example": "Encostar o carro em cima de um jogador para ele não conseguir se mover, ou estacionar em cima do corpo de um aliado para a polícia não o alcançar. Usar o veículo como parede para prender o movimento do outro é proibido.",
+       "punishments": [
+        "2h cadeia ADM.",
+        "Reincidência: 3 dias."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r2_0_8",
+       "title": "0.9 Abuso de Bugs 🐞",
+       "body": [
+        "Reportar imediatamente.",
+        "Ganhos obtidos por bug serão removidos integralmente."
+       ],
+       "example": "Descobrir que apertando uma sequência de teclas perto de uma parede você consegue duplicar dinheiro, e ficar fazendo isso várias vezes sem reportar. O correto é parar, abrir ticket e avisar. Usar bug para lucrar dá ban e o dinheiro é retirado por completo.",
+       "punishments": [
+        "Ban imediato.",
+        "Wipe de conta (caso grave)."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r2_0_9",
+       "title": "1.0 Flaming 🔥",
+       "body": [
+        "Ofensas e humilhações."
+       ],
+       "example": "Depois de morrer, começar a xingar o jogador que te matou no chat, ofender a família dele, humilhar e desvalorizar. Ofensas fora do contexto de RP, ataques pessoais e humilhações são flaming e escalam punição a cada reincidência.",
+       "punishments": [
+        "1ª ocorrência: 3 dias.",
+        "Reincidência: 7 dias.",
+        "Caso grave: Ban permanente."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r2_0_10",
+       "title": "1.1 Copy Baiting",
+       "body": [
+        "Simular chamadas falsas."
+       ],
+       "example": "Fingir que está ligando para a polícia ou para aliados durante uma ação só para confundir o outro lado, passando informação falsa de propósito. Criar chamadas imaginárias para atrapalhar o andamento da cena é copy baiting.",
+       "punishments": [
+        "5 dias.",
+        "Reincidência: 10 dias.",
+        "Caso organizado: Ban permanente."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r2_0_11",
+       "title": "1.2 Safezones 🏥",
+       "body": [
+        "Proibido iniciar ação.",
+        "Proibido roubar com contato.",
+        "Proibido usar safezone como escudo.",
+        "Entrar em safezone após iniciar ação NÃO encerra combate."
+       ],
+       "example": "Começar um roubo na rua, ver que a polícia chegou, e correr para dentro do hospital achando que a ação acabou — não acabou. Outro exemplo: abordar alguém dentro da safe zone para render. Safe zone não é lugar de iniciar ação nem de se esconder depois que a ação já começou.",
+       "punishments": [
+        "1ª ocorrência: 3 dias.",
+        "Abuso estratégico: 7 dias.",
+        "Reincidência: 15 dias."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r2_0_12",
+       "title": "1.3 OCC",
+       "body": [
+        "Quebrar imersão."
+       ],
+       "example": "No meio de uma cena de sequestro, falar no chat de voz 'cara, isso é só um jogo, relaxa' ou começar a discutir sobre a vida real. Tudo que quebra o personagem e tira a imersão da cena é OCC.",
+       "punishments": [
+        "Advertência.",
+        "Reincidência: 3 dias."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r2_0_13",
+       "title": "1.4 Revenge Kill",
+       "body": [
+        "Voltar para vingar após a morte."
+       ],
+       "example": "Você morre em uma ação, volta ao hospital, e vai direto até onde o cara que te matou está, para vingar a morte. Seu personagem morreu — ele não lembra de nada e não tem motivo de ir atrás de ninguém. Voltar para se vingar é revenge kill.",
+       "punishments": [
+        "5 dias.",
+        "Reincidência: 10 dias.",
+        "Caso grave: Ban permanente."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r2_0_14",
+       "title": "1.5 Forçar RP",
+       "body": [
+        "Provocar ação sem contexto."
+       ],
+       "example": "Ir até a frente de uma facção e começar a provocar, xingar e buzinar só para eles reagirem e você ter desculpa para iniciar um tiroteio. Criar confusão do nada, sem motivo narrativo, só para forçar ação é proibido.",
+       "punishments": [
+        "Advertência.",
+        "Reincidência: 3 dias.",
+        "Abuso contínuo: 7 dias."
+       ],
+       "severity": "auto"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s3",
+   "name": "Conduta e Orientações",
+   "icon": "🧭",
+   "groups": [
+    {
+     "id": "s3g0",
+     "name": "Orientações Complementares",
+     "rules": [
+      {
+       "id": "r3_0_0",
+       "title": "3.1 Desmaios e Memória 🌀",
+       "body": [
+        "Memória apagada após desmaio.",
+        "Terceiros não podem relembrar sem contexto plausível.",
+        "Após reviver, o personagem não sabe o que aconteceu durante o desmaio — não reconhece atacantes, locais ou ações.",
+        "Demonstrar confusão, tontura e desorientação ao acordar é obrigatório para manter imersão.",
+        "Relembrar cena de desmaio por 'intuição' configura metagaming.",
+        "Após ser reanimado, seu personagem desperta desorientado: não sabe onde está, quem o ajudou nem o que ocorreu.",
+        "Retomar uma perseguição imediatamente após reviver = Revenge Kill + Anti-RP."
+       ],
+       "example": "Desmaiar durante um assalto, acordar no hospital e falar 'foi o João que me baleou, vi ele de óculos vermelhos' — você estava desmaiado, não viu nada. Lembrar de quem atacou, do local ou de detalhes é metagaming.",
+       "punishments": [
+        "Punição: 3 dias."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r3_0_1",
+       "title": "3.2 Movimentação de Corpo",
+       "body": [
+        "Proibido mover aliados para evitar prisão."
+       ],
+       "example": "Seu aliado foi baleado e a polícia está chegando. Você corre, pega o corpo no colo e leva para longe só para a polícia não prender. Mover corpo para atrapalhar a prisão é proibido.",
+       "punishments": [
+        "Punição: 5 dias."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r3_0_2",
+       "title": "3.3 Médicos 🏥",
+       "body": [
+        "Decidem o óbito com base na gravidade dos ferimentos narrados.",
+        "Proibido omitir ferimentos para evitar finalização.",
+        "O paciente deve narrar seu estado: dor, local do ferimento, perda de sangue, dificuldade de respiração.",
+        "Aceitar o veredito do médico — a recusa de óbito sem justificativa narrativa é Anti-RP.",
+        "Médicos interpretam o atendimento de forma imersiva: checam sinais, aplicam curativos, verbalizam procedimentos.",
+        "A vítima coopera: descreve os sintomas e responde às perguntas do socorrista.",
+        "Levantar e fugir do atendimento enquanto estiver gravemente ferido é Anti-RP."
+       ],
+       "example": "Chegar ao hospital com 3 tiros, o médico diz que o caso é grave, e o jogador responder 'não, tô só com dor leve, me cura logo que quero voltar pra ação'. Omitir a gravidade para não morrer é Anti-RP — o paciente precisa narrar o sofrimento de verdade.",
+       "punishments": [
+        "Punição: 3 a 7 dias."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r3_0_3",
+       "title": "3.4 Roubo a Players",
+       "body": [
+        "Somente das 21h às 06h com 4 policiais online.",
+        "O sistema verificará a quantidade real de policiais."
+       ],
+       "example": "Abordar um jogador na rua às 14h para roubar, ou roubar quando só tem 2 policiais online. O roubo a players só vale das 21h às 06h e precisa de no mínimo 4 policiais em serviço — o sistema confere.",
+       "punishments": [
+        "Fora do horário: 5 dias.",
+        "Sem polícia suficiente: ação anulada + 3 dias."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r3_0_4",
+       "title": "3.5 Reinício (RR)",
+       "body": [
+        "Proibido iniciar ação próximo ao RR."
+       ],
+       "example": "O servidor avisou que vai reiniciar em 5 minutos, e você aproveita esse momento para iniciar um roubo de banco, sabendo que a ação vai ser interrompida. Iniciar ação perto do RR para tirar vantagem do reinício é proibido.",
+       "punishments": [
+        "3 dias.",
+        "Abuso estratégico: 7 dias."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r3_0_5",
+       "title": "3.6 Negociação Externa 💰",
+       "body": [
+        "Proibido vender itens do servidor fora dele."
+       ],
+       "example": "Oferecer no WhatsApp ou em grupos externos: 'vendo 1 milhão do jogo por R$50 reais' ou trocar itens do servidor por dinheiro real, jogos da Steam ou qualquer coisa fora do RP. Isso é negociação externa e dá ban permanente com reset da conta.",
+       "punishments": [
+        "Ban permanente.",
+        "Reset completo."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r3_0_6",
+       "title": "3.7 Utilização de Garagens 🚘",
+       "body": [
+        "É proibido utilizar garagens para fugir, evitar abordagem policial ou se esconder durante ações ativas.",
+        "Garagens devem ser utilizadas apenas fora de situações em andamento."
+       ],
+       "example": "Estar em fuga da polícia e, no meio da perseguição, entrar na garagem para guardar o carro e despistar. Ou, ao ser abordado, correr para dentro da garagem para não ser alcançado. Garagem é só para uso fora de ação ativa.",
+       "punishments": [
+        "Advertência na primeira infração.",
+        "Reincidência: Banimento temporário."
+       ],
+       "severity": "auto"
+      }
+     ]
+    },
+    {
+     "id": "s3g1",
+     "name": "Animações",
+     "rules": [
+      {
+       "id": "r3_1_0",
+       "title": "14.1 Uso Responsável",
+       "body": [
+        "Proibido escalar com animação.",
+        "Proibido forçar RP.",
+        "Proibido usar animação interativa sem consentimento."
+       ],
+       "example": "",
+       "punishments": [],
+       "severity": "auto"
+      },
+      {
+       "id": "r3_1_1",
+       "title": "14.2 Transporte Indevido",
+       "body": [
+        "Transportar player contra vontade usando animação."
+       ],
+       "example": "Usar a animação de carregar no colo para pegar um jogador que não quer ir, e sair andando com ele pela cidade. Transportar alguém contra a vontade usando animação é proibido e a punição escala com a reincidência.",
+       "punishments": [
+        "1ª ocorrência: Advertência.",
+        "Reincidência: 3 dias.",
+        "Caso grave: 7 dias."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r3_1_2",
+       "title": "📌 Disposição Complementar",
+       "body": [
+        "Qualquer regra utilizada para explorar a brecha, criar vantagem técnica ou manipular sistema será enquadrada como Anti-RP Grave, mesmo que não esteja explicitamente descrita."
+       ],
+       "example": "",
+       "punishments": [],
+       "severity": "auto"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s4",
+   "name": "Punições e Advertências",
+   "icon": "⚖️",
+   "groups": [
+    {
+     "id": "s4g0",
+     "name": "Considerações Gerais",
+     "rules": [
+      {
+       "id": "r4_0_0",
+       "title": "4.1 Princípio da Proporcionalidade ⚖️",
+       "body": [
+        "Todas as punições consideram: gravidade, impacto no RP, histórico disciplinar e intenção.",
+        "Agravantes:",
+        "• Reincidência",
+        "• Tentativa de manipular staff",
+        "• Uso de múltiplos jogadores para burlar regra",
+        "• Organização de infrações em grupo",
+        "Atenuantes:",
+        "• Confissão imediata",
+        "• Colaboração na apuração",
+        "• Histórico limpo prolongado",
+        "Punições Base"
+       ],
+       "example": "",
+       "punishments": [
+        "Leve: Advertência ou multa.",
+        "Média: Banimento temporário de 24h a 7 dias.",
+        "Grave: 10 a 30 dias.",
+        "Extremamente grave: Ban permanente.",
+        "Reincidência dobra penalidade automaticamente."
+       ],
+       "severity": "auto"
+      }
+     ]
+    },
+    {
+     "id": "s4g1",
+     "name": "Advertências e Multas",
+     "rules": [
+      {
+       "id": "r4_1_0",
+       "title": "5.1.1 Advertências Verbais",
+       "body": [
+        "1ª Verbal",
+        "Orientação administrativa. Sem multa.",
+        "2ª Verbal",
+        "Conversão automática em 1 Advertência Formal. Multa de R$200.000 (in-game).",
+        "⚠️ Advertências verbais ficam registradas internamente para evitar \"reset informal\"."
+       ],
+       "example": "",
+       "punishments": [],
+       "severity": "auto"
+      },
+      {
+       "id": "r4_1_1",
+       "title": "5.1.2 Advertências Formais",
+       "body": [
+        "1ª Advertência",
+        "Multa de R$200.000.",
+        "2ª Advertência",
+        "Banimento temporário de 24h. Multa de R$300.000.",
+        "3ª Advertência",
+        "Banimento Permanente.",
+        "📌 As advertências só são removidas após a reinicialização oficial da cidade."
+       ],
+       "example": "",
+       "punishments": [],
+       "severity": "auto"
+      },
+      {
+       "id": "r4_1_2",
+       "title": "5.2 CL (Combat Login) 🚪",
+       "body": [
+        "Gera Advertência Formal.",
+        "Banimento de 3 a 7 dias.",
+        "Remoção total dos itens ilegais da ação."
+       ],
+       "example": "Estar no meio de um roubo ao banco, ver que a polícia está ganhando, e deslogar para não perder as armas e o dinheiro roubado. Em ação de grande impacto, o CL gera banimento direto, sem ir pela escala normal de 3 a 7 dias.",
+       "punishments": [
+        "Banimento direto se: saiu para evitar prisão longa, salvar grande quantidade de itens, ou em ação de grande impacto (banco, sequestro, operação policial)."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r4_1_3",
+       "title": "5.3 Crash e Queda de Conexão 🌐",
+       "body": [
+        "Print imediato.",
+        "Enviar no Discord (sala crash).",
+        "Informar horário exato.",
+        "Prazo máximo: 15 minutos após reconexão.",
+        "Logs serão verificados. Caso não haja registro compatível → presume-se saída durante combate.",
+        "Repetidas \"quedas estratégicas\" serão tratadas como fraude."
+       ],
+       "example": "Cair da ação de propósito sempre que estiver perdendo e usar a desculpa de 'minha net caiu' — sem mandar print, sem avisar no Discord, sem horário. A staff confere os logs. Cair de forma estratégica e repetida vira fraude e dá ban.",
+       "punishments": [
+        "Fraude de crash: 7 dias.",
+        "Reincidência: Banimento permanente."
+       ],
+       "severity": "auto"
+      }
+     ]
+    },
+    {
+     "id": "s4g2",
+     "name": "Banimentos",
+     "rules": [
+      {
+       "id": "r4_2_0",
+       "title": "6.1 Infrações Graves — Banimento Direto 🚫",
+       "body": [
+        "Dark-RP",
+        "Flaming pesado",
+        "Uso de hack ou software externo",
+        "Divulgação de outros servidores",
+        "Abuso de bugs críticos",
+        "Venda de itens por dinheiro real",
+        "Racismo, xenofobia, discurso de ódio"
+       ],
+       "example": "Usar um mod menu para ter dinheiro infinito, divulgar o link de outro servidor no chat, ou vender itens do jogo por dinheiro real. Racismo e discurso de ódio também entram aqui. Qualquer uma dessas é ban permanente na hora, sem revisão.",
+       "punishments": [
+        "Ban Permanente sem direito a revisão automática."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r4_2_1",
+       "title": "6.2 Banimentos Avaliados",
+       "body": [
+        "Anti-RP grave",
+        "VDM/RDM",
+        "Amor à Vida",
+        "Metagaming",
+        "Powergaming",
+        "Desrespeito à staff",
+        "Mentir para administração",
+        "Uso indevido do /bug",
+        "Citizen com efeito vantajoso (kill effect)",
+        "Combat Login",
+        "Mentira comprovada durante ticket gera agravante automático."
+       ],
+       "example": "Abrir um ticket mentindo sobre o que aconteceu numa ação, inventando uma versão para se livrar da punição. Se a staff provar que você mentiu, a punição original aumenta automaticamente. Dizer a verdade desde o início é sempre melhor.",
+       "punishments": [
+        "TempBan 3 a 15 dias.",
+        "Ban Permanente (caso reincidente)."
+       ],
+       "severity": "auto"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s5",
+   "name": "Denúncias e Lista Negra",
+   "icon": "🚨",
+   "groups": [
+    {
+     "id": "s5g0",
+     "name": "Denúncias",
+     "rules": [
+      {
+       "id": "r5_0_0",
+       "title": "7.1 Meio de Contato",
+       "body": [
+        "Denúncias somente via 🎫 Ticket oficial.",
+        "NÃO são aceitas: DM para staff, Discord pessoal, comentários públicos.",
+        "Descumprimento → denúncia indeferida."
+       ],
+       "example": "",
+       "punishments": [],
+       "severity": "auto"
+      },
+      {
+       "id": "r5_0_1",
+       "title": "7.2 Requisitos de Provas 🎥",
+       "body": [
+        "Obrigatório: Vídeo completo.",
+        "Até 3 minutos antes do ocorrido.",
+        "Áudio original, sem cortes.",
+        "Não será aceito:",
+        "• Vídeo de terceiros.",
+        "• Clip editado.",
+        "• Prova parcial.",
+        "⚠️ Cortes estratégicos invalidam a denúncia."
+       ],
+       "example": "",
+       "punishments": [],
+       "severity": "auto"
+      },
+      {
+       "id": "r5_0_2",
+       "title": "7.3 Prazo de Envio ⏳",
+       "body": [
+        "Denúncia: até 48h após ocorrido.",
+        "Recurso de punição: até 48h após aplicação.",
+        "Após isso: Indeferimento automático."
+       ],
+       "example": "",
+       "punishments": [],
+       "severity": "auto"
+      },
+      {
+       "id": "r5_0_3",
+       "title": "7.4 Análise Imparcial ⚖️",
+       "body": [
+        "Se durante análise for identificado que o denunciante também infringiu regra, ele será punido igualmente.",
+        "Denúncia não concede imunidade."
+       ],
+       "example": "",
+       "punishments": [],
+       "severity": "auto"
+      },
+      {
+       "id": "r5_0_4",
+       "title": "7.5 Denúncia de Má-fé 🚨",
+       "body": [
+        "Denunciar com prova manipulada.",
+        "Omitir parte intencionalmente.",
+        "Criar uma narrativa falsa."
+       ],
+       "example": "Editar o vídeo tirando a parte em que você provocou o outro jogador, e só mostrar a reação dele, para ele ser punido injustamente. Denúncia de má-fé — com prova manipulada ou narrativa falsa — é punida e pode dar ban permanente.",
+       "punishments": [
+        "1ª ocorrência: 3 dias.",
+        "Reincidência: 7 dias.",
+        "Caso grave: Ban permanente."
+       ],
+       "severity": "auto"
+      }
+     ]
+    },
+    {
+     "id": "s5g1",
+     "name": "Consequências",
+     "rules": [
+      {
+       "id": "r5_1_0",
+       "title": "Consequências",
+       "body": [
+        "Indeferimento da denúncia.",
+        "Perda do direito de recurso.",
+        "Aplicação de advertência ao denunciante.",
+        "Banimento em casos de manipulação grave."
+       ],
+       "example": "",
+       "punishments": [],
+       "severity": "auto"
+      },
+      {
+       "id": "r5_1_1",
+       "title": "📌 Disposição Final",
+       "body": [
+        "A staff possui autonomia para: aplicar punições superiores ao mínimo previsto, ajustar a penalidade conforme impacto, e reavaliar decisões mediante novas provas. Decisões administrativas são soberanas, porém passíveis de recurso dentro do prazo estabelecido."
+       ],
+       "example": "",
+       "punishments": [],
+       "severity": "auto"
+      }
+     ]
+    },
+    {
+     "id": "s5g2",
+     "name": "Lista Negra",
+     "rules": [
+      {
+       "id": "r5_2_0",
+       "title": "9.1 Período Obrigatório de Lista Negra ⛔",
+       "body": [
+        "Ao sair de facção, organização criminosa ou emprego legal para ingressar no crime ou trocar de organização: 🕒 3 dias corridos de Lista Negra.",
+        "Aplica-se quando for removido/expulso ou quando sair voluntariamente.",
+        "Objetivo:",
+        "• Evitar troca estratégica de lados.",
+        "• Evitar espionagem.",
+        "• Evitar abuso de informações privilegiadas.",
+        "• Evitar rotatividade para benefício próprio.",
+        "Exceção para Streamers Oficiais 🎥",
+        "1ª saída: Sem blacklist.",
+        "2ª saída: Sem blacklist.",
+        "3ª saída: Blacklist obrigatória de 3 dias.",
+        "Streamer não está isento de: Esquecimento de informações, regras de segundo personagem, penalidades por vazamento."
+       ],
+       "example": "Sair de uma facção e, no mesmo dia, entrar em outra só para repassar o que sabia da antiga. Mesmo streamer, na 3ª saída tem blacklist de 3 dias. Usar informação da facção anterior para favorecer a nova é espionagem e dá ban permanente.",
+       "punishments": [
+        "Descumprimento leve: 3 dias de suspensão.",
+        "Uso de informação privilegiada: 7 dias.",
+        "Espionagem comprovada: Ban permanente."
+       ],
+       "severity": "auto"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s6",
+   "name": "Personagens e Facções",
+   "icon": "👥",
+   "groups": [
+    {
+     "id": "s6g0",
+     "name": "Segundo Personagem",
+     "rules": [
+      {
+       "id": "r6_0_0",
+       "title": "10.1 Separação Absoluta de Vidas 👥",
+       "body": [
+        "Não podem ter parentesco.",
+        "Não podem lembrar de eventos.",
+        "Não podem compartilhar: Casas, Veículos, Dinheiro, Itens, Informações.",
+        "Polícia x Facção",
+        "Se o jogador possuir um personagem em facção e outro na polícia, é proibido jogar com o policial durante: Invasão, Quebra de Baú, Operação direta contra sua facção.",
+        "Vazamento de Informação",
+        "Qualquer lembrança cruzada gera perda imediata do segundo personagem.",
+        "Uso indireto de amigo para transmitir informação também configura infração."
+       ],
+       "example": "Jogar com o criminoso, descobrir onde a facção inimiga guarda as armas, e depois logar com o policial para ir até o lugar. Ou contar para um amigo no Discord o que só o seu personagem criminoso saberia. Vazamento de informação entre personagens dá reset ou ban.",
+       "punishments": [
+        "1ª infração leve: Reset do segundo personagem.",
+        "Média: 7 dias de suspensão.",
+        "Grave (vazamento estratégico): Ban permanente."
+       ],
+       "severity": "auto"
+      }
+     ]
+    },
+    {
+     "id": "s6g1",
+     "name": "Facções e Organizações",
+     "rules": [
+      {
+       "id": "r6_1_0",
+       "title": "13.1 Estrutura Obrigatória",
+       "body": [
+        "Mínimo 10 membros ativos.",
+        "Todos no Discord ilegal.",
+        "Permanência mínima: 15 dias."
+       ],
+       "example": "",
+       "punishments": [],
+       "severity": "auto"
+      },
+      {
+       "id": "r6_1_1",
+       "title": "13.2 Saídas e Multas",
+       "body": [
+        "Saída injustificada: Multa de R$2.000.000 ao líder.",
+        "Lista negra obrigatória ao sair."
+       ],
+       "example": "",
+       "punishments": [],
+       "severity": "auto"
+      },
+      {
+       "id": "r6_1_2",
+       "title": "13.3 Baú e Itens",
+       "body": [
+        "Proibido retirar itens ao sair.",
+        "Proibido esvaziar baú antes de expulsão."
+       ],
+       "example": "Saber que vai ser expulso da facção e, antes do anúncio, esvaziar o baú levando todas as armas e dinheiro. Ou, ao sair, pegar tudo que tinha direito e ainda levar o que não era seu. Quem faz isso é banido e perde os itens.",
+       "punishments": [
+        "Retirada indevida: Banimento + confisco de itens.",
+        "Organização envolvida: Advertência coletiva."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r6_1_3",
+       "title": "13.4 Conflitos",
+       "body": [
+        "Facções rivais não podem se aliar.",
+        "PvP livre não significa RDM.",
+        "Rede clandestina apenas para anúncios."
+       ],
+       "example": "",
+       "punishments": [],
+       "severity": "auto"
+      },
+      {
+       "id": "r6_1_4",
+       "title": "13.5 Zona Vermelha",
+       "body": [
+        "Áreas de fabricação: Armamento letal liberado.",
+        "Sem necessidade de anúncio verbal.",
+        "Zona vermelha não isenta de Anti-RP ou RDM."
+       ],
+       "example": "Achar que, por estar em zona vermelha, pode atirar em qualquer um que passar, mesmo sem motivo de RP. Zona vermelha libera o armamento para a fabricação, mas NÃO isenta de RDM — matar sem motivo continua sendo proibido e dá ban.",
+       "punishments": [
+        "Aliança irregular: 7 dias.",
+        "RDM em zona vermelha: Ban permanente.",
+        "Uso indevido da deep web: 3 dias."
+       ],
+       "severity": "auto"
+      }
+     ]
+    },
+    {
+     "id": "s6g2",
+     "name": "Cúpula",
+     "rules": [
+      {
+       "id": "r6_2_0",
+       "title": "15.1 O que é a Cúpula? 📌",
+       "body": [
+        "Nível mais alto de organização estratégica do núcleo ilegal.",
+        "Diretoria executiva das organizações criminosas.",
+        "Conselho estratégico de desenvolvimento narrativo.",
+        "Órgão de organização interna das facções.",
+        "NÃO é staff administrativa e NÃO possui poderes administrativos fora do RP.",
+        "Composição:",
+        "• Líderes máximos das organizações",
+        "• Hierarquia superior do ilegal",
+        "• Grupo restrito (2 a 5 membros)",
+        "• Membros previamente autorizados pela Administração"
+       ],
+       "example": "",
+       "punishments": [],
+       "severity": "auto"
+      },
+      {
+       "id": "r6_2_1",
+       "title": "15.2 Princípios da Cúpula",
+       "body": [
+        "Manter coerência entre facções.",
+        "Desenvolver narrativas macro.",
+        "Organizar eventos ilegais estruturados.",
+        "Mediar conflitos internos do ilegal.",
+        "A Cúpula NÃO pode:",
+        "• ❌ Aplicar punições administrativas",
+        "• ❌ Criar regras próprias",
+        "• ❌ Anular decisões da Administração",
+        "• ❌ Usar posição para benefício pessoal"
+       ],
+       "example": "",
+       "punishments": [],
+       "severity": "auto"
+      },
+      {
+       "id": "r6_2_2",
+       "title": "15.3 Proibição de RP Contra a Cúpula 🚫",
+       "body": [
+        "Planejar ataques contra membros da Cúpula.",
+        "Sequestro direcionado.",
+        "Execução estratégica.",
+        "Narrativas com objetivo de derrubar a Cúpula.",
+        "Operações policiais focadas na estrutura da Cúpula.",
+        "Não é permitido usar \"investigação longa\" como justificativa para atacar a Cúpula.",
+        "Não é permitido usar segundo personagem para tentar atingir membro da Cúpula.",
+        "Não é permitido provocar para forçar reação."
+       ],
+       "example": "Combinar com a facção para sequestrar um membro da Cúpula, ou usar o segundo personagem policial para montar uma operação direcionada contra a Cúpula. Até usar uma 'investigação longa' só para ter desculpa de atacar é proibido. Ataque direto planejado é ban permanente.",
+       "punishments": [
+        "Tentativa leve: 5 dias.",
+        "Organização de ação contra Cúpula: 10 dias.",
+        "Ataque direto planejado: Ban permanente.",
+        "Polícia envolvida sem autorização ADM: Remoção de cargo + punição administrativa."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r6_2_3",
+       "title": "15.4 Função da Cúpula",
+       "body": [
+        "Responsável por: Estrutura hierárquica, Diretrizes narrativas, Controle de coerência interna.",
+        "Criar eventos ilegais estruturados.",
+        "Desenvolver conflitos narrativos saudáveis.",
+        "Pode mediar conflitos entre facções e estabelecer acordos narrativos.",
+        "NÃO pode: Imposição forçada sem consentimento, Punir membros diretamente."
+       ],
+       "example": "Um membro da Cúpula usar a posição para forçar uma facção a aceitar um acordo que só beneficia a sua própria, ameaçando represália. Mediação abusiva e manipulação para favorecer aliados resultam em advertência, suspensão ou remoção da Cúpula.",
+       "punishments": [
+        "Mediação abusiva: Advertência.",
+        "Remoção da Cúpula.",
+        "Suspensão de 3 a 7 dias (se houver manipulação)."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r6_2_4",
+       "title": "15.5 Decisão Final e Hierarquia 👑",
+       "body": [
+        "1",
+        "Administração / CEOs",
+        "2",
+        "Diretrizes Administrativas",
+        "3",
+        "Cúpula (núcleo ilegal)",
+        "4",
+        "Líderes de Facção",
+        "5",
+        "Membros",
+        "• Em caso de conflito: A decisão da Administração prevalece. Contestação pública gera punição."
+       ],
+       "example": "",
+       "punishments": [],
+       "severity": "auto"
+      },
+      {
+       "id": "r6_2_5",
+       "title": "15.8 Limites e Responsabilidades",
+       "body": [
+        "Membros da Cúpula respondem por: Anti-RP, Metagaming, Abuso de Poder."
+       ],
+       "example": "Membro da Cúpula passar para a própria facção informações que só ele teria por estar na Cúpula, criando vantagem. Isso é metagaming e abuso de poder — infração grave pode levar à remoção definitiva da função e banimento.",
+       "punishments": [
+        "Infração leve: Advertência + registro interno.",
+        "Infração média: Remoção temporária da função.",
+        "Infração grave: Remoção definitiva + Ban."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r6_2_6",
+       "title": "15.9 Proibições Específicas",
+       "body": [
+        "Beneficiar facção própria.",
+        "Vazar informações administrativas.",
+        "Manipular narrativa para favorecer aliados.",
+        "Coagir líderes."
+       ],
+       "example": "Membro da Cúpula coagir líderes de outras facções a fazer o que ele quer, ameaçando usar sua influência contra eles, ou manipular os rumos da narrativa para que a facção aliada sempre vença. Descoberto, é remoção imediata e pode chegar a banimento.",
+       "punishments": [
+        "Remoção imediata.",
+        "Suspensão de 7 a 15 dias.",
+        "Banimento (caso comprovada manipulação sistêmica)."
+       ],
+       "severity": "auto"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s7",
+   "name": "Corrida Ilegal e Finalização",
+   "icon": "🏁",
+   "groups": [
+    {
+     "id": "s7g0",
+     "name": "Corrida Ilegal",
+     "rules": [
+      {
+       "id": "r7_0_0",
+       "title": "11.1 Eventos Clandestinos",
+       "body": [
+        "Uso de armas proibido (polícia e corredores).",
+        "Polícia não pode montar cerco prévio.",
+        "Corredores não podem interferir na abordagem alheia.",
+        "Conduta Pós-Corrida",
+        "Priorizar fuga limpa.",
+        "Proibido voltar para ajudar o preso.",
+        "Proibido causar tumulto proposital.",
+        "O uso da corrida como isca para emboscada é proibido.",
+        "Polícia não pode usar corrida como pretexto para operação armada desproporcional."
+       ],
+       "example": "Organizar uma corrida só para servir de isca, atrair a polícia e atacar de surpresa. Ou, depois da corrida, voltar com o carro para tentar resgatar o colega que foi abordado. A corrida não é desculpa para iniciar tiroteio nem para emboscada.",
+       "punishments": [
+        "Uso de arma: 5 dias.",
+        "Interferência indevida: 3 dias.",
+        "Emboscada organizada: 10 dias.",
+        "Reincidência: Ban permanente."
+       ],
+       "severity": "auto"
+      }
+     ]
+    },
+    {
+     "id": "s7g1",
+     "name": "Finalização",
+     "rules": [
+      {
+       "id": "r7_1_0",
+       "title": "12.1 Encerramento de Vida 💀",
+       "body": [
+        "Estar próximo e verbalizar claramente: \"Finalizado\".",
+        "Se paramédico chegar primeiro: Finalização não pode ocorrer.",
+        "O executor deve demonstrar o peso do ato — frieza, hesitação ou cinismo fazem parte da narrativa.",
+        "A vítima aceita a finalização e encerra a participação na cena de forma imersiva.",
+        "Finalizar não é apenas mecânica — é o encerramento de uma vida, interpretado com seriedade por todos os envolvidos.",
+        "Zombar de forma excessiva sobre o corpo finalizado pode configurar flaming.",
+        "Finalização Automática",
+        "Ocorre em caso de: Explosão, Alto calibre, Fogo.",
+        "Estado de Desmaio",
+        "Jogador desmaia: Não fala, Não digita, Não passa informação.",
+        "Esquece a cena ao reviver.",
+        "Proibido forçar médico a se afastar para finalizar.",
+        "Proibido usar veículo para bloquear socorro."
+       ],
+       "example": "O paramédico está atendendo o jogador caído e você empurra o carro em frente para o médico não chegar, só para finalizar a vítima. Ou aponta a arma para o médico e manda sair dali. Forçar o socorro a se afastar para conseguir finalizar é punido e, se virar execução sem RP, é ban permanente.",
+       "punishments": [
+        "Finalização irregular: 5 dias.",
+        "Abuso contra paramédico: 7 dias.",
+        "Execução sem RP: Ban permanente."
+       ],
+       "severity": "auto"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s8",
+   "name": "Ações de Roubo",
+   "icon": "💰",
+   "groups": [
+    {
+     "id": "s8g0",
+     "name": "Regras Gerais de Roubo",
+     "rules": [
+      {
+       "id": "r8_0_0",
+       "title": "16.1.1 Agendamento 📅",
+       "body": [
+        "Algumas ações devem ser marcadas no Discord (aba Marcar Ações).",
+        "Falta de marcação pode gerar cancelamento automático."
+       ],
+       "example": "Iniciar um roubo de banco sem ter marcado antes no Discord, na aba 'Marcar Ações'. A ação pode ser cancelada na hora pela staff. Se virar hábito, gera suspensão de 3 dias.",
+       "punishments": [
+        "1ª ocorrência: Cancelamento da ação.",
+        "Reincidência: 3 dias de suspensão."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r8_0_1",
+       "title": "16.1.2 Limite por Facção",
+       "body": [
+        "Apenas 1 ação por facção a cada 7 dias (quando aplicável).",
+        "Ações livres não entram na contagem.",
+        "Proibido utilizar \"facção laranja\" ou aliados para burlar cooldown."
+       ],
+       "example": "A facção já fez o roubo da semana e, para fazer outro, criar uma 'facção laranja' (facção falsa) ou usar aliados para comandar a ação e burlar o cooldown de 7 dias. Isso é organização fraudulenta e dá 10 dias.",
+       "punishments": [
+        "Cancelamento + 5 dias.",
+        "Organização fraudulenta: 10 dias."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r8_0_2",
+       "title": "16.1.3 Deslocamento Policial 🚔",
+       "body": [
+        "Polícia só pode sair após anúncio no COPOM.",
+        "Proibido pré-posicionamento estratégico."
+       ],
+       "example": "Policiais saírem da delegacia e já se posicionarem perto do banco antes de a ação ser anunciada no COPOM, para ganhar tempo. Pré-posicionamento estratégico é proibido — a polícia só sai depois do anúncio oficial.",
+       "punishments": [
+        "3 dias + advertência interna para liderança."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r8_0_3",
+       "title": "16.1.4 Proibições Gerais",
+       "body": [
+        "❌ Roubo de viaturas.",
+        "❌ Uso de helicóptero por bandidos.",
+        "❌ Permanecer para passar info (copy baiting).",
+        "❌ Explorar animações.",
+        "❌ Subir prédios com paraquedas/artifícios não previstos."
+       ],
+       "example": "Após o roubo, roubar a viatura da polícia e fugir com ela. Ou usar helicóptero como bandido para fugir. Ou subir no prédio com paraquedas para atirar de cima. Cada uma dessas tem punição própria, de 3 a 7 dias, e roubo de viatura pode chegar a ban.",
+       "punishments": [
+        "Roubo de viatura: 7 dias ou ban.",
+        "Helicóptero indevido: 5 dias.",
+        "Exploit de animação: 7 dias.",
+        "Copy Baiting: 3 dias."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r8_0_4",
+       "title": "16.1.5 Reféns 👥",
+       "body": [
+        "Não podem ter vínculo com criminosos.",
+        "Cada refém = 1 exigência.",
+        "A vida do refém sempre é prioridade."
+       ],
+       "example": "Combinar com um amigo para ele ser o refém, fingindo ser civil comum, para facilitar a negociação. Refém não pode ter vínculo nenhum com os criminosos. Descoberto, é 7 dias; em casos graves de abuso, ban permanente.",
+       "punishments": [
+        "Refém combinado: 7 dias.",
+        "Abuso grave: Ban permanente."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r8_0_5",
+       "title": "16.1.6 Comunicação Obrigatória 🎧",
+       "body": [
+        "Obrigatório estar na sala de voz (bandidos, polícia, cemitério).",
+        "Informar número total de participantes e externos."
+       ],
+       "example": "Entrar na ação sem ir para a sala de voz, ou esconder o número real de participantes e externos para ter vantagem. A comunicação é obrigatória e omitir informação estratégica aumenta a punição para 7 dias.",
+       "punishments": [
+        "3 dias.",
+        "Omissão estratégica: 7 dias."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r8_0_6",
+       "title": "16.1.7 Avanço Obrigatório ⏱",
+       "body": [
+        "Após 30 minutos, maior efetivo deve iniciar avanço em até 5 minutos."
+       ],
+       "example": "Passar 40 minutos parado na ação sem avançar, segurando os reféns e protelando sem necessidade. Depois de 30 minutos, o lado com maior efetivo precisa avançar em até 5 minutos. Travar a ação de propósito gera advertência e, se repetir, suspende a liderança.",
+       "punishments": [
+        "Advertência coletiva.",
+        "Reincidência: Suspensão liderança."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r8_0_7",
+       "title": "16.1.8 Loot Policial",
+       "body": [
+        "Proibido lootear policial fardado.",
+        "Permitido loot apenas se não estiver fardado.",
+        "Armamento saqueado não pode ser usado (apenas vendido em ponto específico)."
+       ],
+       "example": "Lootear um policial fardado caído e ainda usar a arma dele contra a polícia no mesmo tiroteio. Policial fardado não pode ser looteado, e arma saqueada só pode ser vendida, nunca usada na ação.",
+       "punishments": [
+        "Uso de arma saqueada: 5 dias.",
+        "Reincidência: 10 dias."
+       ],
+       "severity": "auto"
+      }
+     ]
+    },
+    {
+     "id": "s8g1",
+     "name": "Ações Específicas",
+     "rules": [
+      {
+       "id": "r8_1_0",
+       "title": "🏠 17.1 Roubo a Residência",
+       "body": [
+        "Não precisa marcar.",
+        "Mínimo 4 policiais.",
+        "Proibido troca de tiros.",
+        "Polícia só entra após denúncia.",
+        "Permitido residência privada sem morador."
+       ],
+       "example": "Iniciar um tiroteio dentro de um roubo a residência, pois essa ação é sem troca de tiros. Ou a polícia entrar na casa sem ter recebido uma denúncia válida antes. Quem atira na ação de residência pega 5 dias.",
+       "punishments": [
+        "Troca de tiros: 5 dias.",
+        "Entrada policial irregular: advertência + correção interna."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r8_1_1",
+       "title": "🧪 17.2 Laboratório Humane",
+       "body": [
+        "Deve marcar.",
+        "1 ação a cada 7 dias.",
+        "Até 5 reféns.",
+        "Proibido fuga limpa.",
+        "10–12 bandidos / 12–14 policiais.",
+        "Proibido externos."
+       ],
+       "example": "Levar mais de 12 bandidos para o laboratório, posicionar gente do lado de fora para dar apoio, ou negociar uma fuga limpa em que todos saem sem consequência. Cada infração é punida — exceder limite cancela a ação, fuga limpa dá 5 dias e externo dá 7 dias.",
+       "punishments": [
+        "Exceder limite: Cancelamento.",
+        "Negociar fuga limpa: 5 dias.",
+        "Posicionamento externo: 7 dias."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r8_1_2",
+       "title": "🏦 17.3 Banco Central",
+       "body": [
+        "Deve marcar.",
+        "1–4 reféns.",
+        "Máx. 2 externos (ou 1 se +2 reféns).",
+        "Proibido fuga limpa.",
+        "8–10 bandidos / 10–12 policiais."
+       ],
+       "example": "Atirar no negociador da polícia no meio da conversa, ou negociar 'eu devolvo o refém se vocês me derem uma arma'. Atirar em negociador é 10 dias e negociar troca por arma é 7 dias.",
+       "punishments": [
+        "Externo irregular: 5 dias.",
+        "Atirar em negociador: 10 dias.",
+        "Negociar arma: 7 dias."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r8_1_3",
+       "title": "🏦 17.4 Banco Paleto",
+       "body": [
+        "Deve marcar.",
+        "Máx. 3 reféns.",
+        "Proibido fuga limpa.",
+        "4–6 bandidos / 6–8 policiais."
+       ],
+       "example": "Levar 8 bandidos para o Banco Paleto, que só permite de 4 a 6, ou atirar no negociador. Exceder o limite cancela a ação e atirar em negociador dá 7 dias.",
+       "punishments": [
+        "Atirar em negociador: 7 dias.",
+        "Exceder limite: Cancelamento."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r8_1_4",
+       "title": "💎 17.5 Joalheria",
+       "body": [
+        "Deve marcar.",
+        "Máx. 3 reféns.",
+        "Armamento: Pistola, escopeta, SMG.",
+        "4–6 bandidos / 6–8 policiais."
+       ],
+       "example": "Levar fuzil para a joalheria, onde só é permitido pistola, escopeta e SMG. Ou posicionar gente do lado de fora em local não permitido. Fuzil dá 5 dias e externo irregular dá 3 dias.",
+       "punishments": [
+        "Uso de fuzil: 5 dias.",
+        "Externo irregular: 3 dias."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r8_1_5",
+       "title": "🐔 17.6 Galinheiro",
+       "body": [
+        "Deve marcar.",
+        "Firefight liberado.",
+        "Apenas pistolas.",
+        "5–7 bandidos / 7–10 policiais."
+       ],
+       "example": "Usar pistola rajadeira (que funciona como arma pesada) no galinheiro, onde só vale pistola comum. Ou ter gente posicionada do lado de fora apoiando. Ambos dão 5 dias.",
+       "punishments": [
+        "Pistola rajadeira: 5 dias.",
+        "Externo: 5 dias."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r8_1_6",
+       "title": "🏦 17.7 Banco Fleeca",
+       "body": [
+        "Deve marcar.",
+        "Máx. 2 reféns.",
+        "1 fuzil por lado.",
+        "3–4 bandidos / 5–6 policiais."
+       ],
+       "example": "Levar 2 fuzis quando só é permitido 1 por lado, ou começar a atirar no meio da negociação. Fuzil extra dá 5 dias e atirar durante a negociação dá 7 dias.",
+       "punishments": [
+        "Fuzil extra: 5 dias.",
+        "Atirar durante negociação: 7 dias."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r8_1_7",
+       "title": "🔫 17.8 Ammunation",
+       "body": [
+        "Não precisa marcar.",
+        "Máx. 2 reféns.",
+        "Apenas pistolas.",
+        "Fuga limpa permitida.",
+        "1–3 bandidos / 2–4 policiais."
+       ],
+       "example": "Bloquear a porta da Ammunation com carro para a polícia não conseguir entrar, ou usar pistola rajadeira. Bloquear a entrada dá 3 dias e pistola rajadeira dá 5 dias.",
+       "punishments": [
+        "Bloquear entrada: 3 dias.",
+        "Pistola rajadeira: 5 dias."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r8_1_8",
+       "title": "💈 17.9 Barbearia",
+       "body": [
+        "Não precisa marcar.",
+        "Sem reféns.",
+        "Apenas socos ou armas brancas leves.",
+        "5–7 bandidos / 7–10 policiais."
+       ],
+       "example": "Levar arma de fogo para a barbearia, onde só vale soco e arma branca leve, ou lootear policial caído. Arma de fogo dá 7 dias e loot policial dá 5 dias.",
+       "punishments": [
+        "Uso de arma de fogo: 7 dias.",
+        "Loot policial: 5 dias."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r8_1_9",
+       "title": "🏪 17.10 Lojas de Departamento",
+       "body": [
+        "Não precisa marcar.",
+        "Máx. 1 refém.",
+        "Pistolas.",
+        "Até 2 externos.",
+        "2–4 bandidos / 4–6 policiais."
+       ],
+       "example": "Levar 3 externos quando o máximo é 2, ou usar fuzil na loja de departamento, que só permite pistola. Exceder externos dá 3 dias e fuzil dá 5 dias.",
+       "punishments": [
+        "Externo excedido: 3 dias.",
+        "Fuzil: 5 dias."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r8_1_10",
+       "title": "🚢 17.11 Roubo ao Navio",
+       "body": [
+        "Não precisa marcar.",
+        "Sem reféns.",
+        "Armamento livre.",
+        "Mínimo 10 bandidos / 15 policiais.",
+        "Sem helicóptero para bandidos."
+       ],
+       "example": "Usar helicóptero como bandido no roubo ao navio (é proibido) ou fazer a ação com menos de 10 bandidos. Helicóptero dá 7 dias e quantidade abaixo do mínimo cancela a ação.",
+       "punishments": [
+        "Helicóptero: 7 dias.",
+        "Quantidade inferior ao mínimo: Cancelamento."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r8_1_11",
+       "title": "🚚 17.12 Carro Forte",
+       "body": [
+        "Não precisa marcar.",
+        "Sem reféns.",
+        "Proibido aliança entre facções.",
+        "Proibido guinchar carro-forte.",
+        "Mínimo 8 bandidos / 12 policiais."
+       ],
+       "example": "Duas facções rivais se unirem para assaltar o carro-forte juntas (é proibida aliança), ou usar guincho para arrastar o carro-forte. Aliança dá 7 dias, guincho dá 5 dias e manipulação estratégica dá 10 dias.",
+       "punishments": [
+        "Aliança irregular: 7 dias.",
+        "Guincho: 5 dias.",
+        "Manipulação estratégica: 10 dias."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r8_1_12",
+       "title": "📌 Disposições Finais sobre Ações",
+       "body": [
+        "Qualquer tentativa de:",
+        "• Burlar limite de participantes",
+        "• Omitir externos",
+        "• Usar segundo personagem",
+        "• Criar facção fake para cooldown",
+        "• Será enquadrado como Anti-RP Grave. Penalidade: 7 a 15 dias. Ban permanente em caso organizado."
+       ],
+       "example": "",
+       "punishments": [],
+       "severity": "auto"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s9",
+   "name": "Ações de Rua",
+   "icon": "🏙️",
+   "groups": [
+    {
+     "id": "s9g0",
+     "name": "Ações de Rua",
+     "rules": [
+      {
+       "id": "r9_0_0",
+       "title": "Regras Gerais de Rua",
+       "body": [
+        "❌ Proibido apoio de outras facções/organizações.",
+        "❌ Jogador que desistir não pode retornar à cena.",
+        "🕘 Roubo a players: 21h às 06h (mín. 4 policiais).",
+        "❌ Proibido lootear armamentos dentro de viaturas.",
+        "🚫 Proibido lootear policiais fardados em serviço.",
+        "❌ Proibido loot aleatório no contexto de RP.",
+        "🔁 Resgate no trajeto só seguindo regra oficial.",
+        "🚗 Troca de veículo com ajuda externa libera código 3 (pneu).",
+        "🚫 Motorista (P1) não pode usar fuzil.",
+        "🚫 Proibido subir/descer escadas com carro. Exceção: moto em fuga se houver ROCAM.",
+        "🛡️ Em carro blindado é obrigatório desembarcar para atirar.",
+        "🔥 Confronto direto permitido (21h–06h) com pistola, submetralhadora e fuzil.",
+        "💥 Colisões e capotagens devem ser interpretados: pare, sinta a dor, avalie o veículo — não continue como se nada houvesse.",
+        "🛞 Veículo com 2 pneus furados está inutilizável: abandone e fuja a pé.",
+        "Continuar pilotando após colisão grave sem interpretar o impacto quebra a imersão e é Anti-RP."
+       ],
+       "example": "",
+       "punishments": [],
+       "severity": "auto"
+      },
+      {
+       "id": "r9_0_1",
+       "title": "🚔 Ação de Resgate — Transferência de Presos",
+       "body": [
+        "Apenas para penas superiores a 30 meses.",
+        "Preso tem 5 minutos para ligar.",
+        "O comboio sai em até 10 minutos.",
+        "Apenas 1 transferência ativa.",
+        "Mín. 10 policiais em patrulha.",
+        "Preso deve estar algemado e sem comunicação.",
+        "❌ Proibido helicóptero.",
+        "❌ Proibida ação conjunta entre facções.",
+        "🚫 Loot da polícia proibido.",
+        "Obrigatório manter 4 policiais em patrulhamento externo."
+       ],
+       "example": "",
+       "punishments": [],
+       "severity": "auto"
+      },
+      {
+       "id": "r9_0_2",
+       "title": "🧷 Sequestro — Negociação com Refém",
+       "body": [
+        "Uso obrigatório de algemas.",
+        "Proibido porta-malas de moto.",
+        "Bandidos devem ser maioria numérica.",
+        "Perímetro máximo: 2 quadras.",
+        "💰 Valor máximo por refém: R$ 100.000,00.",
+        "Máximo 1 exigência por refém.",
+        "Todos os sequestradores devem estar armados.",
+        "❌ Reféns não podem ter vínculo com sequestradores.",
+        "🚁 Polícia pode usar helicóptero sem atirador.",
+        "Troca de veículo na fuga libera código 3."
+       ],
+       "example": "",
+       "punishments": [],
+       "severity": "auto"
+      },
+      {
+       "id": "r9_0_3",
+       "title": "🚨 Incursão Policial — Entrada em Comunidade",
+       "body": [
+        "Motivo válido (disparos, denúncia com prova, fuga).",
+        "Autorização do Alto Comando.",
+        "Mín. 15 policiais.",
+        "Máx. 2 helicópteros com atirador.",
+        "Apenas membros da facção podem se defender.",
+        "❌ SAMU proibido até encerramento.",
+        "❌ Proibido bloquear entradas com spray ou blindados.",
+        "🚫 Loot policial proibido."
+       ],
+       "example": "",
+       "punishments": [],
+       "severity": "auto"
+      },
+      {
+       "id": "r9_0_4",
+       "title": "🔎 Quebra de Baú — Operação Investigativa",
+       "body": [
+        "Necessário mandado.",
+        "Aviso com 12h de antecedência (Discord).",
+        "Proibido sentar membros após anúncio.",
+        "Polícia pode usar blindado e helicóptero.",
+        "Contingente: Máx. 40 policiais (mín. 14) / Máx. 40 bandidos.",
+        "Resultado se Facção perde:",
+        "• Baú limpo",
+        "• Casas e veículos investigados limpos (itens ilegais)",
+        "• 36h sem setagem"
+       ],
+       "example": "",
+       "punishments": [],
+       "severity": "auto"
+      },
+      {
+       "id": "r9_0_5",
+       "title": "🕊️ Pacificação — Retomada Territorial",
+       "body": [
+        "Aviso prévio: 4h.",
+        "Após aviso, é proibido remover itens do baú.",
+        "Uso obrigatório de salas de voz.",
+        "Obrigatório descer ao morrer.",
+        "Polícia deve avançar em até 120 minutos. Caso contrário: derrota automática.",
+        "Permitidos 2 helicópteros com atiradores por lado.",
+        "A facção pode chamar até 15 aliados (pré-listados)."
+       ],
+       "example": "",
+       "punishments": [],
+       "severity": "auto"
+      },
+      {
+       "id": "r9_0_6",
+       "title": "⚔️ Invasão entre Facções (FAC x FAC)",
+       "body": [
+        "Agendada com 4h de antecedência.",
+        "Necessário motivo com provas.",
+        "Mín. 10 membros por lado.",
+        "Uniforme/cores obrigatórias.",
+        "❌ Polícia não intervém. ❌ SAMU proibido até o fim.",
+        "❌ Proibido setar membros após confirmação.",
+        "Loot livre entre facções. Loot policial continua proibido.",
+        "Baú da facção derrotada é recompensa.",
+        "Duração: 60 minutos.",
+        "Facção invasora deve avançar — proibido camperar.",
+        "❌ Proibido carro blindado.",
+        "❌ Proibido envolver terceira facção.",
+        "Horário permitido: 19h às 23h (horário real)."
+       ],
+       "example": "",
+       "punishments": [],
+       "severity": "auto"
+      },
+      {
+       "id": "r9_0_7",
+       "title": "🤝 Conduta e Respeito",
+       "body": [
+        "RP acima do ego. Ambiente saudável. Competitividade com maturidade.",
+        "Proibido: Flaming, Xingamentos ofensivos fora do RP, Comentários discriminatórios, Ataques pessoais."
+       ],
+       "example": "Depois de perder uma ação, começar a xingar o outro jogador no chat, fazer comentários discriminatórios ou ataques pessoais fora do RP. RP acima do ego: ofensa pessoal vira punição progressiva, e racismo/preconceito vai direto para banimento.",
+       "punishments": [
+        "Progressivo: 1ª adv → 2ª adv → 3ª adv → suspensão 3 dias → banimento.",
+        "Casos graves (racismo, preconceito): suspensão 3 dias → banimento imediato."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r9_0_8",
+       "title": "☠️ Regra de PD (Perda de Personagem)",
+       "body": [
+        "Só pode ocorrer por motivo válido ou saída solicitada.",
+        "Ao receber PD, deve esquecer totalmente a vida anterior.",
+        "Proibido qualquer lembrança, vínculo ou continuidade de história.",
+        "Quem pede para sair de facção obrigatoriamente recebe PD.",
+        "Inatividade de +2 semanas sem justificativa: pode perder o set da facção."
+       ],
+       "example": "Receber PD (perda de personagem) e continuar agindo com o mesmo nome, mantendo os amigos e a história da vida anterior, como se nada tivesse mudado. Ou, ao sair da facção, fazer 'caixa 2' para repassar itens — isso gera PD do personagem e perda de todos os bens.",
+       "punishments": [
+        "Descumprimento: 2ª adv → 3ª adv → banimento do personagem.",
+        "Caixa 2 em facção: PD do personagem + perda de todos os bens."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r9_0_9",
+       "title": "🚔 Abordagens e Zonas de Risco",
+       "body": [
+        "Deve haver fundada suspeita (registrada em RCO).",
+        "A Polícia não é obrigada a informar o motivo imediatamente.",
+        "Bom senso é obrigatório para ambas as partes.",
+        "Proibido questionar abordagem em área de crime ativo.",
+        "Proibido permanecer dificultando RP.",
+        "Proibido circular em área de troca de tiros.",
+        "Proibido descumprir ordem direta policial."
+       ],
+       "example": "",
+       "punishments": [],
+       "severity": "auto"
+      },
+      {
+       "id": "r9_0_10",
+       "title": "💰 Ações Ilegais Menores",
+       "body": [
+        "🚗 Capotamento: Proibido continuar com o veículo, deve seguir fuga a pé.",
+        "🔫 Proibido iniciar tiroteio em ações menores.",
+        "🔥 Exceção: Roubo à Mão Armada — troca de tiros permitida.",
+        "🚓 Cerco Policial: Deve abandonar o veículo e fugir a pé.",
+        "👥 Passageiros que ficarem no veículo podem sair sem pneu alvejado.",
+        "🛞 Pneus furados: Com 1 pneu, reduza velocidade; com 2 ou mais, desça e fuja a pé — o veículo está inutilizável.",
+        "💥 Após colisão forte em alta velocidade: o motorista deve sentir o impacto — deitar, gemer, simular dor antes de qualquer ação.",
+        "Continuar dirigindo com 2 pneus furados = Power Gaming.",
+        "Levantar e correr após capotamento em alta velocidade sem interpretar dor = Anti-RP.",
+        "💡 EXEMPLO IMERSIVO: Durante uma fuga, seu carro capota em alta velocidade. Você NÃO levanta e continua dirigindo. Deite-se ao solo, simule dor no acidente, verifique ferimentos. Se os 2 pneus estiverem furados, não há como continuar — desça do veículo e fuja a pé. O carro virou sucata, e seu corpo sente o impacto.",
+        "Outras Regras de Rua",
+        "🏃 Resgate a pé (carregando no colo): Apenas com máx. 2 policiais escoltando.",
+        "🏁 Corredor Clandestino: Polícia só pode acompanhar até o fim. Cerco apenas após o término.",
+        "✋ Rendição: Polícia não pode atirar em rendido. Jogador não pode reagir.",
+        "🏧 Roubo a Caixa Eletrônico: Foco em fuga. Proibido iniciar tiroteio. Proibido usar C4 sobre moto.",
+        "🔓 Resgate de Presos: Proibido invadir Delegacia e Batalhão. Resgate permitido somente no trajeto."
+       ],
+       "example": "",
+       "punishments": [],
+       "severity": "auto"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "s10",
+   "name": "Regras da Polícia",
+   "icon": "🚔",
+   "groups": [
+    {
+     "id": "s10g0",
+     "name": "Regulamento Policial",
+     "rules": [
+      {
+       "id": "r10_0_0",
+       "title": "⚖️ ART. 1 — Proibição de Corrupção",
+       "body": [
+        "RP de corrupção proibido.",
+        "Desviar armamentos, dinheiro ou equipamentos.",
+        "Usar bens do Estado para benefício próprio."
+       ],
+       "example": "Como policial, desviar armas do arsenal da corporação para a própria facção criminosa, ou aceitar dinheiro para soltar um preso. Qualquer ato de corrupção deleta o personagem na hora, com perda de bens e exclusão da corporação.",
+       "punishments": [
+        "Deletação imediata do personagem + perda de bens + exclusão da corporação."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r10_0_1",
+       "title": "🚗 ART. 2 — Acompanhamento em Fuga",
+       "body": [
+        "Proibido ultrapassar veículo em fuga.",
+        "Manter distância segura.",
+        "Não usar Vsync como justificativa para colisões.",
+        "Após colisão em alta velocidade, o policial deve simular o impacto e avaliar o estado da viatura antes de prosseguir.",
+        "Perseguir com viatura visivelmente avariada (capô amassado, fumaça) sem interpretar o dano é Anti-RP."
+       ],
+       "example": "Ultrapassar o veículo em fuga para tentar fechá-lo, ou bater de propósito no carro e usar 'foi o Vsync' como desculpa. Ou, depois de uma colisão forte, sair dirigindo a viatura toda amassada e fumacenta sem interpretar o dano. Punição progressiva.",
+       "punishments": [
+        "Progressivo: adv verbal → 1ª adv → 2ª adv."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r10_0_2",
+       "title": "🚧 ART. 3 — Cerco Estático",
+       "body": [
+        "Todo cerco deve ser feito de forma parada.",
+        "Não movimentar viatura para fechar passagem."
+       ],
+       "example": "Enquanto faz o cerco, jogar a viatura para a frente do carro em fuga para fechar a passagem em movimento. O cerco tem que ser parado, estático — não vale usar a viatura em movimento para bloquear.",
+       "punishments": [
+        "Progressivo: 1ª adv → 2ª adv → 3ª adv."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r10_0_3",
+       "title": "🏃 ART. 4 — Fuga a Pé",
+       "body": [
+        "Após desembarque, manter distância segura.",
+        "Evitar atropelamentos.",
+        "Considerar desync/lag."
+       ],
+       "example": "Depois que o suspeito desce do carro, o policial acelera a viatura em cima dele para atropelá-lo na fuga a pé. Deve-se manter distância segura e considerar que o jogo tem desync e lag.",
+       "punishments": [
+        "Progressivo: adv verbal → 1ª adv → 2ª adv."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r10_0_4",
+       "title": "💰 ART. 5 — Prioridade Operacional",
+       "body": [
+        "Proibido abandonar fuga para pegar dinheiro de caixa eletrônico."
+       ],
+       "example": "Estar em perseguição a um suspeito e, no meio da fuga, parar a viatura para coletar dinheiro que caiu de um caixa eletrônico. Abandonar a prioridade operacional para pegar dinheiro dá advertência e, se repetir, exclui da corporação.",
+       "punishments": [
+        "1ª adv. Reincidência: exclusão da corporação."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r10_0_5",
+       "title": "🔒 ART. 6 — Prisão em Flagrante",
+       "body": [
+        "O policial pode deter o suspeito antes de concluir o roubo."
+       ],
+       "example": "",
+       "punishments": [],
+       "severity": "auto"
+      },
+      {
+       "id": "r10_0_6",
+       "title": "🏘️ ART. 7 — Entrada em Comunidades",
+       "body": [
+        "Unidades especializadas: livre ingresso.",
+        "Demais unidades: comunicar COPOM.",
+        "Favela é área vermelha: troca de tiros é risco assumido."
+       ],
+       "example": "Unidades comuns entrarem na comunidade sem avisar o COPOM, como se fosse livre ingresso. Só unidades especializadas podem entrar livre; as demais precisam comunicar. Entrar sem comunicar é abuso.",
+       "punishments": [
+        "Abuso: 1ª adv → 2ª adv."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r10_0_7",
+       "title": "🎒 ART. 8 & 29 — Retirada de Itens",
+       "body": [
+        "Só pode retirar itens ilegais.",
+        "Proibido retirar: itens legais, dinheiro legal, celular."
+       ],
+       "example": "Abordar um suspeito e tomar o celular, o dinheiro legal e os itens legais dele. Só pode retirar itens ilegais. Retirar bens legais é infração e, se repetir, exclui da corporação.",
+       "punishments": [
+        "2ª adv → 3ª adv → exclusão da corporação."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r10_0_8",
+       "title": "🏥 ART. 9 — Abordagem em Safe Zone",
+       "body": [
+        "Permitida apenas com fundada suspeita."
+       ],
+       "example": "Abordar alguém dentro do hospital sem ter fundada suspeita, só porque achou suspeito. Em safe zone, a abordagem só é permitida com fundada suspeita.",
+       "punishments": [
+        "1ª adv → 2ª adv."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r10_0_9",
+       "title": "🏍️ ART. 10 & 33 — Chute em Moto",
+       "body": [
+        "Proibido derrubar moto para obter vantagem.",
+        "Proibido chutar durante fuga.",
+        "Permitido apenas: durante roubo ativo ou recusa a descer."
+       ],
+       "example": "Chutar a moto do suspeito para derrubá-lo durante uma fuga só para facilitar a prisão. Só vale chutar em roubo ativo ou se o suspeito se recusar a descer.",
+       "punishments": [
+        "1ª adv → 2ª adv → 3ª adv → suspensão 2 dias."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r10_0_10",
+       "title": "❌ ART. 11 — Execução e Omissão",
+       "body": [
+        "Proibido: Execução policial, Agressão sem RP, Omissão de socorro, Desova de corpo."
+       ],
+       "example": "Executar um suspeito já rendido, agredir sem contexto de RP, ver alguém ferido e omitir socorro, ou levar o corpo para desovar em local escondido. É infração grave que escala até banimento.",
+       "punishments": [
+        "3ª adv → suspensão 3 dias → exclusão → banimento."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r10_0_11",
+       "title": "💵 ART. 12 — Multas",
+       "body": [
+        "Proibido aplicar multa não prevista pela prefeitura."
+       ],
+       "example": "Aplicar uma multa inventada, que não está prevista pela prefeitura, só para prejudicar o jogador. Só pode aplicar multas oficiais.",
+       "punishments": [
+        "1ª adv → 2ª adv."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r10_0_12",
+       "title": "🛵 ART. 13 — Cerco Humano ou de Moto",
+       "body": [
+        "Proibido cerco humano.",
+        "Proibido fechar com moto.",
+        "Se atropelado, não pode abrir Código 3 ou 5."
+       ],
+       "example": "Fazer um cerco humano (policiais de pé fechando a passagem) ou fechar o caminho com a moto em cima do suspeito. E, se for atropelado, abrir Código 3 ou 5 em retaliação — não pode.",
+       "punishments": [
+        "1ª adv → 2ª adv."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r10_0_13",
+       "title": "🚁 ART. 14 — Helicóptero",
+       "body": [
+        "Proibido usar helicóptero para fechar becos.",
+        "Uso permitido apenas para apoio aéreo e observação."
+       ],
+       "example": "Usar o helicóptero para descer em cima de becos e fechar a passagem do suspeito. Helicóptero é só para apoio aéreo e observação.",
+       "punishments": [
+        "2ª adv → 3ª adv."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r10_0_14",
+       "title": "🔫 ART. 15 & 16 — Código 3 e Código 5",
+       "body": [
+        "Código 3: Pistola nos pneus, liberado pela barca de comando, COP obrigatória, proibido fuzil em veículo.",
+        "Código 5: Risco real ou iminente à vida (suspeito armado, agressão direta, confronto em favela)."
+       ],
+       "example": "Abrir Código 3 sem autorização da barca de comando, ou usar fuzil dentro do veículo. Ou abrir Código 5 em situação sem risco real à vida, só para ter vantagem. Uso indevido dos códigos é punido.",
+       "punishments": [
+        "Código 3 indevido: 2ª adv → 3ª adv.",
+        "Código 5 desproporcional: 3ª adv → suspensão 3 dias."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r10_0_15",
+       "title": "🛡️ ART. 17 — Equipamentos Não Letais",
+       "body": [
+        "Escudo, Taser, fumaça e elastômero: apenas em distúrbio civil."
+       ],
+       "example": "Usar escudo, Taser, fumaça ou elastômero numa abordagem comum, que não é distúrbio civil. Esses equipamentos são só para distúrbio civil.",
+       "punishments": [
+        "1ª adv → 2ª adv."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r10_0_16",
+       "title": "🚧 ART. 18 — Barreiras",
+       "body": [
+        "Proibido fechar becos sem autorização da prefeitura."
+       ],
+       "example": "Fechar um beco com barreiras sem ter autorização da prefeitura. Só pode fechar becos com autorização.",
+       "punishments": [
+        "1ª adv → 2ª adv."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r10_0_17",
+       "title": "🔐 ART. 19 — Ações Fechadas",
+       "body": [
+        "Proibido fazer perímetro antes da definição completa da ação."
+       ],
+       "example": "Fazer o perímetro antes mesmo de a ação estar completamente definida e anunciada. O perímetro só depois que a ação está definida.",
+       "punishments": [
+        "adv verbal → 1ª adv."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r10_0_18",
+       "title": "🏍️ ART. 20 — ROCAM",
+       "body": [
+        "Se o policial cair, deve dar QTA.",
+        "Equipe com 3 pode continuar (1 deve ser sargento ou superior).",
+        "Se o segundo cair, QTA obrigatório.",
+        "Queda acidental não libera Código 3."
+       ],
+       "example": "Um policial da ROCAM cair e a equipe continuar sem dar QTA, ou usar uma queda acidental como desculpa para abrir Código 3. Se cair, tem que dar QTA, e queda acidental não libera Código 3.",
+       "punishments": [
+        "1ª adv → 2ª adv."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r10_0_19",
+       "title": "🔗 ART. 21 — Algemas",
+       "body": [
+        "Proibido: Algemar via WIFI, Algemar deitado, Usar soco/cassetete como rendição.",
+        "Procedimento correto: Cabeçada → Contenção → Algemar."
+       ],
+       "example": "Algemar o suspeito de longe via WIFI, algemar ele estando deitado, ou usar soco e cassetete como se fosse rendição. O procedimento correto é cabeçada, contenção e só depois algemar.",
+       "punishments": [
+        "1ª adv → 2ª adv → 3ª adv."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r10_0_20",
+       "title": "🚓 ART. 22 — Cerco com Viatura",
+       "body": [
+        "Manter distância segura para evitar atropelamento."
+       ],
+       "example": "Encostar a viatura em cima do suspeito durante o cerco, sem distância segura, e acabar atropelando. Tem que manter distância para não atropelar.",
+       "punishments": [
+        "adv verbal → 1ª adv."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r10_0_21",
+       "title": "🚨 ART. 23 — Limite de Viaturas",
+       "body": [
+        "Máx. 4 viaturas terrestres.",
+        "ROCAM (2 ou 3 motos) conta como 1.",
+        "Helicóptero é livre.",
+        "Perda de visual: 7 minutos para encerrar ocorrência."
+       ],
+       "example": "Colocar 6 viaturas terrestres numa ocorrência, quando o máximo é 4, ou continuar a ocorrência por 20 minutos depois de perder o suspeito de vista. Limite de viaturas e prazo de 7 minutos devem ser respeitados.",
+       "punishments": [
+        "1ª adv → 2ª adv."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r10_0_22",
+       "title": "📄 ART. 24 — Fundada Suspeita",
+       "body": [
+        "Toda abordagem deve ter fundada suspeita e registro em RCO."
+       ],
+       "example": "Abordar um jogador sem ter fundada suspeita e sem registrar em RCO, só porque achou estranho. Toda abordagem precisa de fundada suspeita e registro.",
+       "punishments": [
+        "2ª adv → 3ª adv."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r10_0_23",
+       "title": "🚓 ART. 25 — Capotamento",
+       "body": [
+        "Se viatura capotar: obrigatório sair do pinote.",
+        "Após capotamento em alta velocidade, o policial deve simular dor e ferimentos antes de retomar a ação.",
+        "Com 2 pneus furados, a viatura não tem condições de perseguição — desembarcar e seguir a pé.",
+        "Retomar a perseguição imediatamente após capotamento, sem interpretar o impacto, é Anti-RP."
+       ],
+       "example": "A viatura capota em alta velocidade e o policial sai do pinote e volta a perseguir em seguida, sem sentir dor nem avaliar a viatura. Ou, com 2 pneus furados, continuar perseguindo. Tem que simular o impacto e, com 2 pneus, seguir a pé.",
+       "punishments": [
+        "1ª adv."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r10_0_24",
+       "title": "🎒 ART. 27 — Loot Policial",
+       "body": [
+        "Proibido lootear policial fardado.",
+        "Se não fardado, pode lootear — armas não podem ser usadas."
+       ],
+       "example": "",
+       "punishments": [],
+       "severity": "auto"
+      },
+      {
+       "id": "r10_0_25",
+       "title": "✋ ART. 28 — Mãos Levantadas",
+       "body": [
+        "Proibido atirar em rendido.",
+        "Execução pode ser enquadrada como RDM."
+       ],
+       "example": "Suspeito está de mãos levantadas, rendido, e o policial atira nele. Atirar em rendido é proibido e pode ser enquadrado como RDM — a punição escala até exclusão da corporação.",
+       "punishments": [
+        "3ª adv → suspensão 3 dias → exclusão."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r10_0_26",
+       "title": "🚗 ART. 30 — Disparo em Porta-malas",
+       "body": [
+        "Policial deve agir com cautela: pode haver vítima sequestrada."
+       ],
+       "example": "Atirar no porta-malas de um carro sem cautela, sem verificar, e acabar acertando uma vítima sequestrada que estava dentro. Tem que agir com cautela — pode ter vítima lá dentro.",
+       "punishments": [
+        "Uso irresponsável: 2ª adv → 3ª adv."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r10_0_27",
+       "title": "🚒 ART. 31 — Bombeiros",
+       "body": [
+        "Não possuem atribuição para: Perseguições, Abordagens, Auxílio em fuga."
+       ],
+       "example": "",
+       "punishments": [],
+       "severity": "auto"
+      },
+      {
+       "id": "r10_0_28",
+       "title": "⏱️ ART. 32 — Prazo na Delegacia",
+       "body": [
+        "15 minutos para concluir a prisão.",
+        "Excedeu → liberação (somente streamer oficial).",
+        "Não se aplica: Polícia Civil em investigação."
+       ],
+       "example": "Deixar o preso na delegacia por mais de 15 minutos sem concluir a prisão. Excedido o prazo, o preso é liberado (só streamer oficial tem exceção). Polícia Civil em investigação não se aplica.",
+       "punishments": [
+        "1ª adv → 2ª adv."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r10_0_29",
+       "title": "🚫 ART. 34 — Modificação de Viaturas",
+       "body": [
+        "Proibido: Tunagem e Remap em viatura."
+       ],
+       "example": "Tunar ou remapear a viatura policial. Modificar viatura é infração que escala até exclusão da corporação.",
+       "punishments": [
+        "2ª adv → 3ª adv → exclusão."
+       ],
+       "severity": "auto"
+      },
+      {
+       "id": "r10_0_30",
+       "title": "🏍️ ART. 35 — Escadas",
+       "body": [
+        "Moto policial pode subir/descer escadas em fuga contra moto.",
+        "Viatura 4 rodas proibida.",
+        "Saltos irreais = Power Gaming."
+       ],
+       "example": "Subir escada de viatura 4 rodas (só vale moto em fuga contra moto) ou fazer saltos irreais com a moto policial, que configura Power Gaming.",
+       "punishments": [
+        "1ª adv → 2ª adv → 3ª adv."
+       ],
+       "severity": "auto"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "orders": [],
+ "users": [],
+ "log": []
+}

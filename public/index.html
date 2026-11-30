@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>COHAB 2 · Roleplay FiveM</title>
+<meta name="description" content="Regras oficiais e loja da cidade COHAB 2 (FiveM).">
+<meta name="theme-color" content="#08090c">
+<meta property="og:title" content="COHAB 2 · Roleplay FiveM">
+<meta property="og:description" content="A quebrada tem lei. Regras oficiais, loja e status da cidade.">
+<meta property="og:image" content="/assets/logo.gif">
+<link rel="icon" href="/assets/logo.gif">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&family=VT323&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="boot" id="boot"><img src="/assets/logo.gif" alt=""><div class="boot-bar"><i></i></div><span>Carregando a quebrada</span></div>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="topbar" id="topbar">
+  <a class="brand" href="#/">
+    <img src="/assets/logo.gif" alt="" class="brand-logo" id="brandLogo">
+    <span class="brand-txt"><b id="brandName">COHAB 2</b><small id="brandTag">Roleplay · FiveM</small></span>
+  </a>
+  <nav class="nav" id="nav">
+    <a href="#/" data-r="home">Início</a>
+    <a href="#/regras" data-r="regras">Regras</a>
+    <a href="#/loja" data-r="loja">Loja</a>
+    <a href="#/pedido" data-r="pedido">Meu pedido</a>
+  </nav>
+  <div class="top-actions">
+    <button class="kbd-btn" id="openSearch" title="Buscar regra (Ctrl+K)"><svg viewBox="0 0 24 24" width="16" height="16"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Buscar regra</span><kbd>Ctrl K</kbd></button>
+    <button class="cart-btn" id="cartBtn" title="Carrinho"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="10" cy="20.5" r="1.4" fill="currentColor"/><circle cx="17" cy="20.5" r="1.4" fill="currentColor"/></svg><i id="cartCount">0</i></button>
+    <button class="burger" id="burger" aria-label="Menu"><span></span><span></span></button>
+  </div>
+</header>
+
+<main id="app"></main>
+
+<footer class="foot">
+  <div class="foot-in">
+    <div class="foot-brand"><img src="/assets/logo.gif" alt=""><div><b id="footName">COHAB 2</b><small id="footTag">Roleplay · FiveM</small></div></div>
+    <div class="foot-links" id="footLinks"></div>
+    <p class="foot-note"><span id="footText">Site produzido por Delmondes Store</span> · Não afiliado à Rockstar Games ou Cfx.re.</p>
+  </div>
+</footer>
+
+<!-- busca rápida -->
+<div class="palette" id="palette" hidden>
+  <div class="pal-box" role="dialog" aria-label="Buscar regra">
+    <div class="pal-in"><svg viewBox="0 0 24 24" width="18" height="18"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input id="palInput" placeholder="Ex.: amor à vida, CL, helicóptero, ART. 23…" autocomplete="off"><kbd>Esc</kbd></div>
+    <div class="pal-res" id="palRes"></div>
+  </div>
+</div>
+
+<!-- carrinho -->
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <div class="drawer-head"><h3>Carrinho</h3><button class="x" data-close-drawer>×</button></div>
+  <div class="drawer-body" id="cartList"></div>
+  <div class="drawer-foot" id="cartFoot"></div>
+</aside>
+<div class="scrim" id="scrim"></div>
+
+<!-- checkout -->
+<div class="modal" id="checkout" hidden><div class="modal-box" id="checkoutBox"></div></div>
+
+<div class="toasts" id="toasts"></div>
+<script src="/icons.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
