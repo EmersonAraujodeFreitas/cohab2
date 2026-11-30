@@ -69,9 +69,10 @@ async function ghApi(url, method, body) {
   if (url === '/api/admin/data') {
     await ghLoad();
     const st = await ghStatus(S().fivemCode || (S().connectUrl || '').match(/cfx\.re\/join\/(\w+)/)?.[1]);
-    return { me: { user: GH.user, name: GH.user, role: 'owner' }, settings: { ...S(), mpConfigured: false }, sections: GH.site.sections, packages: GH.site.packages, categories: GH.site.categories || [], coupons: [], orders: [], users: [], log: [], status: { ...st, lastSeen: null } };
+    return { me: { user: GH.user, name: GH.user, role: 'owner' }, settings: { ...S(), mpConfigured: false }, sections: GH.site.sections, packages: GH.site.packages, categories: GH.site.categories || [], content: GH.site.content || {}, history: [], coupons: [], orders: [], users: [], log: [], status: { ...st, lastSeen: null } };
   }
-  if (url === '/api/admin/sections') { GH.site.sections = body.sections; S().rulesUpdatedAt = Date.now(); S().rulesUpdatedBy = GH.user + (body.note ? ' · ' + body.note : ''); await ghSave('Regras: ' + (body.note || 'atualização')); return { ok: true }; }
+  if (url === '/api/admin/content') { GH.site.content ||= {}; GH.site.content[body.key] = body.items; await ghSave('Página: ' + (PAGES[body.key]?.name || body.key)); return { ok: true }; }
+  if (url === '/api/admin/sections') { GH.site.content ||= {}; if (body.changeEntry?.changes?.length) { GH.site.content.changelog = [{ at: Date.now(), by: GH.user, note: body.note || '', changes: body.changeEntry.changes }].concat(GH.site.content.changelog || []).slice(0, 60); } GH.site.sections = body.sections; S().rulesUpdatedAt = Date.now(); S().rulesUpdatedBy = GH.user + (body.note ? ' · ' + body.note : ''); await ghSave('Regras: ' + (body.note || 'atualização')); return { ok: true }; }
   if (url === '/api/admin/store') { if (body.packages) GH.site.packages = body.packages; if (body.categories) GH.site.categories = body.categories; await ghSave('Loja atualizada'); return { ok: true }; }
   if (url === '/api/admin/settings') {
     const keys = ['serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'heroStats', 'fivemCode', 'storeUrl', 'framework'];
@@ -115,7 +116,7 @@ async function boot() {
   catch (e) { showLogin(); if (MODE === 'github') $('#ghErr').textContent = e.message; return; }
   document.body.classList.toggle('gh', MODE === 'github');
   if (MODE === 'github') {
-    $('[data-t=orders]').style.display = 'none';
+    for (const t of ['orders', 'sales', 'vips']) $(`[data-t=${t}]`).style.display = 'none';
     $('[data-t=team]').innerHTML = `<i>${window.C2I.svg('copy')}</i>Backup`;
     TITLES.team = 'Backup';
   }
@@ -152,12 +153,12 @@ $('#sideNav').onclick = e => {
 function confirmLeave() { return window.confirm('Há alterações não publicadas. Descartar?'); }
 addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
-const TITLES = { dash: 'Visão geral', rules: 'Regras', store: 'Loja e pacotes', orders: 'Pedidos', fivem: 'Integração FiveM', settings: 'Configurações', team: 'Equipe e backup' };
+const TITLES = { dash: 'Visão geral', rules: 'Regras', store: 'Loja e pacotes', pages: 'Páginas do site', sales: 'Vendas', vips: 'VIPs', history: 'Versões', orders: 'Pedidos', fivem: 'Integração FiveM', settings: 'Configurações', team: 'Equipe e backup' };
 function render() {
   $$('#sideNav a').forEach(a => a.classList.toggle('on', a.dataset.t === tab));
   $('#tabTitle').textContent = TITLES[tab];
   $('#tabActions').innerHTML = '';
-  ({ dash, rules, store, orders, fivem, settings, team })[tab]();
+  ({ dash, rules, store, pages, sales, vips, history, orders, fivem, settings, team })[tab]();
 }
 function setDirty(v = true) {
   dirty = v;
@@ -234,7 +235,7 @@ function rules() {
             <div class="re-add"><button class="mini ok" data-radd="${gi}">+ Nova regra</button></div>
           </div>`).join('')}
         <button class="btn ghost sm" id="addGroup">+ Novo grupo nesta seção</button>` : '<div class="empty"><b>Sem seções</b>Crie a primeira.</div>'}
-        <div class="dirty-bar" id="dirtyBar" ${dirty ? '' : 'hidden'}><span>Alterações não publicadas</span><input id="pubNote" placeholder="O que mudou? (aparece no site)"><button class="btn ghost sm" id="discard">Descartar</button><button class="btn sm" id="publish">Publicar regras</button></div>
+        <div class="dirty-bar" id="dirtyBar" ${dirty ? '' : 'hidden'}><span>Alterações não publicadas</span><input id="pubNote" placeholder="O que mudou? (aparece no site)"><label class="toggle" style="font-size:13px"><input type="checkbox" id="pubDc"> Avisar no Discord</label><button class="btn ghost sm" id="rPv">Pré-visualizar</button><button class="btn ghost sm" id="discard">Descartar</button><button class="btn sm" id="publish">Publicar regras</button></div>
       </div>
     </div>`;
   const T = $('#tab');
@@ -253,6 +254,7 @@ function rules() {
     if (d.redit) { const [gi, ri] = d.redit.split(':').map(Number); editRule(sc.groups[gi].rules[ri]); return; }
     if (t.id === 'discard') { draft = null; setDirty(false); rules(); return; }
     if (t.id === 'publish') publishRules();
+    if (t.id === 'rPv') { const d = publicSnapshot(); d.sections = draft; openPreview(d, 'regras'); return; }
   };
   T.oninput = e => {
     if (e.target.id === 'secName') { sc.name = e.target.value; $(`.re-sec[data-si="${secIdx}"]`).childNodes[1].textContent = sc.name; setDirty(); }
@@ -280,7 +282,15 @@ function editRule(r, isNew) {
   };
 }
 async function publishRules() {
-  try { await api('/api/admin/sections', 'PUT', { sections: draft, note: $('#pubNote').value }); await reload(); draft = null; setDirty(false); rules(); toast('Regras publicadas no site'); }
+  try {
+    const changes = diffRules(D.sections, draft), note = $('#pubNote').value.trim(), dc = $('#pubDc')?.checked;
+    await api('/api/admin/sections', 'PUT', { sections: draft, note, changeEntry: { changes } });
+    if (dc && changes.length) {
+      const L = { added: 'Nova', edited: 'Alterada', removed: 'Removida' };
+      await postDiscord('📜 Regras atualizadas', (note ? note + '\n\n' : '') + changes.slice(0, 15).map(c => `**${L[c.type]}:** ${c.title}`).join('\n') + (changes.length > 15 ? `\n...e mais ${changes.length - 15}` : ''), 'mudancas', 0xff2a2a);
+    }
+    await reload(); draft = null; setDirty(false); rules(); toast(`Regras publicadas (${changes.length} mudança${changes.length === 1 ? '' : 's'})`);
+  }
   catch (e) { toast(e.message, 1); }
 }
 
@@ -305,7 +315,7 @@ function store() {
         ${draft.coupons.map((c, i) => `<tr><td><input value="${esc(c.code)}" data-kc="${i}" style="width:110px;height:34px;padding:0 8px;border-radius:8px;background:var(--asphalt);border:1px solid var(--line2);text-transform:uppercase"></td><td><input type="number" value="${c.percent}" data-kp="${i}" min="1" max="100" style="width:64px;height:34px;padding:0 8px;border-radius:8px;background:var(--asphalt);border:1px solid var(--line2)"></td><td><input type="number" value="${c.maxUses || ''}" data-km="${i}" placeholder="∞" style="width:70px;height:34px;padding:0 8px;border-radius:8px;background:var(--asphalt);border:1px solid var(--line2)"></td><td class="mono">${c.uses || 0}</td><td><label class="toggle"><input type="checkbox" data-ka="${i}" ${c.active ? 'checked' : ''}></label></td><td><button class="mini bad" data-kd="${i}">×</button></td></tr>`).join('')}
         </tbody></table></div>
     </div>
-    <div class="dirty-bar" id="dirtyBar" ${dirty ? '' : 'hidden'}><span>Alterações na loja não publicadas</span><button class="btn ghost sm" id="discard">Descartar</button><button class="btn sm" id="publish">Publicar loja</button></div>`;
+    <div class="dirty-bar" id="dirtyBar" ${dirty ? '' : 'hidden'}><span>Alterações na loja não publicadas</span><button class="btn ghost sm" id="sPv">Pré-visualizar</button><button class="btn ghost sm" id="discard">Descartar</button><button class="btn sm" id="publish">Publicar loja</button></div>`;
   const T = $('#tab');
   T.onclick = e => {
     const t = e.target.closest('button'); if (!t) return; const d = t.dataset; const P = draft.packages;
@@ -320,6 +330,7 @@ function store() {
     if (d.kd) { draft.coupons.splice(+d.kd, 1); setDirty(); return store(); }
     if (t.id === 'discard') { draft = null; setDirty(false); return store(); }
     if (t.id === 'publish') publishStore();
+    if (t.id === 'sPv') { const d = publicSnapshot(); d.packages = draft.packages; d.categories = draft.categories; openPreview(d, 'loja'); return; }
   };
   T.oninput = e => {
     const d = e.target.dataset;
@@ -609,6 +620,7 @@ function settings() {
     </div></div>
     <div class="panel"><h3>Links</h3><div class="form-grid">
       ${f('connectUrl', 'Endereço de conexão (cfx.re/join/xxxx ou IP:porta)', 'cfx.re/join/abc123')}${f('discordUrl', 'Discord', 'https://discord.gg/...')}
+      <div class="field full"><label>Webhook do Discord (avisos automáticos) ${MODE === 'github' ? '· fica salvo só neste navegador' : ''}</label><input name="${MODE === 'github' ? '_webhook' : 'discordWebhook'}" value="${esc(MODE === 'github' ? (localStorage.getItem('c2_webhook') || '') : (s.discordWebhook || ''))}" placeholder="https://discord.com/api/webhooks/..." autocomplete="off"><small style="color:var(--dim)">No Discord: Configurações do canal → Integrações → Webhooks → Novo webhook → Copiar URL. <a href="#" id="whTest" style="color:var(--sodium)">Testar</a></small></div>
       ${f('instagramUrl', 'Instagram')}${f('tiktokUrl', 'TikTok')}${f('youtubeUrl', 'YouTube')}${MODE === 'github' ? f('fivemCode', 'Código do servidor FiveM (cfx.re/join/...)', 'abc123') : f('publicUrl', 'Endereço público do site', 'https://seusite.com')}
     </div></div>
     <div class="panel"><h3>Loja e pagamento</h3><div class="form-grid">
@@ -625,6 +637,15 @@ function settings() {
     const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(file); });
     try { const { url } = await api('/api/admin/upload', 'POST', { data }); $('#sf [name=logo]').value = url; $('#logoPrev').src = url; } catch (err) { toast(err.message, 1); }
   };
+  $('#whTest').onclick = async e => {
+    e.preventDefault();
+    const inp = $('#sf [name=_webhook]') || $('#sf [name=discordWebhook]'); const v = inp.value.trim();
+    if (!v) return toast('Cole o webhook primeiro', 1);
+    const old = D.settings.discordWebhook, oldL = localStorage.getItem('c2_webhook');
+    if (MODE === 'github') localStorage.setItem('c2_webhook', v); else D.settings.discordWebhook = v;
+    if (await postDiscord('✅ Teste do painel', 'O site da ' + (D.settings.serverName || 'cidade') + ' está conectado neste canal.', '')) toast('Mensagem de teste enviada no Discord');
+    if (MODE === 'github') { if (oldL !== null) localStorage.setItem('c2_webhook', oldL); else localStorage.removeItem('c2_webhook'); } else D.settings.discordWebhook = old;
+  };
   $('#emIn').onchange = async e => {
     const file = e.target.files[0]; if (!file) return;
     const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(file); });
@@ -634,6 +655,7 @@ function settings() {
     e.preventDefault();
     const b = Object.fromEntries(new FormData(e.target));
     b.storeOpen = !!b.storeOpen; b.heroStats = !!b.heroStats;
+    if ('_webhook' in b) { localStorage.setItem('c2_webhook', b._webhook.trim()); delete b._webhook; }
     if (!b.mpAccessToken) delete b.mpAccessToken;
     if (b.fivemCode) b.fivemCode = b.fivemCode.replace(/^.*cfx\.re\/join\//, '').trim();
     if ($('#mpRemove')?.checked) b.mpAccessToken = null;
@@ -681,6 +703,232 @@ function team() {
     const f = e.target.files[0]; if (!f || !confirm('Restaurar este backup? Os dados atuais serão substituídos.')) return;
     try { await api('/api/admin/import', 'POST', JSON.parse(await f.text())); await reload(); toast('Backup restaurado'); team(); } catch (err) { toast(err.message, 1); }
   });
+}
+
+/* ============================================================ pré-visualizar */
+function publicSnapshot() {
+  const base = MODE === 'github' ? clone(GH.site) : { settings: clone(D.settings), sections: clone(D.sections), packages: clone(D.packages), categories: clone(D.categories), content: clone(D.content || {}) };
+  for (const k of ['mpAccessToken', 'fivemApiKey', 'discordWebhook', 'mpConfigured']) delete base.settings[k];
+  base.content ||= {};
+  return base;
+}
+function openPreview(data, route = '') {
+  data._static = MODE === 'github';
+  try { localStorage.setItem('c2_preview', JSON.stringify(data)); } catch { return toast('Não deu para preparar a pré-visualização', 1); }
+  window.open('./?preview=1#/' + route, '_blank');
+}
+
+/* ============================================================ Discord (webhook) */
+function webhookUrl() { return MODE === 'github' ? (localStorage.getItem('c2_webhook') || '') : (D.settings.discordWebhook || ''); }
+function siteUrl() { const u = MODE === 'github' ? location.href.replace(/admin\.html.*$/, '') : (D.settings.publicUrl || location.origin + '/'); return u.endsWith('/') ? u : u + '/'; }
+async function postDiscord(title, description, route = '', color = 0xff2a2a) {
+  const url = webhookUrl();
+  if (!url) { toast('Configure o webhook do Discord em Configurações', 1); return false; }
+  try {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: D.settings.serverName || 'COHAB 2', embeds: [{ title: String(title).slice(0, 250), description: String(description || '').slice(0, 3900), url: siteUrl() + '#/' + route, color, footer: { text: (D.settings.serverName || 'COHAB 2') + ' · site oficial' }, timestamp: new Date().toISOString() }] }) });
+    if (!r.ok && r.status !== 204) throw new Error('HTTP ' + r.status);
+    return true;
+  } catch (e) { toast('Não consegui postar no Discord (' + e.message + '). Confira o webhook.', 1); return false; }
+}
+
+/* ============================================================ mudanças nas regras */
+function diffRules(oldS, newS) {
+  const idx = secs => { const m = new Map(); secs.forEach(s => s.groups.forEach(g => g.rules.forEach(r => m.set(r.id, { r, section: s.name })))); return m; };
+  const a = idx(oldS), b = idx(newS), out = [];
+  const same = (x, y) => JSON.stringify([x.title, x.body, x.example, x.punishments, x.severity]) === JSON.stringify([y.title, y.body, y.example, y.punishments, y.severity]);
+  for (const [id, v] of b) { if (!a.has(id)) out.push({ type: 'added', id, title: v.r.title, section: v.section }); else if (!same(a.get(id).r, v.r)) out.push({ type: 'edited', id, title: v.r.title, section: v.section }); }
+  for (const [id, v] of a) if (!b.has(id)) out.push({ type: 'removed', id, title: v.r.title, section: v.section });
+  return out;
+}
+
+/* ============================================================ páginas do site (editor) */
+const PAGES = {
+  news: { name: 'Avisos', route: 'avisos', notify: true, title: x => x.title, sub: x => [x.date ? fmtDay(x.date) : '', x.tag, x.pinned ? 'fixado' : ''].filter(Boolean).join(' · '),
+    fields: [['title', 'Título', 'text', 1], ['date', 'Data', 'date'], ['tag', 'Etiqueta (ex.: Novidade, Manutenção)', 'text'], ['text', 'Texto', 'textarea', 0, 'full'], ['image', 'Imagem (opcional)', 'image', 0, 'full'], ['pinned', 'Fixar no topo', 'check']],
+    blank: () => ({ title: '', date: new Date().toISOString().slice(0, 10), tag: '', text: '', image: '', pinned: false }) },
+  events: { name: 'Eventos', route: 'eventos', notify: true, title: x => x.title, sub: x => [fmtDay(x.date), x.time, x.place].filter(Boolean).join(' · '),
+    fields: [['title', 'Nome do evento', 'text', 1], ['type', 'Tipo (ex.: Corrida, Invasão, Prefeitura)', 'text'], ['date', 'Data', 'date', 1], ['time', 'Horário', 'time'], ['place', 'Local', 'text'], ['description', 'Descrição', 'textarea', 0, 'full'], ['image', 'Imagem (opcional)', 'image', 0, 'full']],
+    blank: () => ({ title: '', type: '', date: '', time: '', place: '', description: '', image: '' }) },
+  factions: { name: 'Facções e empregos', route: 'faccoes', title: x => x.name, sub: x => [({ faccao: 'Facção', policia: 'Polícia', saude: 'Saúde', emprego: 'Emprego', outro: 'Outro' })[x.type], x.leader].filter(Boolean).join(' · '),
+    fields: [['name', 'Nome', 'text', 1], ['type', 'Tipo', 'select', 1, '', { faccao: 'Facção', policia: 'Polícia', saude: 'Saúde', emprego: 'Emprego legal', outro: 'Outro' }], ['leader', 'Líder / responsável', 'text'], ['color', 'Cor', 'color'], ['description', 'Descrição', 'textarea', 0, 'full'], ['howToJoin', 'Como entrar', 'textarea', 0, 'full'], ['discord', 'Link do Discord (opcional)', 'text', 0, 'full'], ['logo', 'Logo (opcional)', 'image', 0, 'full']],
+    blank: () => ({ name: '', type: 'faccao', leader: '', color: '#ff2a2a', description: '', howToJoin: '', discord: '', logo: '' }) },
+  streamers: { name: 'Streamers', route: 'galeria', title: x => x.name, sub: x => [x.platform, x.channel].filter(Boolean).join(' · '),
+    fields: [['name', 'Nome', 'text', 1], ['platform', 'Plataforma', 'select', 1, '', { twitch: 'Twitch', kick: 'Kick', youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram' }], ['channel', 'Canal (Twitch/Kick: só o nome do canal)', 'text'], ['url', 'Link do canal (YouTube, TikTok...)', 'text'], ['avatar', 'Foto (opcional)', 'image', 0, 'full']],
+    blank: () => ({ name: '', platform: 'twitch', channel: '', url: '', avatar: '' }) },
+  gallery: { name: 'Galeria', route: 'galeria', title: x => x.caption || '(sem legenda)', sub: x => /youtu/.test(x.url || '') ? 'vídeo do YouTube' : 'imagem',
+    fields: [['url', 'Imagem (envie) ou link de vídeo do YouTube', 'image', 1, 'full'], ['caption', 'Legenda', 'text', 0, 'full']],
+    blank: () => ({ url: '', caption: '' }) },
+  howto: { name: 'Como entrar', route: 'como-entrar', title: x => x.title, sub: x => x.linkLabel || '',
+    fields: [['title', 'Título do passo', 'text', 1], ['text', 'Explicação', 'textarea', 0, 'full'], ['linkLabel', 'Texto do botão (opcional)', 'text'], ['link', 'Link do botão (opcional)', 'text']],
+    blank: () => ({ title: '', text: '', linkLabel: '', link: '' }) },
+};
+const fmtDay = iso => { if (!iso) return ''; const [y, m, d] = String(iso).slice(0, 10).split('-'); return `${d}/${m}/${y}`; };
+let pageKey = 'news';
+function pages() {
+  draft ||= clone(D.content || {});
+  for (const k in PAGES) draft[k] ||= [];
+  const P = PAGES[pageKey], list = draft[pageKey];
+  $('#tabActions').innerHTML = `<button class="btn ghost sm" id="pvBtn">Pré-visualizar</button><button class="btn sm" id="addIt">+ Adicionar</button>`;
+  $('#tab').innerHTML = `
+    <div class="store-tabs" id="pgTabs">${Object.entries(PAGES).map(([k, v]) => `<button data-k="${k}" class="${k === pageKey ? 'on' : ''}">${v.name} <small>${(draft[k] || []).length}</small></button>`).join('')}</div>
+    <div class="panel"><div class="pg-list">${list.map((x, i) => `<div class="re-rule">${x._notify ? '<span class="st paid">Discord</span>' : ''}<span class="t"><b>${esc(P.title(x) || '(sem título)')}</b> <small style="color:var(--dim)">${esc(P.sub(x) || '')}</small></span>
+      <span class="acts"><button class="mini" data-mv="${i}:-1">↑</button><button class="mini" data-mv="${i}:1">↓</button><button class="mini y" data-ed="${i}">Editar</button><button class="mini bad" data-del="${i}">×</button></span></div>`).join('') || `<div class="empty" style="margin:0"><b>Vazio</b>Clique em "+ Adicionar" para criar.</div>`}</div></div>
+    <div class="dirty-bar" id="dirtyBar" ${dirty ? '' : 'hidden'}><span>Alterações nas páginas não publicadas</span><button class="btn ghost sm" id="pv2">Pré-visualizar</button><button class="btn ghost sm" id="discard">Descartar</button><button class="btn sm" id="publish">Publicar</button></div>`;
+  const pv = () => { const d = publicSnapshot(); d.content = { ...d.content, ...draft }; openPreview(d, P.route); };
+  $('#pvBtn').onclick = pv;
+  $('#addIt').onclick = () => { const x = { id: uid('c'), ...P.blank() }; editItem(x, () => { draft[pageKey].unshift(x); }); };
+  $('#tab').onclick = async e => {
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if (d.k) { pageKey = d.k; return pages(); }
+    if (d.ed) return editItem(list[+d.ed]);
+    if (d.mv) { const [i, dir] = d.mv.split(':').map(Number), j = i + dir; if (j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; setDirty(); return pages(); }
+    if (d.del) { if (!confirm('Excluir este item?')) return; list.splice(+d.del, 1); setDirty(); return pages(); }
+    if (b.id === 'pv2') return pv();
+    if (b.id === 'discard') { draft = null; setDirty(false); return pages(); }
+    if (b.id === 'publish') return publishPages();
+  };
+}
+function editItem(x, onNew) {
+  const P = PAGES[pageKey];
+  const field = ([k, label, type, req, cls, opts]) => {
+    const v = x[k] ?? '';
+    if (type === 'textarea') return `<div class="field ${cls || ''}"><label>${label}</label><textarea name="${k}" rows="5">${esc(v)}</textarea></div>`;
+    if (type === 'select') return `<div class="field ${cls || ''}"><label>${label}</label><select name="${k}">${Object.entries(opts).map(([o, t]) => `<option value="${o}" ${v === o ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`;
+    if (type === 'check') return `<label class="toggle ${cls || ''}"><input type="checkbox" name="${k}" ${v ? 'checked' : ''}> ${label}</label>`;
+    if (type === 'image') return `<div class="field ${cls || ''}"><label>${label}</label><div class="img-pick">${v && !/youtu/.test(v) ? `<img src="${esc(v)}" data-prev="${k}">` : `<img data-prev="${k}" hidden>`}<input name="${k}" value="${esc(v)}" placeholder="link ou envie um arquivo" style="flex:1;height:44px;padding:0 12px;border-radius:10px;background:var(--asphalt);border:1px solid var(--line2);color:var(--txt)"><label class="mini" style="display:grid;place-items:center;cursor:pointer">Enviar<input type="file" accept="image/*" data-up="${k}" hidden></label></div></div>`;
+    return `<div class="field ${cls || ''}"><label>${label}</label><input name="${k}" type="${type}" value="${esc(v)}" ${req ? 'required' : ''}></div>`;
+  };
+  openModal(`<div class="mh"><h3>${onNew ? 'Novo' : 'Editar'}: ${P.name}</h3><button class="x" data-close>×</button></div>
+    <form class="mb" id="itF"><div class="form-grid">${P.fields.map(field).join('')}</div>
+    ${P.notify ? `<label class="toggle"><input type="checkbox" name="_notify" ${x._notify ? 'checked' : ''}> Postar no Discord quando eu publicar</label>` : ''}
+    <button class="btn">Aplicar</button></form>`);
+  $$('#itF [data-up]').forEach(inp => inp.onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
+    try { toast('Enviando imagem...'); const { url } = await api('/api/admin/upload', 'POST', { data }); const k = inp.dataset.up; $(`#itF [name=${k}]`).value = url; const pv = $(`#itF [data-prev=${k}]`); pv.src = url; pv.hidden = false; toast('Imagem enviada'); } catch (err) { toast(err.message, 1); }
+  });
+  $('#itF').onsubmit = e => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    for (const [k, , type] of P.fields) x[k] = type === 'check' ? fd.get(k) === 'on' : String(fd.get(k) ?? '').trim();
+    if (P.notify) x._notify = fd.get('_notify') === 'on';
+    onNew?.(); closeModal(); setDirty(); pages(); toast('Aplicado. Lembre de publicar.');
+  };
+}
+async function publishPages() {
+  try {
+    const toPost = [];
+    for (const k in PAGES) {
+      const items = draft[k] || [];
+      items.forEach(x => { if (x._notify) toPost.push([k, x]); });
+      const clean = items.map(({ _notify, ...x }) => x);
+      if (JSON.stringify(clean) !== JSON.stringify((D.content || {})[k] || [])) await api('/api/admin/content', 'PUT', { key: k, items: clean });
+    }
+    for (const [k, x] of toPost) {
+      if (k === 'news') await postDiscord('📢 ' + x.title, x.text, 'avisos', 0xffae2b);
+      if (k === 'events') await postDiscord('📅 ' + x.title, [fmtDay(x.date), x.time, x.place].filter(Boolean).join(' · ') + '\n\n' + (x.description || ''), 'eventos', 0x2f6bff);
+    }
+    await reload(); draft = null; setDirty(false); pages(); toast('Páginas publicadas' + (toPost.length ? ' e postadas no Discord' : ''));
+  } catch (e) { toast(e.message, 1); }
+}
+
+/* ============================================================ vendas (servidor) */
+let saleMonth = new Date().toISOString().slice(0, 7);
+function sales() {
+  const paid = D.orders.filter(o => ['paid', 'delivered'].includes(o.status) && o.payMode !== 'teste');
+  const inMonth = paid.filter(o => new Date(o.paidAt || o.createdAt).toISOString().slice(0, 7) === saleMonth);
+  const total = inMonth.reduce((s, o) => s + o.total, 0);
+  const canc = D.orders.filter(o => o.status === 'cancelled' && new Date(o.createdAt).toISOString().slice(0, 7) === saleMonth).length;
+  const byPk = {}, byCp = {}, byDay = {};
+  inMonth.forEach(o => {
+    o.items.forEach(i => { byPk[i.name] ??= { q: 0, v: 0 }; byPk[i.name].q += i.qty; byPk[i.name].v += i.qty * i.price; });
+    if (o.coupon) { byCp[o.coupon] ??= { q: 0, d: 0 }; byCp[o.coupon].q++; byCp[o.coupon].d += o.discount || 0; }
+    const d = new Date(o.paidAt || o.createdAt).getDate(); byDay[d] = (byDay[d] || 0) + o.total;
+  });
+  const [yy, mm] = saleMonth.split('-').map(Number); const days = new Date(yy, mm, 0).getDate();
+  const maxDay = Math.max(1, ...Object.values(byDay));
+  $('#tabActions').innerHTML = `<input type="month" id="mSel" value="${saleMonth}" style="height:40px;padding:0 10px;border-radius:10px;background:var(--concrete);border:1px solid var(--line2);color:var(--txt)"><button class="btn ghost sm" id="sCsv">Exportar CSV</button>`;
+  $('#tab').innerHTML = `
+    <div class="cards">
+      <div class="kpi"><small>Faturamento</small><b>${BRL(total)}</b><span>${String(mm).padStart(2, '0')}/${yy}</span></div>
+      <div class="kpi"><small>Pedidos pagos</small><b>${inMonth.length}</b><span>${canc} cancelados no mês</span></div>
+      <div class="kpi"><small>Ticket médio</small><b>${BRL(inMonth.length ? total / inMonth.length : 0)}</b><span>por pedido</span></div>
+      <div class="kpi"><small>Descontos (cupons)</small><b>${BRL(inMonth.reduce((s, o) => s + (o.discount || 0), 0))}</b><span>${Object.keys(byCp).length} cupons usados</span></div>
+    </div>
+    <div class="panel"><h3>Vendas por dia</h3><div class="bars">${Array.from({ length: days }, (_, i) => i + 1).map(d => `<div class="bar" title="${String(d).padStart(2, '0')}/${String(mm).padStart(2, '0')}: ${BRL(byDay[d] || 0)}"><i style="height:${(byDay[d] || 0) / maxDay * 100}%"></i><small>${d % 5 === 1 ? d : ''}</small></div>`).join('')}</div></div>
+    <div class="two">
+      <div class="panel"><h3>Por pacote</h3>${Object.keys(byPk).length ? `<table class="tbl"><thead><tr><th>Pacote</th><th>Qtd.</th><th style="text-align:right">Valor</th></tr></thead><tbody>${Object.entries(byPk).sort((a, b) => b[1].v - a[1].v).map(([n, x]) => `<tr><td>${esc(n)}</td><td class="mono">${x.q}</td><td class="mono" style="text-align:right">${BRL(x.v)}</td></tr>`).join('')}</tbody></table>` : '<p class="help">Nenhuma venda neste mês.</p>'}</div>
+      <div class="panel"><h3>Por cupom</h3>${Object.keys(byCp).length ? `<table class="tbl"><thead><tr><th>Cupom</th><th>Pedidos</th><th style="text-align:right">Desconto dado</th></tr></thead><tbody>${Object.entries(byCp).map(([c, x]) => `<tr><td class="mono">${esc(c)}</td><td class="mono">${x.q}</td><td class="mono" style="text-align:right">${BRL(x.d)}</td></tr>`).join('')}</tbody></table>` : '<p class="help">Nenhum cupom usado neste mês.</p>'}</div>
+    </div>`;
+  $('#mSel').onchange = e => { saleMonth = e.target.value || saleMonth; sales(); };
+  $('#sCsv').onclick = () => {
+    const rows = [['codigo', 'pago_em', 'id_jogo', 'itens', 'cupom', 'desconto', 'total']].concat(inMonth.map(o => [o.code, dt(o.paidAt || o.createdAt), o.gameId, o.items.map(i => i.qty + 'x ' + i.name).join(' | '), o.coupon || '', String(o.discount || 0).replace('.', ','), String(o.total).replace('.', ',')]));
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\n')], { type: 'text/csv' })); a.download = `vendas-${saleMonth}.csv`; a.click();
+  };
+}
+
+/* ============================================================ VIPs (servidor) */
+let vipF = 'ativos';
+function vipList() {
+  const groupsOf = id => (D.packages.find(p => p.id === id)?.actions || []).filter(a => a.type === 'group' && +a.days > 0);
+  const evs = [];
+  D.orders.filter(o => o.status === 'delivered' && o.payMode !== 'teste').forEach(o => o.items.forEach(it => groupsOf(it.id).forEach(a => { for (let q = 0; q < it.qty; q++) evs.push({ gameId: o.gameId, name: o.name, group: a.value, days: +a.days, at: o.delivery?.at || o.paidAt || o.createdAt, code: o.code }); })));
+  evs.sort((a, b) => a.at - b.at);
+  const map = new Map();
+  for (const e of evs) {
+    const k = e.gameId + '|' + e.group, cur = map.get(k);
+    const start = cur && cur.end > e.at ? cur.end : e.at; // renovação soma a partir do vencimento
+    map.set(k, { ...e, since: cur && cur.end > e.at ? cur.since : e.at, end: start + e.days * 864e5, orders: (cur?.orders || 0) + 1 });
+  }
+  return [...map.values()].sort((a, b) => a.end - b.end);
+}
+function vips() {
+  const now = Date.now(), all = vipList();
+  const st = v => v.end < now ? 'vencido' : v.end - now < 3 * 864e5 ? 'vencendo' : 'ativo';
+  const list = all.filter(v => vipF === 'todos' || (vipF === 'ativos' ? st(v) !== 'vencido' : st(v) === vipF));
+  const left = v => { const d = Math.ceil((v.end - now) / 864e5); return d < 0 ? `venceu há ${-d} dia(s)` : d === 0 ? 'vence hoje' : `vence em ${d} dia(s)`; };
+  $('#tabActions').innerHTML = `<button class="btn ghost sm" id="vCopy">Copiar lista</button><button class="btn sm" id="vDc">Avisar no Discord quem vence em 3 dias</button>`;
+  $('#tab').innerHTML = `
+    <div class="cards"><div class="kpi"><small>Ativos</small><b>${all.filter(v => st(v) !== 'vencido').length}</b><span>VIPs com prazo</span></div><div class="kpi"><small>Vencendo</small><b>${all.filter(v => st(v) === 'vencendo').length}</b><span>nos próximos 3 dias</span></div><div class="kpi"><small>Vencidos</small><b>${all.filter(v => st(v) === 'vencido').length}</b><span>o servidor já removeu</span></div></div>
+    <div class="panel"><div class="filters">${[['ativos', 'Ativos'], ['vencendo', 'Vencendo'], ['vencido', 'Vencidos'], ['todos', 'Todos']].map(([k, v]) => `<button class="mini ${vipF === k ? 'y' : ''}" data-vf="${k}">${v}</button>`).join('')}</div>
+    ${list.length ? `<div class="scroll-x"><table class="tbl"><thead><tr><th>ID jogo</th><th>Personagem</th><th>VIP</th><th>Desde</th><th>Vence</th><th>Situação</th></tr></thead><tbody>${list.map(v => `<tr><td class="mono">${esc(v.gameId)}</td><td>${esc(v.name || '-')}</td><td><b>${esc(v.group)}</b>${v.orders > 1 ? ` <small style="color:var(--dim)">(${v.orders} compras)</small>` : ''}</td><td class="mono">${dt(v.since)}</td><td class="mono">${dt(v.end)}</td><td><span class="st ${({ ativo: 'delivered', vencendo: 'pending', vencido: 'cancelled' })[st(v)]}">${left(v)}</span></td></tr>`).join('')}</tbody></table></div>` : '<p class="help">Nenhum VIP com prazo neste filtro. Só entram aqui pacotes com entrega do tipo "Grupo / VIP" com dias.</p>'}
+    <p class="help" style="margin:12px 0 0">O resource do FiveM tira o VIP sozinho quando vence. Comprou de novo antes de vencer, os dias somam a partir do vencimento.</p></div>`;
+  $('#tab').onclick = e => { const b = e.target.closest('[data-vf]'); if (b) { vipF = b.dataset.vf; vips(); } };
+  $('#vCopy').onclick = () => { navigator.clipboard.writeText(list.map(v => `${v.gameId} · ${v.group} · ${left(v)} (${dt(v.end)})`).join('\n')); toast('Lista copiada'); };
+  $('#vDc').onclick = async () => {
+    const soon = all.filter(v => st(v) === 'vencendo');
+    if (!soon.length) return toast('Ninguém vence nos próximos 3 dias');
+    if (await postDiscord('⏳ VIPs vencendo', soon.map(v => `• ID **${v.gameId}**${v.name ? ` (${v.name})` : ''}: ${v.group}, ${left(v)}`).join('\n') + '\n\nRenove pela loja do site.', 'loja', 0xffae2b)) toast('Aviso enviado no Discord');
+  };
+}
+
+/* ============================================================ versões (desfazer) */
+async function history() {
+  $('#tabActions').innerHTML = '';
+  $('#tab').innerHTML = `<div class="panel"><h3>Versões do site</h3><p class="help">Toda publicação vira uma versão. Pré-visualize uma versão antiga e, se for ela mesmo, restaure com um clique. Restaurar também cria uma versão, então dá para desfazer a restauração.</p><div id="hList"><p class="help">Carregando...</p></div></div>`;
+  let items = [];
+  try {
+    if (MODE === 'github') {
+      const list = await gh(`/repos/${GH.repo}/commits?path=${GH.file}&sha=${GH.branch}&per_page=30`);
+      items = list.map(c => ({ id: c.sha, at: new Date(c.commit.author.date).getTime(), who: c.commit.author.name, label: c.commit.message.split('\n')[0] }));
+    } else items = D.history || [];
+  } catch (e) { $('#hList').innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  $('#hList').innerHTML = items.length ? `<table class="tbl"><thead><tr><th>Quando</th><th>Quem</th><th>O que foi</th><th></th></tr></thead><tbody>${items.map((h, i) => `<tr><td class="mono">${dt(h.at)}</td><td>${esc(h.who || '-')}</td><td>${esc(h.label)}${MODE === 'github' && i === 0 ? ' <span class="st delivered">atual</span>' : ''}</td>
+    <td style="text-align:right;white-space:nowrap">${MODE === 'github' ? `<button class="mini" data-hpv="${h.id}">Pré-visualizar</button> ` : ''}${MODE === 'github' && i === 0 ? '' : `<button class="mini y" data-hr="${h.id}">Restaurar</button>`}</td></tr>`).join('')}</tbody></table>`
+    : '<p class="help">Nenhuma versão ainda. Elas aparecem conforme você publica.</p>';
+  $('#hList').onclick = async e => {
+    const pv = e.target.closest('[data-hpv]'), rs = e.target.closest('[data-hr]');
+    if (pv) { try { const f = await gh(`/repos/${GH.repo}/contents/${GH.file}?ref=${pv.dataset.hpv}`); openPreview(JSON.parse(b64d(f.content))); } catch (err) { toast(err.message, 1); } }
+    if (rs) {
+      const h = items.find(x => x.id === rs.dataset.hr);
+      if (!confirm(`Restaurar a versão de ${dt(h.at)} (${h.label})? O site volta a ficar como estava.`)) return;
+      try {
+        if (MODE === 'github') { const f = await gh(`/repos/${GH.repo}/contents/${GH.file}?ref=${h.id}`); await ghLoad(); GH.site = JSON.parse(b64d(f.content)); await ghSave('Restaurada a versão de ' + dt(h.at)); }
+        else await api(`/api/admin/history/${h.id}/restore`, 'POST');
+        await reload(); toast('Versão restaurada'); history();
+      } catch (err) { toast(err.message, 1); }
+    }
+  };
 }
 
 /* ============================================================ modal */

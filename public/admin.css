@@ -141,3 +141,11 @@ body.adm{background:var(--night)}
 .mode-pill{display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-size:11px;font-weight:700;color:var(--ok);background:#27d17f14;border:1px solid #27d17f40;border-radius:99px;padding:2px 8px}
 .login-logo{width:240px!important;height:auto!important;border-radius:0!important;margin:0 auto 4px!important;filter:drop-shadow(0 8px 20px #000)}
 .side-brand img{object-fit:contain;border-radius:0}
+.bars{display:flex;align-items:flex-end;gap:3px;height:170px;padding-top:10px}
+.bar{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;min-width:0}
+.bar i{display:block;width:100%;min-height:2px;border-radius:4px 4px 0 0;background:linear-gradient(var(--sodium),#ff8a1f)}
+.bar small{font:600 10px var(--mono);color:var(--dim);height:12px}
+.pg-list{display:grid}
+.pg-list .re-rule .t b{font-weight:700}
+#pgTabs small{opacity:.6;margin-left:4px}
+.side nav{overflow:auto}

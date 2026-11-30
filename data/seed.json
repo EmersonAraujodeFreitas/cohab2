@@ -23,7 +23,7 @@
   "heroStats": true,
   "fivemCode": "k5xrpv",
   "emblem": "assets/emblema.png",
-  "framework": "",
+  "framework": "creative",
   "storeUrl": ""
  },
  "categories": [
@@ -2413,5 +2413,60 @@
  ],
  "orders": [],
  "users": [],
- "log": []
+ "log": [],
+ "content": {
+  "news": [
+   {
+    "id": "n1",
+    "title": "Site novo da COHAB 2 no ar",
+    "text": "Agora as regras, os avisos, os eventos e a loja ficam todos aqui. Use a busca das regras (Ctrl+K) pra achar qualquer regra em segundos.",
+    "date": "2026-11-30",
+    "tag": "Novidade",
+    "pinned": true,
+    "image": ""
+   }
+  ],
+  "factions": [],
+  "events": [],
+  "gallery": [],
+  "streamers": [],
+  "howto": [
+   {
+    "id": "h1",
+    "title": "Instale o FiveM",
+    "text": "Baixe e instale o FiveM no site oficial. Você precisa ter o GTA V original (Steam, Epic ou Rockstar) no computador.",
+    "link": "https://fivem.net",
+    "linkLabel": "Baixar o FiveM"
+   },
+   {
+    "id": "h2",
+    "title": "Entre no Discord da cidade",
+    "text": "Tudo começa no Discord: avisos, liberação de acesso, tickets e suporte. Entre e leia os canais de início.",
+    "link": "https://discord.gg/FxEUhJcQHf",
+    "linkLabel": "Entrar no Discord"
+   },
+   {
+    "id": "h3",
+    "title": "Leia as regras",
+    "text": "Antes de jogar, leia o código da cidade. Entrou no servidor, você declara que conhece todas as regras.",
+    "link": "#/regras",
+    "linkLabel": "Ler as regras"
+   },
+   {
+    "id": "h4",
+    "title": "Siga a liberação no Discord",
+    "text": "Faça o processo de entrada indicado no Discord (whitelist, cadastro ou o que a staff pedir). Qualquer dúvida, abra um ticket.",
+    "link": "",
+    "linkLabel": ""
+   },
+   {
+    "id": "h5",
+    "title": "Conecte na cidade",
+    "text": "Abra o FiveM, aperte F8 e digite: connect cfx.re/join/k5xrpv. Ou use o botão abaixo para entrar direto.",
+    "link": "fivem://connect/cfx.re/join/k5xrpv",
+    "linkLabel": "Entrar na cidade"
+   }
+  ],
+  "changelog": []
+ }
 }

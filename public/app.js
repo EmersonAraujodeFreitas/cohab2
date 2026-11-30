@@ -20,8 +20,17 @@ const read = new Set(store.get('c2_read', []));
 let cart = store.get('c2_cart', []);
 
 /* -------------------------------------------------------------- dados */
+let PREVIEW = false;
 async function load() {
-  try {
+  if (new URLSearchParams(location.search).get('preview') === '1') {
+    try { const pv = JSON.parse(localStorage.getItem('c2_preview') || 'null'); if (pv) { D = pv; PREVIEW = true; DEMO = !!pv._static; } } catch {}
+  }
+  if (PREVIEW) {
+    document.body.classList.add('preview'); if (DEMO) document.body.classList.add('static');
+    D.status ||= { online: false, players: 0, maxPlayers: 0 };
+    D.packages = (D.packages || []).filter(p => p.active !== false);
+    const b = document.createElement('div'); b.className = 'pv-bar'; b.innerHTML = '<b>PRÉ-VISUALIZAÇÃO</b> Isto ainda não foi publicado. Feche esta aba e volte ao painel para publicar.'; document.body.prepend(b);
+  } else try {
     const r = await fetch('/api/public', { cache: 'no-store' });
     if (!r.ok) throw 0;
     D = await r.json();
@@ -137,13 +146,21 @@ function router() {
   const { parts, q } = parseHash();
   const page = parts[0] || 'home';
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.r === page));
+  $('#ddBtn')?.classList.toggle('on', ['como-entrar', 'avisos', 'faccoes', 'eventos', 'galeria'].includes(page));
   const app = $('#app');
+  app.onclick = null;
   app.innerHTML = '';
   app.className = 'page-enter';
   void app.offsetWidth;
   if (page === 'regras') viewRules(app, parts[1], q);
   else if (page === 'loja') viewStore(app, parts[1]);
   else if (page === 'pedido') viewOrder(app, parts[1]);
+  else if (page === 'como-entrar') viewHowto(app);
+  else if (page === 'avisos') viewNews(app);
+  else if (page === 'faccoes') viewFactions(app);
+  else if (page === 'eventos') viewEvents(app);
+  else if (page === 'galeria') viewGallery(app);
+  else if (page === 'mudancas') viewChangelog(app);
   else viewHome(app);
   if (!(page === 'regras' && (q.get('r') || parts[1]))) window.scrollTo({ top: 0, behavior: 'instant' });
   observeReveal();
@@ -176,6 +193,12 @@ function viewHome(app) {
     <div class="scroll-cue">ROLA</div>
   </section>
   <div class="led"><div class="led-track">${Array(2).fill(`<span>${esc(s.serverName)} ⇄ ${esc(s.tagline)}</span><span>${esc(s.announcement || 'Leia as regras antes de entrar')}</span><span>VIP não tem imunidade</span><span>Denúncias só com vídeo pelo Discord</span>`).join('')}</div></div>
+  ${C('news').length || C('events').length ? `<section class="sect home-feed"><div class="wrap feed-grid">
+    <div><div class="feed-h"><h2>${ic('siren')} Avisos</h2><a class="link" href="#/avisos">Ver todos</a></div>
+      <div class="news-list">${sortedNews().slice(0, 3).map(n => newsCard(n, false)).join('') || emptyBox('Sem avisos', 'Nada por aqui ainda.')}</div></div>
+    <div><div class="feed-h"><h2>${ic('calendar')} Próximos eventos</h2><a class="link" href="#/eventos">Agenda</a></div>
+      <div class="evt-list">${C('events').filter(e => String(e.date) >= todayIso()).sort((a, b) => String(a.date).localeCompare(String(b.date))).slice(0, 3).map(eventCard).join('') || emptyBox('Nada marcado', 'Os próximos eventos aparecem aqui.')}</div></div>
+  </div></section>` : ''}
 
   <section class="sect"><div class="wrap">
     <div class="reveal home-rules-h"><div><div class="eyebrow">Regras da cidade</div>
@@ -342,7 +365,7 @@ function viewRules(app, secId, qs) {
       <p class="rh-eyebrow">${ic('book')} Regras oficiais · ${esc(s.serverName)}</p>
       <h1 class="rh-title">Regras da cidade</h1>
       <p class="rh-lead">Leia antes de entrar no servidor. Entrou na cidade, você declara que conhece todas as regras. Não saber não livra ninguém da punição.</p>
-      <div class="rh-stats"><span><b>${D.sections.length}</b> seções</span><span><b>${total}</b> regras</span>${s.rulesUpdatedAt ? `<span>Atualizado em <b>${fmtDate(s.rulesUpdatedAt)}</b></span>` : ''}</div>
+      <div class="rh-stats"><span><b>${D.sections.length}</b> seções</span><span><b>${total}</b> regras</span>${s.rulesUpdatedAt ? `<span>Atualizado em <b>${fmtDate(s.rulesUpdatedAt)}</b></span>` : ''}<a class="rh-chg" href="#/mudancas">${ic('repeat')} Ver o que mudou</a></div>
     </div>
     <div class="rh-quick"><p>Mais procuradas</p><div>${['Amor à Vida', 'Power Gaming', 'Metagaming', 'Combat Login', 'Safezones', 'Revenge Kill', 'Roubo a Residência', 'Helicóptero', 'Algemas', 'Lista Negra'].map(t => `<button data-quick="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>
   </div></section>
@@ -452,6 +475,121 @@ function updateProgress() {
     const pr = document.querySelector(`#${CSS.escape(sc.id)} .pr`);
     if (pr) { const l = rs.filter(r => read.has(r.id)).length; pr.querySelector('b').textContent = `${l}/${rs.length}`; pr.querySelector('s').style.width = (l / rs.length * 100) + '%'; }
   });
+}
+
+/* -------------------------------------------------------------- páginas da cidade */
+const C = k => (D.content && Array.isArray(D.content[k]) ? D.content[k] : []);
+const fmtDay = iso => { if (!iso) return ''; const [y, m, d] = String(iso).slice(0, 10).split('-'); return `${d}/${m}/${y}`; };
+const MES = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
+const paras = t => String(t || '').split(/\n+/).filter(x => x.trim()).map(x => `<p>${I.iconize(esc(x))}</p>`).join('');
+const todayIso = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+function pageHead(eyebrow, title, lead, extra = '') {
+  return `<section class="rh"><img class="rh-mark" src="${esc(D.settings.emblem || 'assets/emblema.png')}" alt=""><div class="wrap"><p class="rh-eyebrow">${eyebrow}</p><h1 class="rh-title">${title}</h1>${lead ? `<p class="rh-lead">${lead}</p>` : ''}${extra}</div></section>`;
+}
+const emptyBox = (t, s) => `<div class="empty"><b>${t}</b>${s}</div>`;
+
+function viewHowto(app) {
+  const steps = C('howto');
+  app.innerHTML = pageHead(`${ic('flag')} Primeiros passos`, 'Como entrar na cidade', 'Do zero até a primeira cena. Siga na ordem e qualquer dúvida chame a staff no Discord.') + `
+  <div class="wrap pg"><ol class="steps-big">${steps.map((s, i) => `
+    <li class="sb reveal"><span class="sb-n">${i + 1}</span><div class="sb-t"><h3>${esc(s.title)}</h3>${paras(s.text)}
+      ${s.link ? `<a class="btn sm" href="${esc(s.link)}" ${/^https?:/.test(s.link) ? 'target="_blank" rel="noopener"' : ''}>${esc(s.linkLabel || 'Abrir')}</a>` : ''}</div></li>`).join('') || emptyBox('Em breve', 'O passo a passo ainda vai ser publicado.')}</ol></div>`;
+}
+
+function newsCard(n, big) {
+  return `<article class="news reveal${n.pinned ? ' pin' : ''}${big ? ' big' : ''}">
+    ${n.image ? `<img class="news-img" src="${esc(n.image)}" alt="" loading="lazy">` : ''}
+    <div class="news-b"><div class="news-m">${n.pinned ? `<span class="tagp">${ic('pin')} Fixado</span>` : ''}${n.tag ? `<span class="tagn">${esc(n.tag)}</span>` : ''}<time>${fmtDay(n.date)}</time></div>
+    <h3>${esc(n.title)}</h3>${big ? paras(n.text) : `<p>${esc(String(n.text || '').slice(0, 180))}${String(n.text || '').length > 180 ? '...' : ''}</p>`}</div></article>`;
+}
+const sortedNews = () => C('news').slice().sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || String(b.date).localeCompare(String(a.date)));
+function viewNews(app) {
+  const list = sortedNews();
+  app.innerHTML = pageHead(`${ic('siren')} Mural da cidade`, 'Avisos', 'Novidades, manutenções, mudanças e recados da staff.') +
+    `<div class="wrap pg"><div class="news-list">${list.map(n => newsCard(n, true)).join('') || emptyBox('Sem avisos', 'Nenhum aviso publicado ainda.')}</div></div>`;
+}
+
+const FTYPES = { faccao: 'Facções', policia: 'Polícia', saude: 'Saúde', emprego: 'Empregos', outro: 'Outros' };
+let facF = 'all';
+function viewFactions(app) {
+  const all = C('factions');
+  const types = Object.keys(FTYPES).filter(t => all.some(f => (f.type || 'outro') === t));
+  app.innerHTML = pageHead(`${ic('users')} Quem é quem`, 'Facções e empregos', 'As organizações da cidade, quem comanda e como fazer parte.') + `
+  <div class="wrap pg">${all.length ? `<div class="store-tabs" id="facTabs"><button data-t="all" class="${facF === 'all' ? 'on' : ''}">Todas</button>${types.map(t => `<button data-t="${t}" class="${facF === t ? 'on' : ''}">${FTYPES[t]}</button>`).join('')}</div>` : ''}
+  <div class="fac-grid" id="facGrid"></div></div>`;
+  const draw = () => {
+    const list = all.filter(f => facF === 'all' || (f.type || 'outro') === facF);
+    $('#facGrid').innerHTML = list.map(f => `<article class="fac reveal" style="--fc:${esc(f.color || '#ffae2b')}">
+      <div class="fac-h"><span class="fac-logo">${f.logo ? `<img src="${esc(f.logo)}" alt="">` : ic({ faccao: 'swords', policia: 'police', saude: 'medic', emprego: 'bag' }[f.type] || 'users')}</span>
+      <div><small>${FTYPES[f.type] || 'Outros'}</small><h3>${esc(f.name)}</h3>${f.leader ? `<span class="fac-lead">${ic('crown')} ${esc(f.leader)}</span>` : ''}</div></div>
+      ${f.description ? `<div class="fac-d">${paras(f.description)}</div>` : ''}
+      ${f.howToJoin ? `<div class="fac-j"><b>Como entrar</b>${paras(f.howToJoin)}</div>` : ''}
+      ${f.discord ? `<a class="btn ghost sm" href="${esc(f.discord)}" target="_blank" rel="noopener">${ic('discord')} Discord</a>` : ''}
+    </article>`).join('') || emptyBox('Em breve', 'As facções e empregos ainda vão ser cadastrados.');
+    observeReveal();
+  };
+  draw();
+  $('#facTabs')?.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; facF = b.dataset.t; $$('#facTabs button').forEach(x => x.classList.toggle('on', x === b)); draw(); });
+}
+
+function eventCard(e) {
+  const [y, m, d] = String(e.date || '').split('-');
+  return `<article class="evt reveal">
+    <div class="evt-d"><b>${d || '--'}</b><span>${MES[(+m || 1) - 1]}</span><small>${y || ''}</small></div>
+    <div class="evt-b">${e.type ? `<span class="tagn">${esc(e.type)}</span>` : ''}<h3>${esc(e.title)}</h3>
+      <p class="evt-m">${e.time ? `${ic('clock')} ${esc(e.time)}` : ''}${e.place ? ` &nbsp;${ic('mappin')} ${esc(e.place)}` : ''}</p>
+      ${paras(e.description)}</div>
+    ${e.image ? `<img class="evt-img" src="${esc(e.image)}" alt="" loading="lazy">` : ''}
+  </article>`;
+}
+function viewEvents(app) {
+  const t = todayIso();
+  const all = C('events').slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const next = all.filter(e => String(e.date) >= t), past = all.filter(e => String(e.date) < t).reverse();
+  app.innerHTML = pageHead(`${ic('calendar')} Agenda`, 'Eventos', 'Corridas, invasões marcadas, eventos da prefeitura e tudo que vai rolar na cidade.') + `
+  <div class="wrap pg"><h2 class="pg-h">Próximos</h2><div class="evt-list">${next.map(eventCard).join('') || emptyBox('Nada marcado', 'Nenhum evento marcado por enquanto. Fique de olho nos avisos.')}</div>
+  ${past.length ? `<details class="past"><summary>Eventos que já aconteceram (${past.length})</summary><div class="evt-list">${past.map(eventCard).join('')}</div></details>` : ''}</div>`;
+}
+
+const ytId = u => (String(u).match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/) || [])[1];
+const PLAT = { twitch: 'Twitch', kick: 'Kick', youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram' };
+function viewGallery(app) {
+  const st = C('streamers'), gal = C('gallery');
+  app.innerHTML = pageHead(`${ic('camera')} Cidade em cena`, 'Galeria e streamers', 'Prints, clipes e quem transmite a COHAB 2.') + `
+  <div class="wrap pg">
+    <h2 class="pg-h">Streamers oficiais</h2>
+    <div class="str-grid">${st.map((s, i) => `<article class="str reveal" data-pl="${esc(s.platform)}">
+      <span class="str-av">${s.avatar ? `<img src="${esc(s.avatar)}" alt="">` : esc((s.name || '?').slice(0, 1).toUpperCase())}</span>
+      <div class="str-t"><b>${esc(s.name)}</b><small>${PLAT[s.platform] || esc(s.platform || '')}</small></div>
+      ${['twitch', 'kick'].includes(s.platform) && s.channel ? `<button class="btn sm" data-watch="${i}">${ic('play')} Assistir</button>` : s.url ? `<a class="btn sm ghost" href="${esc(s.url)}" target="_blank" rel="noopener">Abrir canal</a>` : ''}
+    </article>`).join('') || emptyBox('Em breve', 'Os streamers oficiais ainda vão ser cadastrados.')}</div>
+    <h2 class="pg-h">Galeria</h2>
+    <div class="gal-grid">${gal.map((g, i) => {
+      const y = ytId(g.url); const thumb = y ? `https://img.youtube.com/vi/${y}/hqdefault.jpg` : g.url;
+      return `<button class="gal reveal" data-gal="${i}"><img src="${esc(thumb)}" alt="${esc(g.caption || '')}" loading="lazy">${y ? `<span class="gal-play">${ic('play')}</span>` : ''}${g.caption ? `<span class="gal-c">${esc(g.caption)}</span>` : ''}</button>`;
+    }).join('') || emptyBox('Em breve', 'Prints e clipes da cidade vão aparecer aqui.')}</div>
+  </div>`;
+  app.onclick = e => {
+    const w = e.target.closest('[data-watch]');
+    if (w) { const s = st[+w.dataset.watch]; const src = s.platform === 'twitch' ? `https://player.twitch.tv/?channel=${encodeURIComponent(s.channel)}&parent=${location.hostname}` : `https://player.kick.com/${encodeURIComponent(s.channel)}`; return lightbox(`<iframe src="${src}" allowfullscreen allow="autoplay; fullscreen"></iframe>`, s.name); }
+    const g = e.target.closest('[data-gal]');
+    if (g) { const it = gal[+g.dataset.gal]; const y = ytId(it.url); lightbox(y ? `<iframe src="https://www.youtube.com/embed/${y}?autoplay=1" allowfullscreen allow="autoplay; fullscreen"></iframe>` : `<img src="${esc(it.url)}" alt="">`, it.caption); }
+  };
+}
+function lightbox(inner, cap) {
+  const el = document.createElement('div'); el.className = 'lb';
+  el.innerHTML = `<div class="lb-in"><button class="x" aria-label="Fechar">×</button><div class="lb-m">${inner}</div>${cap ? `<p>${esc(cap)}</p>` : ''}</div>`;
+  el.onclick = e => { if (e.target === el || e.target.closest('.x')) el.remove(); };
+  document.body.append(el);
+}
+
+function viewChangelog(app) {
+  const list = C('changelog');
+  const T = { added: ['Nova', 'ok'], edited: ['Alterada', 'warn'], removed: ['Removida', 'bad'] };
+  app.innerHTML = pageHead(`${ic('repeat')} Transparência`, 'Mudanças nas regras', 'Tudo que mudou nas regras, com data e quem alterou. Ninguém pode dizer que não viu.', `<p class="rh-meta"><a class="link" href="#/regras">Voltar para as regras</a></p>`) + `
+  <div class="wrap pg"><ol class="chg">${list.map(c => `<li class="reveal"><div class="chg-h"><time>${fmtDate(c.at)}</time><span>por <b>${esc(c.by || 'Staff')}</b></span></div>
+    ${c.note ? `<p class="chg-n">${esc(c.note)}</p>` : ''}
+    <ul>${(c.changes || []).map(x => `<li><span class="chip-${T[x.type]?.[1] || 'warn'}">${T[x.type]?.[0] || 'Alterada'}</span> ${x.type !== 'removed' && x.id ? `<a href="#/regras?r=${esc(x.id)}">${esc(x.title)}</a>` : esc(x.title)} <small>${esc(x.section || '')}</small></li>`).join('')}</ul></li>`).join('') || emptyBox('Sem mudanças registradas', 'A partir de agora, toda alteração publicada nas regras aparece aqui.')}</ol></div>`;
 }
 
 /* -------------------------------------------------------------- busca rápida */
@@ -805,7 +943,7 @@ $('#palInput').addEventListener('input', e => drawPalette(e.target.value));
 $('#cartBtn').onclick = openDrawer;
 $('#burger').onclick = () => document.body.classList.toggle('menu-open');
 
-load().then(() => { cart = cart.filter(c => D.packages.some(p => p.id === c.id && p.available !== false)); store.set('c2_cart', cart); drawCart(); router(); setTimeout(() => $('#boot').classList.add('off'), 350); }).catch(err => { $('#app').innerHTML = `<div class="wrap page-head"><div class="empty"><b>Erro ao carregar</b>${esc(err.message)}</div></div>`; });
+load().then(() => { cart = cart.filter(c => D.packages.some(p => p.id === c.id && p.available !== false)); store.set('c2_cart', cart); drawCart(); router(); setTimeout(() => $('#boot').classList.add('off'), 350); }).catch(err => { $('#boot').classList.add('off'); $('#app').innerHTML = `<div class="wrap page-head"><div class="empty"><b>Erro ao carregar</b>${esc(err.message)}</div></div>`; });
 // atualiza status do servidor a cada minuto
 setInterval(async () => { if (DEMO) return; try { D.status = await (await fetch('/api/status')).json(); } catch {} }, 60e3);
 })();

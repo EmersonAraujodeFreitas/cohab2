@@ -24,6 +24,18 @@ Abra `emersonaraujodefreitas.github.io/cohab2/public/admin.html` e entre com um 
 No painel você edita regras, loja, textos, links, logo e cor, conecta o servidor FiveM (código do cfx.re/join) e faz backup.
 Cada publicação vira um commit em `public/site.json` e o site atualiza em cerca de 1 minuto.
 
+## O que o painel faz
+
+| Aba | GitHub Pages | VPS |
+|---|---|---|
+| Regras (com pré-visualização, registro de mudanças e aviso no Discord) | sim | sim |
+| Loja e pacotes (com pré-visualização) | sim | sim |
+| Páginas do site: Avisos, Eventos, Facções, Streamers, Galeria, Como entrar | sim | sim |
+| Versões (desfazer qualquer publicação) | sim (histórico do GitHub) | sim |
+| Configurações (inclui webhook do Discord) | sim | sim |
+| Integração FiveM | parcial | completa (chave, entrega de teste) |
+| Pedidos, Vendas (relatório mensal) e VIPs (vencimentos) | não | sim |
+
 ## GitHub Pages × servidor próprio
 
 - **GitHub Pages** (`emersonaraujodefreitas.github.io/cohab2`) mostra só a **vitrine**: início, regras e loja, usando os dados de `public/demo.json`. Lá não funcionam painel, Pix nem entrega no FiveM, porque o Pages não roda servidor.

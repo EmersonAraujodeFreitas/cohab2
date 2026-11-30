@@ -17,6 +17,8 @@ const SEED_FILE = path.join(DATA_DIR, 'seed.json');
 const UPLOADS = path.join(PUBLIC, 'uploads');
 
 /* ---------------------------------------------------------- banco JSON */
+const CONTENT_KEYS = ['news', 'factions', 'events', 'gallery', 'streamers', 'howto'];
+const SECRET_SETTINGS = ['mpAccessToken', 'fivemApiKey', 'discordWebhook'];
 let db;
 function loadDb() {
   if (!fs.existsSync(DB_FILE)) {
@@ -27,12 +29,15 @@ function loadDb() {
       const site = JSON.parse(fs.readFileSync(siteFile, 'utf8'));
       Object.assign(seed.settings, site.settings || {});
       for (const k of ['sections', 'packages', 'categories']) if (Array.isArray(site[k])) seed[k] = site[k];
+      if (site.content) seed.content = site.content;
     }
     fs.writeFileSync(DB_FILE, JSON.stringify(seed, null, 1));
     console.log('[db] banco criado com as regras e a loja do site.json');
   }
   db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
-  db.orders ||= []; db.users ||= []; db.coupons ||= []; db.log ||= [];
+  db.orders ||= []; db.users ||= []; db.coupons ||= []; db.log ||= []; db.history ||= [];
+  db.content ||= {};
+  for (const k of CONTENT_KEYS.concat('changelog')) db.content[k] ||= [];
   db.settings.fivemApiKey ||= crypto.randomBytes(24).toString('hex');
   if (!db.users.length) {
     const pass = process.env.ADMIN_PASSWORD || crypto.randomBytes(6).toString('base64url');
@@ -53,6 +58,12 @@ function saveDb() {
     fs.writeFileSync(tmp, JSON.stringify(db, null, 1));
     fs.renameSync(tmp, DB_FILE);
   }, 50);
+}
+function snapshot(label, who) {
+  const settings = { ...db.settings }; for (const k of SECRET_SETTINGS) delete settings[k];
+  db.history.unshift({ id: crypto.randomBytes(5).toString('hex'), at: Date.now(), who, label,
+    data: JSON.parse(JSON.stringify({ settings, sections: db.sections, packages: db.packages, categories: db.categories, content: db.content })) });
+  db.history = db.history.slice(0, 25);
 }
 function audit(who, what) {
   db.log.unshift({ at: new Date().toISOString(), who, what });
@@ -112,6 +123,7 @@ function readBody(req, limit = 6e6) {
     req.on('error', reject);
   });
 }
+const dtBR = ts => new Date(ts).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const ip = req => (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
 const clean = (v, max = 200) => String(v ?? '').replace(/[<>]/g, '').trim().slice(0, max);
 const money = n => Math.round(Number(n) * 100) / 100;
@@ -221,6 +233,7 @@ async function route(req, res) {
       sections: db.sections,
       packages: db.packages.filter(x => x.active !== false).map(({ actions, ...rest }) => rest),
       categories: db.categories,
+      content: db.content,
       status: serverStatus(),
     });
   }
@@ -355,7 +368,8 @@ async function route(req, res) {
       return send(res, 200, {
         me: { user: me.user, name: me.name, role: me.role },
         settings: { ...settings, mpConfigured: !!mpAccessToken },
-        sections: db.sections, packages: db.packages, categories: db.categories, coupons: db.coupons,
+        sections: db.sections, packages: db.packages, categories: db.categories, coupons: db.coupons, content: db.content,
+        history: db.history.map(({ data, ...h }) => h),
         orders: db.orders.slice(0, 500).map(({ qrBase64, ...o }) => o),
         users: db.users.map(u => ({ user: u.user, name: u.name, role: u.role })),
         log: db.log.slice(0, 80), status: serverStatus(),
@@ -363,7 +377,8 @@ async function route(req, res) {
     }
     if (M === 'PUT' && p === '/api/admin/settings') {
       const b = await readBody(req);
-      const allowed = ['serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'publicUrl', 'manualPixKey', 'manualPixInstructions', 'heroStats', 'fivemCode', 'storeUrl', 'framework'];
+      snapshot('Configurações', who);
+      const allowed = ['discordWebhook', 'serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'publicUrl', 'manualPixKey', 'manualPixInstructions', 'heroStats', 'fivemCode', 'storeUrl', 'framework'];
       for (const k of allowed) if (k in b) db.settings[k] = b[k];
       if (b.mpAccessToken) db.settings.mpAccessToken = String(b.mpAccessToken).trim();
       if (b.mpAccessToken === null) db.settings.mpAccessToken = '';
@@ -373,12 +388,18 @@ async function route(req, res) {
     if (M === 'PUT' && p === '/api/admin/sections') {
       const b = await readBody(req);
       if (!Array.isArray(b.sections)) return send(res, 400, { error: 'formato inválido' });
+      snapshot('Regras', who);
       db.sections = b.sections;
+      if (b.changeEntry && Array.isArray(b.changeEntry.changes) && b.changeEntry.changes.length) {
+        db.content.changelog.unshift({ at: Date.now(), by: who, note: clean(b.note, 160), changes: b.changeEntry.changes.slice(0, 200).map(c => ({ type: clean(c.type, 10), title: clean(c.title, 160), section: clean(c.section, 80), id: clean(c.id, 40) })) });
+        db.content.changelog = db.content.changelog.slice(0, 60);
+      }
       db.settings.rulesUpdatedAt = Date.now(); db.settings.rulesUpdatedBy = who + (b.note ? ' · ' + clean(b.note, 120) : '');
       audit(who, 'Atualizou regras' + (b.note ? ': ' + clean(b.note, 120) : '')); saveDb(); return send(res, 200, { ok: true });
     }
     if (M === 'PUT' && p === '/api/admin/store') {
       const b = await readBody(req);
+      snapshot('Loja', who);
       if (Array.isArray(b.packages)) db.packages = b.packages;
       if (Array.isArray(b.categories)) db.categories = b.categories;
       if (Array.isArray(b.coupons)) db.coupons = b.coupons.map(c => ({ ...c, code: clean(c.code, 30).toUpperCase() }));
@@ -392,6 +413,23 @@ async function route(req, res) {
       if (m[2] === 'cancel') { o.status = 'cancelled'; o.history.push({ at: Date.now(), msg: 'Cancelado por ' + who }); }
       if (m[2] === 'delivered') { o.status = 'delivered'; o.delivery = { ...(o.delivery || {}), status: 'delivered', at: Date.now() }; o.history.push({ at: Date.now(), msg: 'Marcado como entregue por ' + who }); }
       audit(who, `Pedido ${o.code}: ${m[2]}`); saveDb(); return send(res, 200, { ok: true });
+    }
+    if (M === 'PUT' && p === '/api/admin/content') {
+      const b = await readBody(req, 4e6);
+      if (!CONTENT_KEYS.includes(b.key) || !Array.isArray(b.items)) return send(res, 400, { error: 'conteúdo inválido' });
+      snapshot('Página: ' + ({ news: 'Avisos', factions: 'Facções', events: 'Eventos', gallery: 'Galeria', streamers: 'Streamers', howto: 'Como entrar' }[b.key] || b.key), who);
+      db.content[b.key] = b.items.slice(0, 500);
+      audit(who, 'Atualizou a página ' + b.key); saveDb(); return send(res, 200, { ok: true });
+    }
+    if (M === 'POST' && (m = /^\/api\/admin\/history\/([a-f0-9]+)\/restore$/.exec(p))) {
+      const h = db.history.find(x => x.id === m[1]);
+      if (!h) return send(res, 404, { error: 'Versão não encontrada' });
+      const data = h.data;
+      snapshot('Antes de restaurar ' + dtBR(h.at), who);
+      const keep = {}; for (const k of SECRET_SETTINGS) keep[k] = db.settings[k];
+      db.settings = { ...data.settings, ...keep };
+      for (const k of ['sections', 'packages', 'categories', 'content']) if (data[k]) db[k] = data[k];
+      audit(who, 'Restaurou a versão de ' + dtBR(h.at)); saveDb(); return send(res, 200, { ok: true });
     }
     if (M === 'POST' && p === '/api/admin/test-order') {
       const b = await readBody(req);
@@ -445,7 +483,8 @@ async function route(req, res) {
     if (M === 'POST' && p === '/api/admin/import') {
       if (me.role !== 'owner') return send(res, 403, { error: 'Apenas o dono pode importar backup' });
       const b = await readBody(req, 2e7);
-      for (const k of ['settings', 'sections', 'packages', 'categories', 'coupons', 'orders']) if (b[k]) db[k] = b[k];
+      snapshot('Antes de importar backup', who);
+      for (const k of ['settings', 'sections', 'packages', 'categories', 'coupons', 'orders', 'content']) if (b[k]) db[k] = b[k];
       audit(who, 'Importou backup'); saveDb(); return send(res, 200, { ok: true });
     }
     return send(res, 404, { error: 'rota admin inválida' });
