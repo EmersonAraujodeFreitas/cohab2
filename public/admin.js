@@ -116,9 +116,8 @@ async function boot() {
   document.body.classList.toggle('gh', MODE === 'github');
   if (MODE === 'github') {
     $('[data-t=orders]').style.display = 'none';
-    $('[data-t=fivem]').innerHTML = `<i>${window.C2I.svg('police')}</i>Servidor FiveM`;
     $('[data-t=team]').innerHTML = `<i>${window.C2I.svg('copy')}</i>Backup`;
-    TITLES.fivem = 'Servidor FiveM'; TITLES.team = 'Backup';
+    TITLES.team = 'Backup';
   }
   $('#login').hidden = true; $('#shell').hidden = false;
   $('#meName').innerHTML = esc(D.me.name) + (MODE === 'github' ? '<br><span class="mode-pill">● GitHub Pages</span>' : '');
@@ -195,13 +194,13 @@ function dashGh() {
   const total = D.sections.reduce((n, sc) => n + sc.groups.reduce((m, g) => m + g.rules.length, 0), 0);
   $('#tab').innerHTML = `
     <div class="cards">
-      <div class="kpi"><small>Servidor FiveM</small><b style="display:flex;align-items:center;gap:10px"><span class="dotlive ${st.online ? 'on' : ''}"></span>${st.online ? st.players + '/' + st.maxPlayers : 'Offline'}</b><span>${st.online ? esc(st.name || 'jogadores online') : s.fivemCode ? 'sem resposta do FiveM' : 'configure em Servidor FiveM'}</span></div>
+      <div class="kpi"><small>Servidor FiveM</small><b style="display:flex;align-items:center;gap:10px"><span class="dotlive ${st.online ? 'on' : ''}"></span>${st.online ? st.players + '/' + st.maxPlayers : 'Offline'}</b><span>${st.online ? esc(st.name || 'jogadores online') : s.fivemCode ? 'sem resposta do FiveM' : 'configure em Integração FiveM'}</span></div>
       <div class="kpi"><small>Regras</small><b>${total}</b><span>${D.sections.length} seções</span></div>
       <div class="kpi"><small>Pacotes</small><b>${D.packages.length}</b><span>${D.packages.filter(p => p.available !== false && p.active !== false).length} à venda</span></div>
       <div class="kpi"><small>Última alteração nas regras</small><b style="font-size:24px">${s.rulesUpdatedAt ? dt(s.rulesUpdatedAt) : '-'}</b><span>${esc(s.rulesUpdatedBy || '')}</span></div>
     </div>
     <div class="panel"><h3>Atalhos</h3><div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="btn sm" data-go="rules">Editar regras</button><button class="btn ghost sm" data-go="store">Editar loja</button><button class="btn ghost sm" data-go="settings">Textos, logo e links</button><button class="btn ghost sm" data-go="fivem">Conectar servidor FiveM</button><a class="btn ghost sm" href="./" target="_blank">Abrir o site</a></div></div>
+      <button class="btn sm" data-go="rules">Editar regras</button><button class="btn ghost sm" data-go="store">Editar loja</button><button class="btn ghost sm" data-go="settings">Textos, logo e links</button><button class="btn ghost sm" data-go="fivem">Integração FiveM</button><a class="btn ghost sm" href="./" target="_blank">Abrir o site</a></div></div>
     <div class="panel"><h3>Como funciona aqui</h3><p class="help" style="margin:0">Tudo que você publica neste painel é salvo no repositório <b>${esc(GH.repo)}</b> e o GitHub Pages atualiza o site em cerca de 1 minuto. Vendas pelo site com Pix e entrega automática precisam do servidor do site rodando. Enquanto isso, a loja manda o jogador comprar pelo Discord.</p></div>`;
 }
 function topSellers(paid) {
@@ -546,7 +545,31 @@ function fivemGh() {
       <div class="form-grid"><div class="field"><label>Base</label><select name="framework">${Object.entries(BASES).map(([k, v]) => `<option value="${k}" ${(s.framework || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
       <div class="field"><label>&nbsp;</label><button class="btn sm">Salvar base</button></div></div>
       <p class="help" style="margin:10px 0 0">${esc(BASE_HELP[s.framework] || 'Nenhuma base escolhida ainda.')}</p></form>
-    <div class="panel"><h3>Entrega automática das compras</h3><p class="help" style="margin:0">O resource <b>cohab2_loja</b> (pasta <b>fivem/</b> do repositório) entrega VIP, dinheiro, itens e carros direto na conta do jogador. Ele precisa do servidor do site rodando para receber os pedidos pagos. Quando quiser ativar as vendas automáticas, é só colocar o site num host com Node.js.</p></div>`;
+    <div class="panel"><h3>1. Baixar o resource</h3>
+      <p class="help">O resource <b>cohab2_loja</b> entrega VIP, dinheiro, itens e carros direto na conta do jogador. Baixe e copie a pasta <b>fivem/cohab2_loja</b> para a pasta <b>resources</b> do servidor.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn sm" href="https://github.com/${esc(GH.repo)}/archive/refs/heads/${esc(GH.branch)}.zip">Baixar (ZIP)</a><a class="btn ghost sm" href="https://github.com/${esc(GH.repo)}/tree/${esc(GH.branch)}/fivem/cohab2_loja" target="_blank" rel="noopener">Ver arquivos no GitHub</a></div></div>
+    <div class="panel"><h3>2. Configurar o config.lua</h3>
+      <div class="form-grid"><div class="field"><label>Endereço do site na VPS</label><input id="apiUrlIn" value="http://127.0.0.1:3000" placeholder="http://127.0.0.1:3000 ou https://loja.seudominio.com.br"></div>
+      <div class="field"><label>&nbsp;</label><p class="help" style="margin:0">Mesma VPS do FiveM: deixe <b>http://127.0.0.1:3000</b>. Outra máquina: use o domínio do site.</p></div></div>
+      <div class="code" id="cfgOut" style="margin-top:12px"></div>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button type="button" class="mini" id="cfgCopy">Copiar</button></div>
+      <p class="help" style="margin:10px 0 0">A <b>chave da API</b> é criada pelo site quando ele liga na VPS. Pegue no painel da VPS (<b>/admin → Integração FiveM</b>) e cole no lugar de COLE_A_CHAVE_AQUI. No <b>server.cfg</b>, depois da base e do oxmysql: <b>ensure cohab2_loja</b>.</p></div>
+    <div class="panel"><h3>3. Testar no console do servidor</h3>
+      <p class="help">Entre na cidade, digite <b>/meuid</b> para ver o seu código e rode no console (ou txAdmin), trocando 1 pelo seu código:</p>
+      <div class="code" id="tstCmds">cohab2_teste 1 money 1000
+cohab2_teste 1 item NOME_DO_ITEM 1
+cohab2_teste 1 vehicle MODELO_DO_CARRO
+cohab2_teste 1 group NOME_DA_PERMISSAO 1</div>
+      <div style="display:flex;gap:8px;margin-top:10px"><button type="button" class="mini" id="tstCopy">Copiar comandos</button></div>
+      <p class="help" style="margin:10px 0 0">Cada linha responde <b>OK</b> e o item aparece no jogo, ou <b>FALHOU</b> com o motivo.</p></div>
+    <div class="panel"><h3>4. Pedidos e entrega de teste pelo site</h3><p class="help" style="margin:0">A fila de pedidos, a chave da API e o botão <b>Enviar entrega de teste</b> funcionam no painel da VPS, porque precisam do servidor do site ligado. Siga o guia <a style="color:var(--sodium)" href="https://github.com/${esc(GH.repo)}/blob/${esc(GH.branch)}/INSTALAR-VPS.md" target="_blank" rel="noopener">INSTALAR-VPS.md</a>: ele traz tudo o que você já configurou aqui.</p></div>`;
+  const cfg = () => {
+    const url = ($('#apiUrlIn').value || 'http://127.0.0.1:3000').trim().replace(/\/$/, '');
+    $('#cfgOut').textContent = `Config.ApiUrl      = '${url}'\nConfig.ApiKey      = 'COLE_A_CHAVE_AQUI'\nConfig.Framework   = 'painel'   -- base escolhida acima: ${s.framework ? BASES[s.framework] : 'ainda não escolhida'}\nConfig.PollSeconds = 30`;
+  };
+  cfg(); $('#apiUrlIn').oninput = cfg;
+  $('#cfgCopy').onclick = () => { navigator.clipboard.writeText($('#cfgOut').textContent); toast('config.lua copiado'); };
+  $('#tstCopy').onclick = () => { navigator.clipboard.writeText($('#tstCmds').textContent); toast('Comandos copiados'); };
   $('#baseGh').onsubmit = async e => {
     e.preventDefault();
     try { await api('/api/admin/settings', 'PUT', { framework: e.target.framework.value }); await reload(); toast('Base salva.'); fivemGh(); } catch (err) { toast(err.message, 1); }
