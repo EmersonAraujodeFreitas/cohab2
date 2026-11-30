@@ -1,11 +1,11 @@
-/* COHAB 2 — Central da Staff */
+/* COHAB 2 · Central da Staff (funciona com o servidor Node ou direto no GitHub Pages) */
 (() => {
 'use strict';
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const BRL = n => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const dt = ts => ts ? new Date(ts).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+const dt = ts => ts ? new Date(ts).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
 const uid = p => p + Math.random().toString(36).slice(2, 8);
 const clone = o => JSON.parse(JSON.stringify(o));
 const COLORS = ['#0455A1', '#00A88E', '#EE372F', '#FFD400', '#9B3894', '#CA016B', '#9E9E93', '#049FC3', '#F68368', '#27d17f'];
@@ -20,8 +20,66 @@ const ACTIONS = {
 };
 
 let D = null, tab = 'dash', draft = null, dirty = false;
+let MODE = 'server';
+const GH = { token: '', repo: 'EmersonAraujodeFreitas/cohab2', branch: 'main', file: 'public/site.json', sha: null, site: null, user: 'Staff' };
+const b64e = str => { const by = new TextEncoder().encode(str); let bin = ''; for (let i = 0; i < by.length; i += 8192) bin += String.fromCharCode(...by.subarray(i, i + 8192)); return btoa(bin); };
+const b64d = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g, '')), c => c.charCodeAt(0)));
+async function gh(path, opt = {}) {
+  const r = await fetch('https://api.github.com' + path, { ...opt, headers: { Authorization: 'Bearer ' + GH.token, Accept: 'application/vnd.github+json', ...(opt.body ? { 'Content-Type': 'application/json' } : {}) } });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) throw new Error('Token inválido ou expirado. Gere um novo token.');
+  if (r.status === 403 || r.status === 404) throw new Error('O token não tem acesso de escrita a ' + GH.repo + '. Confira "Contents: Read and write" no repositório certo.');
+  if (r.status === 409) throw new Error('Alguém salvou antes de você. Recarregue a página e repita a alteração.');
+  if (!r.ok) throw new Error(j.message || 'Erro no GitHub');
+  return j;
+}
+async function ghLoad() {
+  const f = await gh(`/repos/${GH.repo}/contents/${GH.file}?ref=${GH.branch}&t=${Date.now()}`);
+  GH.sha = f.sha; GH.site = JSON.parse(b64d(f.content));
+  try { const u = await gh('/user'); GH.user = u.name || u.login || 'Staff'; } catch { GH.user = 'Staff'; }
+}
+async function ghSave(msg) {
+  const r = await gh(`/repos/${GH.repo}/contents/${GH.file}`, { method: 'PUT', body: JSON.stringify({ message: msg + ' (painel)', content: b64e(JSON.stringify(GH.site, null, 1)), sha: GH.sha, branch: GH.branch }) });
+  GH.sha = r.content.sha;
+}
+async function ghStatus(code) {
+  code = (code || '').replace(/^.*cfx\.re\/join\//, '').replace(/\/.*$/, '').trim();
+  if (!code) return { online: false, players: 0, maxPlayers: 0 };
+  try {
+    const r = await fetch('https://servers-frontend.fivem.net/api/servers/single/' + encodeURIComponent(code));
+    if (!r.ok) return { online: false, players: 0, maxPlayers: 0, error: 'Servidor não encontrado (HTTP ' + r.status + ')' };
+    const d = (await r.json()).Data || {};
+    return { online: true, players: d.clients ?? 0, maxPlayers: d.sv_maxclients ?? d.svMaxclients ?? 0, name: (d.hostname || '').replace(/\^\d/g, '') };
+  } catch { return { online: false, players: 0, maxPlayers: 0, error: 'Não foi possível consultar a API do FiveM agora.' }; }
+}
+async function ghApi(url, method, body) {
+  const S = () => GH.site.settings;
+  if (url === '/api/admin/data') {
+    await ghLoad();
+    const st = await ghStatus(S().fivemCode || (S().connectUrl || '').match(/cfx\.re\/join\/(\w+)/)?.[1]);
+    return { me: { user: GH.user, name: GH.user, role: 'owner' }, settings: { ...S(), mpConfigured: false }, sections: GH.site.sections, packages: GH.site.packages, categories: GH.site.categories || [], coupons: [], orders: [], users: [], log: [], status: { ...st, lastSeen: null } };
+  }
+  if (url === '/api/admin/sections') { GH.site.sections = body.sections; S().rulesUpdatedAt = Date.now(); S().rulesUpdatedBy = GH.user + (body.note ? ' · ' + body.note : ''); await ghSave('Regras: ' + (body.note || 'atualização')); return { ok: true }; }
+  if (url === '/api/admin/store') { if (body.packages) GH.site.packages = body.packages; if (body.categories) GH.site.categories = body.categories; await ghSave('Loja atualizada'); return { ok: true }; }
+  if (url === '/api/admin/settings') {
+    const keys = ['serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'storeOpen', 'storeNotice', 'footer', 'heroStats', 'fivemCode'];
+    for (const k of keys) if (k in body) S()[k] = body[k];
+    await ghSave('Configurações do site'); return { ok: true };
+  }
+  if (url === '/api/admin/upload') {
+    const m = /^data:image\/(png|jpe?g|gif|webp);base64,(.+)$/.exec(body.data || '');
+    if (!m) throw new Error('Envie uma imagem PNG, JPG, GIF ou WEBP');
+    if (m[2].length > 1.3e6) throw new Error('Imagem muito grande. Use uma de até 1 MB.');
+    const name = Date.now().toString(36) + '.' + m[1].replace('jpeg', 'jpg');
+    await gh(`/repos/${GH.repo}/contents/public/uploads/${name}`, { method: 'PUT', body: JSON.stringify({ message: 'Imagem enviada pelo painel', content: m[2], branch: GH.branch }) });
+    return { url: 'uploads/' + name };
+  }
+  if (url === '/api/admin/logout') { localStorage.removeItem('c2_gh'); sessionStorage.removeItem('c2_gh'); return { ok: true }; }
+  throw new Error('Essa função precisa do servidor do site.');
+}
 
 async function api(url, method = 'GET', body) {
+  if (MODE === 'github') return ghApi(url, method, body);
   const r = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin' });
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && !url.endsWith('/login')) { showLogin(); throw new Error('Sessão expirada'); }
@@ -29,16 +87,29 @@ async function api(url, method = 'GET', body) {
   return j;
 }
 function toast(t, bad) { const el = document.createElement('div'); el.className = 'toast'; if (bad) el.style.background = '#ff7070'; el.textContent = t; $('#toasts').append(el); setTimeout(() => el.remove(), 2900); }
-function showLogin() { $('#shell').hidden = true; $('#login').hidden = false; }
+function showLogin() { $('#shell').hidden = true; $('#login').hidden = false; $('#loginForm').hidden = MODE !== 'server'; $('#ghForm').hidden = MODE !== 'github'; }
+async function detectMode() {
+  try { const r = await fetch('/api/admin/data', { credentials: 'same-origin' }); if (r.ok || r.status === 401) return 'server'; } catch {}
+  return 'github';
+}
 async function boot() {
+  MODE = await detectMode();
+  if (MODE === 'github') {
+    const saved = JSON.parse(localStorage.getItem('c2_gh') || sessionStorage.getItem('c2_gh') || 'null');
+    if (!saved) return showLogin();
+    Object.assign(GH, saved);
+  }
   try { D = await api('/api/admin/data'); }
-  catch (e) {
-    showLogin();
-    if (e.message !== 'Sessão expirada') $('#loginErr').textContent = 'O painel só funciona com o servidor do site no ar (Square Cloud). Nesta hospedagem estática ele não salva nada.';
-    return;
+  catch (e) { showLogin(); if (MODE === 'github') $('#ghErr').textContent = e.message; return; }
+  document.body.classList.toggle('gh', MODE === 'github');
+  if (MODE === 'github') {
+    $('[data-t=orders]').style.display = 'none';
+    $('[data-t=fivem]').innerHTML = `<i>${window.C2I.svg('police')}</i>Servidor FiveM`;
+    $('[data-t=team]').innerHTML = `<i>${window.C2I.svg('copy')}</i>Backup`;
+    TITLES.fivem = 'Servidor FiveM'; TITLES.team = 'Backup';
   }
   $('#login').hidden = true; $('#shell').hidden = false;
-  $('#meName').textContent = D.me.name;
+  $('#meName').innerHTML = esc(D.me.name) + (MODE === 'github' ? '<br><span class="mode-pill">● GitHub Pages</span>' : '');
   const pend = D.orders.filter(o => o.status === 'pending' || o.delivery?.status === 'error').length;
   $('#pendBadge').textContent = pend || '';
   render();
@@ -51,6 +122,17 @@ $('#loginForm').onsubmit = async e => {
   catch (err) { $('#loginErr').textContent = err.message; }
 };
 $('#logout').onclick = async () => { await api('/api/admin/logout', 'POST').catch(() => {}); location.reload(); };
+$('#ghForm').onsubmit = async e => {
+  e.preventDefault(); $('#ghErr').textContent = '';
+  const f = Object.fromEntries(new FormData(e.target));
+  GH.token = f.token.trim(); GH.repo = f.repo.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\/$/, '');
+  try {
+    await ghLoad();
+    const keep = JSON.stringify({ token: GH.token, repo: GH.repo });
+    (f.remember ? localStorage : sessionStorage).setItem('c2_gh', keep);
+    boot();
+  } catch (err) { $('#ghErr').textContent = err.message; }
+};
 $('#sideNav').onclick = e => {
   const a = e.target.closest('a'); if (!a) return;
   if (dirty && !confirmLeave()) return;
@@ -73,6 +155,7 @@ function setDirty(v = true) {
 
 /* ============================================================ visão geral */
 function dash() {
+  if (MODE === 'github') return dashGh();
   const paid = D.orders.filter(o => ['paid', 'delivered'].includes(o.status));
   const today = new Date().toDateString();
   const month = new Date().getMonth();
@@ -92,8 +175,22 @@ function dash() {
       <div class="panel"><h3>Mais vendidos</h3>${topSellers(paid)}</div>
     </div>
     <div class="panel"><h3>Últimos pedidos <button class="mini" data-go="orders">Ver todos</button></h3>${orderTable(D.orders.slice(0, 8))}</div>
-    <div class="panel"><h3>Atividade da staff</h3><ul class="hist log">${D.log.slice(0, 12).map(l => `<li><small>${dt(l.at)}</small><span><b>${esc(l.who)}</b> — ${esc(l.what)}</span></li>`).join('') || '<li>Nada ainda.</li>'}</ul></div>`;
+    <div class="panel"><h3>Atividade da staff</h3><ul class="hist log">${D.log.slice(0, 12).map(l => `<li><small>${dt(l.at)}</small><span><b>${esc(l.who)}</b>: ${esc(l.what)}</span></li>`).join('') || '<li>Nada ainda.</li>'}</ul></div>`;
   bindOrderActions();
+}
+function dashGh() {
+  const st = D.status, s = D.settings;
+  const total = D.sections.reduce((n, sc) => n + sc.groups.reduce((m, g) => m + g.rules.length, 0), 0);
+  $('#tab').innerHTML = `
+    <div class="cards">
+      <div class="kpi"><small>Servidor FiveM</small><b style="display:flex;align-items:center;gap:10px"><span class="dotlive ${st.online ? 'on' : ''}"></span>${st.online ? st.players + '/' + st.maxPlayers : 'Offline'}</b><span>${st.online ? esc(st.name || 'jogadores online') : s.fivemCode ? 'sem resposta do FiveM' : 'configure em Servidor FiveM'}</span></div>
+      <div class="kpi"><small>Regras</small><b>${total}</b><span>${D.sections.length} seções</span></div>
+      <div class="kpi"><small>Pacotes</small><b>${D.packages.length}</b><span>${D.packages.filter(p => p.available !== false && p.active !== false).length} à venda</span></div>
+      <div class="kpi"><small>Última alteração nas regras</small><b style="font-size:24px">${s.rulesUpdatedAt ? dt(s.rulesUpdatedAt) : '-'}</b><span>${esc(s.rulesUpdatedBy || '')}</span></div>
+    </div>
+    <div class="panel"><h3>Atalhos</h3><div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn sm" data-go="rules">Editar regras</button><button class="btn ghost sm" data-go="store">Editar loja</button><button class="btn ghost sm" data-go="settings">Textos, logo e links</button><button class="btn ghost sm" data-go="fivem">Conectar servidor FiveM</button><a class="btn ghost sm" href="./" target="_blank">Abrir o site</a></div></div>
+    <div class="panel"><h3>Como funciona aqui</h3><p class="help" style="margin:0">Tudo que você publica neste painel é salvo no repositório <b>${esc(GH.repo)}</b> e o GitHub Pages atualiza o site em cerca de 1 minuto. Vendas pelo site com Pix e entrega automática precisam do servidor do site rodando. Enquanto isso, a loja manda o jogador comprar pelo Discord.</p></div>`;
 }
 function topSellers(paid) {
   const m = {};
@@ -155,11 +252,11 @@ function editRule(r, isNew) {
   openModal(`
     <div class="mh"><h3>${isNew ? 'Nova regra' : 'Editar regra'}</h3><button class="x" data-close>×</button></div>
     <form class="mb" id="rf">
-      <div class="field"><label>Título (com número, ex.: "0.2 Amor à Vida" ou "ART. 5 — Prioridade")</label><input name="title" value="${esc(r.title)}" required></div>
-      <div class="field"><label>Texto da regra — uma linha por parágrafo</label><textarea name="body" rows="9">${esc((r.body || []).join('\n'))}</textarea>
+      <div class="field"><label>Título (com número, ex.: "0.2 Amor à Vida" ou "ART. 5 Prioridade")</label><input name="title" value="${esc(r.title)}" required></div>
+      <div class="field"><label>Texto da regra (uma linha por parágrafo)</label><textarea name="body" rows="9">${esc((r.body || []).join('\n'))}</textarea>
         <small style="color:var(--dim)">Comece a linha com • para lista · ❌ ou 🚫 para proibição · 💡 para dica · ⚠️/📌 para aviso · termine com ":" para subtítulo. Os símbolos viram ícones no site.</small></div>
       <div class="field"><label>Exemplo do que NÃO fazer (faixa amarela)</label><textarea name="example" rows="3">${esc(r.example || '')}</textarea></div>
-      <div class="field"><label>Punições — uma por linha</label><textarea name="punishments" rows="4">${esc((r.punishments || []).join('\n'))}</textarea></div>
+      <div class="field"><label>Punições (uma por linha)</label><textarea name="punishments" rows="4">${esc((r.punishments || []).join('\n'))}</textarea></div>
       <div class="field"><label>Gravidade</label><select name="severity">${Object.entries(SEVS).map(([k, v]) => `<option value="${k}" ${r.severity === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
       <button class="btn">Aplicar na regra</button>
     </form>`);
@@ -168,7 +265,7 @@ function editRule(r, isNew) {
     const f = Object.fromEntries(new FormData(e.target));
     const lines = s => s.split('\n').map(x => x.trim()).filter(Boolean);
     Object.assign(r, { title: f.title.trim(), body: lines(f.body), example: f.example.trim(), punishments: lines(f.punishments), severity: f.severity });
-    closeModal(); setDirty(); rules(); toast('Regra atualizada — lembre de publicar');
+    closeModal(); setDirty(); rules(); toast('Regra atualizada. Lembre de publicar.');
   };
 }
 async function publishRules() {
@@ -192,7 +289,7 @@ function store() {
     <div class="two">
       <div class="panel"><h3>Categorias <button class="mini ok" id="addCat">+ Categoria</button></h3>
         ${draft.categories.map((c, i) => `<div class="keyline" style="margin-bottom:8px"><input value="${esc(c.name)}" data-cn="${i}" style="color:var(--txt);font-family:var(--body)"><input value="${esc(c.id)}" data-ci="${i}" style="max-width:120px" title="ID"><button class="mini bad" data-cd="${i}">×</button></div>`).join('')}</div>
-      <div class="panel"><h3>Cupons <button class="mini ok" id="addCp">+ Cupom</button></h3>
+      <div class="panel" ${MODE === 'github' ? 'hidden' : ''}><h3>Cupons <button class="mini ok" id="addCp">+ Cupom</button></h3>
         <table class="tbl"><thead><tr><th>Código</th><th>%</th><th>Limite</th><th>Usos</th><th>Ativo</th><th></th></tr></thead><tbody>
         ${draft.coupons.map((c, i) => `<tr><td><input value="${esc(c.code)}" data-kc="${i}" style="width:110px;height:34px;padding:0 8px;border-radius:8px;background:var(--asphalt);border:1px solid var(--line2);text-transform:uppercase"></td><td><input type="number" value="${c.percent}" data-kp="${i}" min="1" max="100" style="width:64px;height:34px;padding:0 8px;border-radius:8px;background:var(--asphalt);border:1px solid var(--line2)"></td><td><input type="number" value="${c.maxUses || ''}" data-km="${i}" placeholder="∞" style="width:70px;height:34px;padding:0 8px;border-radius:8px;background:var(--asphalt);border:1px solid var(--line2)"></td><td class="mono">${c.uses || 0}</td><td><label class="toggle"><input type="checkbox" data-ka="${i}" ${c.active ? 'checked' : ''}></label></td><td><button class="mini bad" data-kd="${i}">×</button></td></tr>`).join('')}
         </tbody></table></div>
@@ -226,7 +323,7 @@ function store() {
   };
 }
 function editPk(p, isNew) {
-  const actRow = (a = { type: 'money', value: '' }) => `<div class="act-row"><select data-a="type">${Object.entries(ACTIONS).map(([k, v]) => `<option value="${k}" ${a.type === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select><input data-a="value" value="${esc(a.value)}" placeholder="${esc(ACTIONS[a.type]?.v || '')}"><input data-a="extra" value="${esc(a.amount ?? a.days ?? '')}" placeholder="${esc(ACTIONS[a.type]?.extra || '—')}" ${ACTIONS[a.type]?.extra ? '' : 'disabled'}><button type="button" class="mini bad" data-arm>×</button></div>`;
+  const actRow = (a = { type: 'money', value: '' }) => `<div class="act-row"><select data-a="type">${Object.entries(ACTIONS).map(([k, v]) => `<option value="${k}" ${a.type === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select><input data-a="value" value="${esc(a.value)}" placeholder="${esc(ACTIONS[a.type]?.v || '')}"><input data-a="extra" value="${esc(a.amount ?? a.days ?? '')}" placeholder="${esc(ACTIONS[a.type]?.extra || '-')}" ${ACTIONS[a.type]?.extra ? '' : 'disabled'}><button type="button" class="mini bad" data-arm>×</button></div>`;
   openModal(`
     <div class="mh"><h3>${isNew ? 'Novo pacote' : 'Editar pacote'}</h3><button class="x" data-close>×</button></div>
     <form class="mb" id="pf">
@@ -242,12 +339,12 @@ function editPk(p, isNew) {
         <div class="field"><label>Estoque (vazio = ilimitado)</label><input name="stock" type="number" value="${p.stock ?? ''}"></div>
         <div class="field"><label>Imagem do card (opcional)</label><div class="img-pick">${p.image ? `<img src="${esc(p.image)}" id="pkImgPrev">` : ''}<input type="file" accept="image/*" id="pkImg"><input type="hidden" name="image" value="${esc(p.image || '')}"></div></div>
         <div class="field full"><label>Descrição</label><input name="description" value="${esc(p.description || '')}"></div>
-        <div class="field full"><label>Vantagens — uma por linha</label><textarea name="perks" rows="4">${esc((p.perks || []).join('\n'))}</textarea></div>
+        <div class="field full"><label>Vantagens (uma por linha)</label><textarea name="perks" rows="4">${esc((p.perks || []).join('\n'))}</textarea></div>
         <label class="toggle"><input type="checkbox" name="active" ${p.active !== false ? 'checked' : ''}> Visível na loja</label>
         <label class="toggle"><input type="checkbox" name="available" ${p.available !== false ? 'checked' : ''}> Disponível para compra (desmarcado = "Produto indisponível")</label>
       </div>
       <div class="panel" style="margin:6px 0 0"><h3>Entrega automática no servidor</h3>
-        <p class="help">O que o resource <b>cohab2_loja</b> executa na conta do jogador quando o pagamento é aprovado. Use {id} nos comandos para o ID do jogador.</p>
+        <p class="help">O que o resource <b>cohab2_loja</b> executa na conta do jogador quando o pagamento é aprovado (só funciona com o servidor do site). Use {id} nos comandos para o ID do jogador.</p>
         <div id="acts">${(p.actions || []).map(actRow).join('')}</div>
         <button type="button" class="mini ok" id="addAct">+ Adicionar entrega</button>
       </div>
@@ -256,7 +353,7 @@ function editPk(p, isNew) {
   const acts = $('#acts');
   $('#addAct').onclick = () => acts.insertAdjacentHTML('beforeend', actRow());
   acts.onclick = e => { if (e.target.closest('[data-arm]')) e.target.closest('.act-row').remove(); };
-  acts.onchange = e => { if (e.target.dataset.a === 'type') { const row = e.target.closest('.act-row'); const A = ACTIONS[e.target.value]; row.querySelector('[data-a=value]').placeholder = A.v; const ex = row.querySelector('[data-a=extra]'); ex.placeholder = A.extra || '—'; ex.disabled = !A.extra; } };
+  acts.onchange = e => { if (e.target.dataset.a === 'type') { const row = e.target.closest('.act-row'); const A = ACTIONS[e.target.value]; row.querySelector('[data-a=value]').placeholder = A.v; const ex = row.querySelector('[data-a=extra]'); ex.placeholder = A.extra || '-'; ex.disabled = !A.extra; } };
   $('#pkImg').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
@@ -277,7 +374,7 @@ function editPk(p, isNew) {
       category: f.category, tier: f.tier, badge: f.badge.trim(), emblem: f.emblem.trim(), stock: f.stock === '' ? '' : Number(f.stock),
       image: f.image, description: f.description.trim(), perks: f.perks.split('\n').map(x => x.trim()).filter(Boolean), active: !!f.active, available: !!f.available, actions,
     });
-    closeModal(); setDirty(); store(); toast('Pacote atualizado — lembre de publicar');
+    closeModal(); setDirty(); store(); toast('Pacote atualizado. Lembre de publicar.');
   };
 }
 async function publishStore() {
@@ -342,9 +439,9 @@ function orderDetail(o) {
     <div class="mb">
       <div class="form-grid">
         <div><small style="color:var(--muted)">ID no jogo</small><br><b class="mono">${esc(o.gameId)}</b></div>
-        <div><small style="color:var(--muted)">Personagem</small><br><b>${esc(o.name || '—')}</b></div>
+        <div><small style="color:var(--muted)">Personagem</small><br><b>${esc(o.name || '-')}</b></div>
         <div><small style="color:var(--muted)">E-mail</small><br><b>${esc(o.email)}</b></div>
-        <div><small style="color:var(--muted)">Discord</small><br><b>${esc(o.discord || '—')}</b></div>
+        <div><small style="color:var(--muted)">Discord</small><br><b>${esc(o.discord || '-')}</b></div>
         <div><small style="color:var(--muted)">Pagamento</small><br><b>${o.payMode === 'pix' ? 'Pix Mercado Pago' : 'Manual'}${o.paymentId ? ' · #' + esc(o.paymentId) : ''}</b></div>
         <div><small style="color:var(--muted)">Total</small><br><b>${BRL(o.total)}</b>${o.coupon ? ` <small>(cupom ${esc(o.coupon)} −${BRL(o.discount)})</small>` : ''}</div>
       </div>
@@ -355,15 +452,16 @@ function orderDetail(o) {
 
 /* ============================================================ FiveM */
 function fivem() {
+  if (MODE === 'github') return fivemGh();
   const s = D.settings, st = D.status;
   const url = (s.publicUrl || location.origin).replace(/\/$/, '');
   $('#tab').innerHTML = `
     <div class="cards">
       <div class="kpi"><small>Status do resource</small><b style="display:flex;align-items:center;gap:10px"><span class="dotlive ${st.online ? 'on' : ''}"></span>${st.online ? 'Conectado' : 'Desconectado'}</b><span>${st.lastSeen ? 'Último sinal: ' + dt(st.lastSeen) : 'Nunca conectou'}</span></div>
-      <div class="kpi"><small>Jogadores</small><b>${st.online ? st.players + '/' + st.maxPlayers : '—'}</b><span>informado pelo servidor</span></div>
+      <div class="kpi"><small>Jogadores</small><b>${st.online ? st.players + '/' + st.maxPlayers : '-'}</b><span>informado pelo servidor</span></div>
       <div class="kpi"><small>Fila de entrega</small><b>${D.orders.filter(o => o.status === 'paid').length}</b><span>pedidos pagos aguardando</span></div>
     </div>
-    <div class="panel"><h3>Chave da API</h3><p class="help">Cole no <b>config.lua</b> do resource <b>cohab2_loja</b>. Quem tem esta chave consegue confirmar entregas — não compartilhe.</p>
+    <div class="panel"><h3>Chave da API</h3><p class="help">Cole no <b>config.lua</b> do resource <b>cohab2_loja</b>. Quem tem esta chave consegue confirmar entregas não compartilhe.</p>
       <div class="keyline"><input readonly value="${esc(s.fivemApiKey)}" id="apiKey"><button class="mini" id="cpKey">Copiar</button><button class="mini bad" id="regen">Gerar nova</button></div></div>
     <div class="panel"><h3>config.lua</h3><p class="help">Arquivo <b>resources/cohab2_loja/config.lua</b> no servidor FiveM:</p>
 <div class="code">Config.ApiUrl      = '${esc(url)}'
@@ -374,12 +472,44 @@ Config.PollSeconds = 30</div></div>
       <ol style="margin:0;padding-left:20px;color:#cfd3dc;display:grid;gap:8px">
         <li>O jogador paga o Pix → o Mercado Pago confirma → o pedido vira <b>Pago</b>.</li>
         <li>A cada ${30} segundos o resource consulta <span class="mono">/api/fivem/pending</span> com a chave acima.</li>
-        <li>Se o jogador com aquele ID estiver online, o resource entrega dinheiro, itens, veículos, grupos/VIP ou roda comandos — e avisa o jogador na tela.</li>
+        <li>Se o jogador com aquele ID estiver online, o resource entrega dinheiro, itens, veículos, grupos/VIP ou roda comandos, e avisa o jogador na tela.</li>
         <li>Se estiver offline, o pedido fica <b>Aguardando jogador</b> e é entregue assim que ele entrar.</li>
         <li>O resource confirma em <span class="mono">/api/fivem/ack</span> e o site mostra "Entregue" para o comprador.</li>
       </ol></div>`;
   $('#cpKey').onclick = () => { navigator.clipboard.writeText(s.fivemApiKey); toast('Chave copiada'); };
   $('#regen').onclick = async () => { if (!confirm('Gerar nova chave? O servidor FiveM para de entregar até você atualizar o config.lua.')) return; await api('/api/admin/settings', 'PUT', { regenFivemKey: true }); await reload(); fivem(); toast('Nova chave gerada'); };
+}
+
+function fivemGh() {
+  const s = D.settings;
+  $('#tab').innerHTML = `
+    <form class="panel" id="fvF"><h3>Conectar o servidor</h3>
+      <p class="help">Cole o código do seu servidor. Ele aparece no link de convite <b>cfx.re/join/<u>CODIGO</u></b> ou no painel do seu host. Com ele, o site mostra os jogadores online e o botão "Entrar na cidade" conecta direto.</p>
+      <div class="form-grid">
+        <div class="field"><label>Código do servidor (cfx.re/join/...)</label><input name="fivemCode" value="${esc(s.fivemCode || '')}" placeholder="ex.: abc123"></div>
+        <div class="field"><label>Endereço de conexão (opcional)</label><input name="connectUrl" value="${esc(s.connectUrl || '')}" placeholder="cfx.re/join/abc123 ou IP:porta"></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button type="button" class="btn ghost sm" id="fvTest">Testar conexão</button><button class="btn sm">Salvar e publicar</button></div>
+      <div id="fvOut" style="margin-top:14px"></div>
+    </form>
+    <div class="panel"><h3>Entrega automática das compras</h3><p class="help" style="margin:0">O resource <b>cohab2_loja</b> (pasta <b>fivem/</b> do repositório) entrega VIP, dinheiro, itens e carros direto na conta do jogador. Ele precisa do servidor do site rodando para receber os pedidos pagos. Quando quiser ativar as vendas automáticas, é só colocar o site num host com Node.js.</p></div>`;
+  const out = $('#fvOut');
+  const test = async () => {
+    const code = $('#fvF [name=fivemCode]').value.trim();
+    if (!code) { out.innerHTML = '<p class="help">Informe o código para testar.</p>'; return; }
+    out.innerHTML = '<p class="help">Consultando o FiveM...</p>';
+    const st = await ghStatus(code);
+    out.innerHTML = st.online ? `<div class="kpi"><small>Conectado</small><b style="display:flex;align-items:center;gap:10px"><span class="dotlive on"></span>${st.players}/${st.maxPlayers} online</b><span>${esc(st.name || '')}</span></div>` : `<p class="err">${esc(st.error || 'Servidor offline ou código errado.')}</p>`;
+  };
+  $('#fvTest').onclick = test;
+  $('#fvF').onsubmit = async e => {
+    e.preventDefault();
+    const b = Object.fromEntries(new FormData(e.target));
+    b.fivemCode = b.fivemCode.replace(/^.*cfx\.re\/join\//, '').trim();
+    if (!b.connectUrl && b.fivemCode) b.connectUrl = 'cfx.re/join/' + b.fivemCode;
+    try { await api('/api/admin/settings', 'PUT', b); await reload(); toast('Servidor salvo. O site atualiza em cerca de 1 minuto.'); fivemGh(); } catch (err) { toast(err.message, 1); }
+  };
+  if (s.fivemCode) test();
 }
 
 /* ============================================================ configurações */
@@ -397,14 +527,14 @@ function settings() {
     </div></div>
     <div class="panel"><h3>Links</h3><div class="form-grid">
       ${f('connectUrl', 'Endereço de conexão (cfx.re/join/xxxx ou IP:porta)', 'cfx.re/join/abc123')}${f('discordUrl', 'Discord', 'https://discord.gg/...')}
-      ${f('instagramUrl', 'Instagram')}${f('tiktokUrl', 'TikTok')}${f('youtubeUrl', 'YouTube')}${f('publicUrl', 'Endereço público do site', 'https://cohab2.squareweb.app')}
+      ${f('instagramUrl', 'Instagram')}${f('tiktokUrl', 'TikTok')}${f('youtubeUrl', 'YouTube')}${MODE === 'github' ? f('fivemCode', 'Código do servidor FiveM (cfx.re/join/...)', 'abc123') : f('publicUrl', 'Endereço público do site', 'https://seusite.com')}
     </div></div>
     <div class="panel"><h3>Loja e pagamento</h3><div class="form-grid">
       <label class="toggle full"><input type="checkbox" name="storeOpen" ${s.storeOpen !== false ? 'checked' : ''}> Loja aberta</label>
       ${f('storeNotice', 'Texto do topo da loja', '', 1)}
-      <div class="field full"><label>Access Token do Mercado Pago (produção) ${s.mpConfigured ? '— <span style="color:var(--ok)">configurado</span>' : ''}</label><input name="mpAccessToken" type="password" placeholder="${s.mpConfigured ? '•••••••• (deixe vazio para manter)' : 'APP_USR-...'}" autocomplete="off"><small style="color:var(--dim)">Mercado Pago → Suas integrações → Credenciais de produção. Com o token, o Pix é gerado e aprovado automaticamente.</small></div>
+      ${MODE === 'github' ? '' : `<div class="field full"><label>Access Token do Mercado Pago (produção) ${s.mpConfigured ? '· <span style="color:var(--ok)">configurado</span>' : ''}</label><input name="mpAccessToken" type="password" placeholder="${s.mpConfigured ? '•••••••• (deixe vazio para manter)' : 'APP_USR-...'}" autocomplete="off"><small style="color:var(--dim)">Mercado Pago → Suas integrações → Credenciais de produção. Com o token, o Pix é gerado e aprovado automaticamente.</small></div>
       ${s.mpConfigured ? `<label class="toggle full"><input type="checkbox" id="mpRemove"> Remover token (voltar ao modo manual)</label>` : ''}
-      ${f('manualPixKey', 'Chave Pix (modo manual, sem token)')}${f('manualPixInstructions', 'Instrução do modo manual')}
+      ${f('manualPixKey', 'Chave Pix (modo manual, sem token)')}${f('manualPixInstructions', 'Instrução do modo manual')}`}
     </div></div>
     <button class="btn">Salvar configurações</button></form>`;
   $('#logoIn').onchange = async e => {
@@ -417,6 +547,7 @@ function settings() {
     const b = Object.fromEntries(new FormData(e.target));
     b.storeOpen = !!b.storeOpen; b.heroStats = !!b.heroStats;
     if (!b.mpAccessToken) delete b.mpAccessToken;
+    if (b.fivemCode) b.fivemCode = b.fivemCode.replace(/^.*cfx\.re\/join\//, '').trim();
     if ($('#mpRemove')?.checked) b.mpAccessToken = null;
     try { await api('/api/admin/settings', 'PUT', b); await reload(); settings(); toast('Configurações salvas'); } catch (err) { toast(err.message, 1); }
   };
@@ -424,6 +555,17 @@ function settings() {
 
 /* ============================================================ equipe e backup */
 function team() {
+  if (MODE === 'github') {
+    $('#tab').innerHTML = `<div class="panel"><h3>Backup do site</h3><p class="help">Baixe uma cópia de tudo (regras, loja e configurações). Para voltar uma versão antiga, envie o arquivo de backup.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" id="bkDown">Baixar backup</button><label class="btn ghost sm" style="cursor:pointer">Restaurar backup<input type="file" accept=".json" id="bkUp" hidden></label></div></div>
+      <div class="panel"><h3>Histórico</h3><p class="help" style="margin:0">Cada publicação vira um commit no GitHub. Veja tudo em <a style="color:var(--sodium)" href="https://github.com/${esc(GH.repo)}/commits/${esc(GH.branch)}/public/site.json" target="_blank" rel="noopener">histórico de alterações</a>.</p></div>`;
+    $('#bkDown').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(GH.site, null, 1)], { type: 'application/json' })); a.download = 'cohab2-site-backup.json'; a.click(); };
+    $('#bkUp').onchange = async e => {
+      const f = e.target.files[0]; if (!f || !confirm('Restaurar este backup? O conteúdo atual do site será substituído.')) return;
+      try { const j = JSON.parse(await f.text()); if (!j.settings || !j.sections) throw new Error('Arquivo de backup inválido'); GH.site = j; await ghSave('Backup restaurado'); await reload(); toast('Backup restaurado'); } catch (err) { toast(err.message, 1); }
+    };
+    return;
+  }
   $('#tab').innerHTML = `
     <div class="two">
       <div class="panel"><h3>Equipe</h3>
@@ -443,7 +585,7 @@ function team() {
           ${D.me.role === 'owner' ? `<label class="btn ghost sm" style="cursor:pointer">Restaurar backup<input type="file" accept=".json" id="imp" hidden></label>` : ''}</div></div>
       </div>
     </div>
-    <div class="panel"><h3>Registro de atividade</h3><ul class="hist log">${D.log.map(l => `<li><small>${dt(l.at)}</small><span><b>${esc(l.who)}</b> — ${esc(l.what)}</span></li>`).join('')}</ul></div>`;
+    <div class="panel"><h3>Registro de atividade</h3><ul class="hist log">${D.log.map(l => `<li><small>${dt(l.at)}</small><span><b>${esc(l.who)}</b>: ${esc(l.what)}</span></li>`).join('')}</ul></div>`;
   $('#uf') && ($('#uf').onsubmit = async e => { e.preventDefault(); try { await api('/api/admin/users', 'POST', Object.fromEntries(new FormData(e.target))); await reload(); team(); toast('Staff salvo'); } catch (err) { toast(err.message, 1); } });
   $('#pw').onsubmit = async e => { e.preventDefault(); try { await api('/api/admin/password', 'POST', Object.fromEntries(new FormData(e.target))); e.target.reset(); toast('Senha alterada'); } catch (err) { toast(err.message, 1); } };
   $('#tab').onclick = async e => { const b = e.target.closest('[data-ud]'); if (!b || !confirm('Remover ' + b.dataset.ud + '?')) return; await api('/api/admin/users', 'POST', { remove: b.dataset.ud }); await reload(); team(); };

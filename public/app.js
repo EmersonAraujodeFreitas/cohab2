@@ -1,4 +1,4 @@
-/* COHAB 2 — site público */
+/* COHAB 2 · site público */
 (() => {
 'use strict';
 const $ = (s, el = document) => el.querySelector(s);
@@ -26,9 +26,11 @@ async function load() {
     if (!r.ok) throw 0;
     D = await r.json();
   } catch {
-    DEMO = true;
-    const r = await fetch('demo.json');
+    DEMO = true; // GitHub Pages: dados vêm do site.json, editado pelo painel
+    const r = await fetch('site.json', { cache: 'no-store' });
     D = await r.json();
+    D.status = { online: false, players: 0, maxPlayers: 0 };
+    document.body.classList.add('static');
   }
   const s = D.settings;
   if (s.accent) document.documentElement.style.setProperty('--siren', s.accent);
@@ -36,14 +38,33 @@ async function load() {
   $('#brandName').textContent = $('#footName').textContent = s.serverName;
   $('#brandTag').textContent = $('#footTag').textContent = s.tagline;
   $('#footText').textContent = s.footer || '';
+  if (s.discordUrl && s.discordUrl.length > 20) { $('#ctaDc').hidden = false; $('#ctaBtn').href = s.discordUrl; $('#ctaName').textContent = s.serverName; }
   $('#footLinks').innerHTML = [['Discord', s.discordUrl], ['Instagram', s.instagramUrl], ['TikTok', s.tiktokUrl], ['YouTube', s.youtubeUrl]]
     .filter(x => x[1]).map(([n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${n}</a>`).join('');
   buildIndex();
+  fetchStatus();
+}
+/* status do servidor FiveM direto da API pública do Cfx.re (cfx.re/join/CODIGO) */
+async function fetchStatus() {
+  if (!DEMO) return;
+  const code = (D.settings.fivemCode || (D.settings.connectUrl || '').match(/cfx\.re\/join\/(\w+)/)?.[1] || '').trim();
+  if (!code) return;
+  try {
+    const r = await fetch('https://servers-frontend.fivem.net/api/servers/single/' + encodeURIComponent(code));
+    if (!r.ok) return;
+    const j = await r.json(); const d = j.Data || j.data || {};
+    D.status = { online: true, players: d.clients ?? (d.players || []).length, maxPlayers: d.sv_maxclients ?? d.svMaxclients ?? d.vars?.sv_maxClients ?? 0 };
+    document.querySelectorAll('[data-live]').forEach(el => updateLive(el));
+  } catch {}
+}
+function updateLive(el) {
+  const st = D.status;
+  el.innerHTML = `<i class="dot ${st.online ? 'live' : ''}"></i>${st.online ? `${st.players}/${st.maxPlayers || '?'} jogando agora` : esc(D.settings.tagline)}`;
 }
 
 /* -------------------------------------------------------------- regras: utilidades */
 function splitTitle(t) {
-  const m = /^(?:(\S{1,3})\s+)?((?:ART\.\s*[\d]+(?:\s*&\s*\d+)?)|(?:\d+(?:\.\d+)+))\s*(?:—\s*)?(.*)$/.exec(t);
+  const m = /^(?:(\S{1,3})\s+)?((?:ART\.\s*[\d]+(?:\s*&\s*\d+)?)|(?:\d+(?:\.\d+)+))\s*(?:[—:·]\s*)?(.*)$/.exec(t);
   if (m && m[2]) return { no: m[2].replace(/\s+/g, ' '), title: ((m[1] ? m[1] + ' ' : '') + m[3]).trim() };
   return { no: '§', title: t };
 }
@@ -51,7 +72,7 @@ function severity(r) {
   if (r.severity && r.severity !== 'auto') return r.severity;
   const t = (r.punishments || []).join(' ').toLowerCase();
   if (!t) return 'info';
-  if (/ban|delet|exclus|pd do personagem|perda de todos/.test(t)) return 'ban';
+  if (/ban|delet|exclus|apagado|sai da corpora|pd do personagem|perde todos|conta zerada/.test(t)) return 'ban';
   if (/dia|suspens|\d+h/.test(t)) return 'media';
   return 'leve';
 }
@@ -134,7 +155,7 @@ function viewHome(app) {
     <div class="hud" aria-hidden="true"><i></i><i></i><i></i><i></i><b class="tl rec">AO VIVO · NA CIDADE</b><b class="tr" id="hudClock"></b><b class="bl">${esc(s.serverName)} · ${esc(s.tagline)}</b><b class="br">FIVEM · ROLEPLAY</b></div>
     <div class="hero-in">
       <div class="logo3d" id="logo3d"><div class="face"><img src="${esc(s.logo)}" alt="${esc(s.serverName)}"><div class="shine"></div></div></div>
-      <span class="kicker"><i class="dot ${st.online ? 'live' : ''}"></i>${st.online ? `${st.players}/${st.maxPlayers || '—'} na quebrada agora` : esc(s.tagline)}</span>
+      <span class="kicker" data-live><i class="dot ${st.online ? 'live' : ''}"></i>${st.online ? `${st.players}/${st.maxPlayers || '?'} jogando agora` : esc(s.tagline)}</span>
       <h1 class="mega">${esc(s.serverName).replace(/(\d+)$/, '<em>$1</em>')}</h1>
       <p class="hero-sub">${esc(s.subtitle)}</p>
       <div class="hero-cta">
@@ -165,7 +186,7 @@ function viewHome(app) {
   <section class="sect" style="padding-top:0"><div class="wrap">
     <div class="pillars">
       <div class="pillar spot reveal"><span class="num">01</span><div class="ico">${ic('book')}</div><h3>Leia antes de colar</h3><p>"Não sabia da regra" não anula punição. Busca instantânea em todas as ${total} regras com Ctrl+K.</p><a href="#/regras">Abrir regras ${ic('arrow')}</a></div>
-      <div class="pillar spot reveal"><span class="num">02</span><div class="ico">${ic('bolt')}</div><h3>Entrega automática</h3><p>Pagou no Pix, o servidor entrega na sua conta pelo ID do passaporte — sem ticket, sem espera de staff.</p><a href="#/loja">Ver pacotes ${ic('arrow')}</a></div>
+      <div class="pillar spot reveal"><span class="num">02</span><div class="ico">${ic('bolt')}</div><h3>${DEMO ? 'Loja VIP' : 'Entrega automática'}</h3><p>${DEMO ? 'Veja os pacotes da cidade e garanta o seu direto com a staff no Discord.' : 'Pagou no Pix, o servidor entrega na sua conta pelo ID do passaporte. Sem ticket e sem esperar staff.'}</p><a href="#/loja">Ver pacotes ${ic('arrow')}</a></div>
       <div class="pillar spot reveal"><span class="num">03</span><div class="ico">${ic('headset')}</div><h3>Denúncia com prova</h3><p>Ticket no Discord com vídeo completo e áudio. Sem prova, sem análise. Staff imparcial.</p>${s.discordUrl ? `<a href="${esc(s.discordUrl)}" target="_blank" rel="noopener">Ir para o Discord ${ic('arrow')}</a>` : ''}</div>
     </div>
   </div></section>
@@ -310,7 +331,7 @@ function viewRules(app, secId, qs) {
     <div>
       <p class="rh-eyebrow">${ic('book')} Regras oficiais · ${esc(s.serverName)}</p>
       <h1 class="rh-title">Regras da cidade</h1>
-      <p class="rh-lead">Leia antes de entrar no servidor. Ao jogar, você declara conhecer todas as regras — não saber não anula a punição.</p>
+      <p class="rh-lead">Leia antes de entrar no servidor. Entrou na cidade, você declara que conhece todas as regras. Não saber não livra ninguém da punição.</p>
       <div class="rh-stats"><span><b>${D.sections.length}</b> seções</span><span><b>${total}</b> regras</span>${s.rulesUpdatedAt ? `<span>Atualizado em <b>${fmtDate(s.rulesUpdatedAt)}</b></span>` : ''}</div>
     </div>
     <div class="rh-quick"><p>Mais procuradas</p><div>${['Amor à Vida', 'Power Gaming', 'Metagaming', 'Combat Login', 'Safezones', 'Revenge Kill', 'Roubo a Residência', 'Helicóptero', 'Algemas', 'Lista Negra'].map(t => `<button data-quick="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>
@@ -399,7 +420,7 @@ function ruleCard(r, q, open) {
   const sk = severity(r), sv = SEV[sk];
   const tIc = I.firstIcon(title) || 'doc';
   return `<article class="ri${open ? ' open' : ''}" data-id="${esc(r.id)}" data-sev="${sk}">
-    <button class="ri-h" aria-expanded="${open}"><span class="ri-ic">${ic(tIc)}</span><span class="ri-no">${no !== '§' ? esc(no) : '—'}</span><span class="ri-t">${hl(I.strip(title), q)}</span><span class="ri-sev s-${sk}"><i></i>${sv.label}</span>${ic('chevron', 'ri-chev')}</button>
+    <button class="ri-h" aria-expanded="${open}"><span class="ri-ic">${ic(tIc)}</span><span class="ri-no">${no !== '§' ? esc(no) : ''}</span><span class="ri-t">${hl(I.strip(title), q)}</span><span class="ri-sev s-${sk}"><i></i>${sv.label}</span>${ic('chevron', 'ri-chev')}</button>
     <div class="ri-b"><div><div class="ri-c${r.example || r.punishments?.length ? ' two' : ''}">
       <div class="ri-txt">${renderBody(r.body, q) || '<p>Sem texto adicional.</p>'}
         <button class="ri-link" data-copy="${esc(r.id)}">${ic('link')} Copiar link desta regra</button></div>
@@ -455,17 +476,13 @@ function viewStore(app) {
   const cats = [{ id: 'all', name: 'Tudo' }, ...(D.categories || []).filter(c => D.packages.some(p => p.category === c.id))];
   app.innerHTML = `
   <section class="page-head"><div class="wrap">
-    <div class="eyebrow">Loja oficial · Entrega automática</div>
+    <div class="eyebrow">${DEMO ? 'Loja oficial' : 'Loja oficial · Entrega automática'}</div>
     <h1 class="h2">Loja da<br><span class="out">Cohab</span></h1>
     <p class="lead">${esc(s.storeNotice || '')}</p>
   </div></section>
   <div class="wrap">
     ${s.storeOpen === false ? `<div class="empty" style="margin-bottom:100px"><b>Loja fechada</b>Volte em breve.</div>` : `
-    <div class="store-trust">
-      <div class="trust spot"><span class="i">${ic('pix')}</span><div><b>Pix na hora</b><small>Aprovação automática</small></div></div>
-      <div class="trust spot"><span class="i">${ic('pad')}</span><div><b>Cai direto na conta</b><small>Pelo ID do seu passaporte</small></div></div>
-      <div class="trust spot"><span class="i">${ic('shieldok')}</span><div><b>Acompanhe o pedido</b><small>Status em tempo real</small></div></div>
-    </div>
+    <div class="store-trust">${(DEMO ? [['discord', 'Compra pelo Discord', 'Abra um ticket com a staff'], ['pad', 'Entregue na cidade', 'Direto no seu passaporte'], ['shieldok', 'VIP sem imunidade', 'As regras valem pra todos']] : [['pix', 'Pix na hora', 'Aprovação automática'], ['pad', 'Cai direto na conta', 'Pelo ID do seu passaporte'], ['shieldok', 'Acompanhe o pedido', 'Status em tempo real']]).map(([i, b, t]) => `<div class="trust spot"><span class="i">${ic(i)}</span><div><b>${b}</b><small>${t}</small></div></div>`).join('')}</div>
     <div class="store-tabs" id="tabs">${cats.map(c => `<button data-c="${c.id}" class="${storeCat === c.id ? 'on' : ''}">${esc(c.name)}</button>`).join('')}</div>
     <div class="grid-pk" id="pkGrid"></div>`}
   </div>`;
@@ -487,7 +504,7 @@ function viewStore(app) {
             <ul>${(p.perks || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
             <div class="pk-foot">
               <div class="price">${p.oldPrice ? `<small>${BRL(p.oldPrice)}</small>` : ''}<b>${BRL(p.price).replace('R$', '<sup>R$</sup>')}</b></div>
-              <button class="add" data-add="${esc(p.id)}" ${off ? 'disabled' : ''}>${off ? (p.available === false ? 'Indisponível' : 'Esgotado') : ic('cart') + 'Comprar'}</button>
+              ${off ? `<button class="add" disabled>${p.available === false ? 'Indisponível' : 'Esgotado'}</button>` : DEMO ? `<a class="add" href="${esc(D.settings.discordUrl || '#')}" target="_blank" rel="noopener">${ic('discord')}Comprar no Discord</a>` : `<button class="add" data-add="${esc(p.id)}">${ic('cart')}Comprar</button>`}
             </div>
           </div>
         </div>
@@ -615,7 +632,7 @@ function showPayment(o) {
     </div>`;
   $('#pixCopy')?.addEventListener('click', () => copy($('#pixCode').value, 'Código Pix copiado'));
   const exp = o.createdAt + 30 * 60e3;
-  const tick = () => { const t = Math.max(0, exp - Date.now()); const el = $('#pixTimer'); if (el) el.textContent = t ? `O Pix expira em ${String(t / 60e3 | 0).padStart(2, '0')}:${String((t % 60e3) / 1e3 | 0).padStart(2, '0')}` : 'Pix expirado — gere um novo pedido'; };
+  const tick = () => { const t = Math.max(0, exp - Date.now()); const el = $('#pixTimer'); if (el) el.textContent = t ? `O Pix expira em ${String(t / 60e3 | 0).padStart(2, '0')}:${String((t % 60e3) / 1e3 | 0).padStart(2, '0')}` : 'Pix expirado. Gere um novo pedido.'; };
   tick();
   clearInterval(poll);
   let n = 0;
@@ -698,7 +715,7 @@ function viewOrder(app, code) {
 /* -------------------------------------------------------------- modo demonstração (sem servidor) */
 function demoDb() { return store.get('c2_demo_orders', {}); }
 function demoOrder(b) {
-  if (!/^\d+$/.test(b.gameId || '')) throw new Error('Informe seu ID (passaporte) da cidade — apenas números.');
+  if (!/^\d+$/.test(b.gameId || '')) throw new Error('Informe seu ID (passaporte) da cidade, só números.');
   if (!b.accept) throw new Error('Você precisa aceitar os termos da loja.');
   const items = b.items.map(c => { const p = D.packages.find(p => p.id === c.id); return { id: p.id, name: p.name, price: p.price, qty: c.qty }; });
   const sub = items.reduce((s, i) => s + i.price * i.qty, 0);

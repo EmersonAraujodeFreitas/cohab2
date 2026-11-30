@@ -131,3 +131,11 @@ body.adm{background:var(--night)}
 .dirty-bar[hidden]{display:none}
 .side nav a i .ic{width:18px;height:18px}
 .re-rule .t .ic{width:16px;height:16px;color:var(--sodium);margin-right:6px;vertical-align:-3px}
+.login-f{display:grid;gap:14px}
+.login-f[hidden]{display:none}
+.login-box{width:min(440px,100%)}
+.howto{font-size:14px;color:var(--muted);border-top:1px solid var(--line);padding-top:12px}
+.howto summary{cursor:pointer;font-weight:700;color:var(--sodium)}
+.howto ol{padding-left:18px;margin:10px 0;display:grid;gap:6px}
+.howto a{color:var(--sodium);word-break:break-all}
+.mode-pill{display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-size:11px;font-weight:700;color:var(--ok);background:#27d17f14;border:1px solid #27d17f40;border-radius:99px;padding:2px 8px}

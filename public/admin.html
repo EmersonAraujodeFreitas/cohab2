@@ -14,16 +14,36 @@
 </head>
 <body class="adm">
 <div id="login" class="login" hidden>
-  <form class="login-box" id="loginForm">
+  <div class="login-box">
     <img src="assets/logo.gif" alt="">
     <h1>Central da Staff</h1>
-    <p>Acesso restrito à administração da cidade.</p>
-    <div class="field"><label>Usuário</label><input name="user" autocomplete="username" required></div>
-    <div class="field"><label>Senha</label><input name="pass" type="password" autocomplete="current-password" required></div>
-    <div class="err" id="loginErr"></div>
-    <button class="btn block">Entrar</button>
-    <a href="./" class="back">← Voltar ao site</a>
-  </form>
+    <form id="loginForm" class="login-f" hidden>
+      <p>Acesso restrito à administração da cidade.</p>
+      <div class="field"><label>Usuário</label><input name="user" autocomplete="username" required></div>
+      <div class="field"><label>Senha</label><input name="pass" type="password" autocomplete="current-password" required></div>
+      <div class="err" id="loginErr"></div>
+      <button class="btn block">Entrar</button>
+    </form>
+    <form id="ghForm" class="login-f" hidden>
+      <p>Entre com a sua chave do GitHub. As alterações são salvas direto no repositório do site e entram no ar em cerca de 1 minuto.</p>
+      <div class="field"><label>Token do GitHub</label><input name="token" type="password" autocomplete="off" required placeholder="github_pat_..."></div>
+      <div class="field"><label>Repositório</label><input name="repo" required value="EmersonAraujodeFreitas/cohab2"></div>
+      <label class="check"><input type="checkbox" name="remember" checked> <span>Lembrar neste computador</span></label>
+      <div class="err" id="ghErr"></div>
+      <button class="btn block">Entrar no painel</button>
+      <details class="howto"><summary>Como criar o token (1 minuto)</summary>
+        <ol>
+          <li>Abra <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a>.</li>
+          <li>Dê um nome (ex.: Painel COHAB 2) e escolha a validade.</li>
+          <li>Em <b>Repository access</b>, marque <b>Only select repositories</b> e escolha <b>cohab2</b>.</li>
+          <li>Em <b>Permissions → Repository permissions → Contents</b>, escolha <b>Read and write</b>.</li>
+          <li>Clique em <b>Generate token</b>, copie e cole aqui.</li>
+        </ol>
+        <p>O token fica salvo só neste navegador. Não compartilhe com ninguém.</p>
+      </details>
+    </form>
+    <a href="./" class="back">Voltar ao site</a>
+  </div>
 </div>
 
 <div id="shell" class="shell" hidden>

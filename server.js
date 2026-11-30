@@ -117,7 +117,7 @@ function publicSettings() {
     connectUrl: s.connectUrl, instagramUrl: s.instagramUrl, tiktokUrl: s.tiktokUrl, youtubeUrl: s.youtubeUrl,
     announcement: s.announcement, accent: s.accent, logo: s.logo, storeOpen: s.storeOpen !== false,
     storeNotice: s.storeNotice, rulesUpdatedAt: s.rulesUpdatedAt, rulesUpdatedBy: s.rulesUpdatedBy,
-    footer: s.footer, payMode: s.mpAccessToken ? 'pix' : 'manual', heroStats: s.heroStats,
+    footer: s.footer, fivemCode: s.fivemCode, payMode: s.mpAccessToken ? 'pix' : 'manual', heroStats: s.heroStats,
   };
 }
 function serverStatus() {
@@ -354,7 +354,7 @@ async function route(req, res) {
     }
     if (M === 'PUT' && p === '/api/admin/settings') {
       const b = await readBody(req);
-      const allowed = ['serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'storeOpen', 'storeNotice', 'footer', 'publicUrl', 'manualPixKey', 'manualPixInstructions', 'heroStats'];
+      const allowed = ['serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'storeOpen', 'storeNotice', 'footer', 'publicUrl', 'manualPixKey', 'manualPixInstructions', 'heroStats', 'fivemCode'];
       for (const k of allowed) if (k in b) db.settings[k] = b[k];
       if (b.mpAccessToken) db.settings.mpAccessToken = String(b.mpAccessToken).trim();
       if (b.mpAccessToken === null) db.settings.mpAccessToken = '';

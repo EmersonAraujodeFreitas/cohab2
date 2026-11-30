@@ -647,3 +647,24 @@ mark{background:#ffae2b55;color:#fff;border-radius:3px;padding:0 2px}
 .sec-card .go{width:18px;height:18px;color:var(--dim);transition:transform .2s,color .2s}
 .sec-card:hover .go{transform:translateX(4px);color:var(--txt)}
 .h2 .out{display:inline-block;margin-top:.12em}
+/* GitHub Pages (sem servidor): sem carrinho e sem rastreio de pedido */
+body.static #cartBtn,body.static .nav a[data-r=pedido]{display:none}
+a.add{display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+a.add .ic{width:18px;height:18px}
+
+/* logo de fundo: sem bordas aparentes */
+.rh-mark{right:-40px;width:520px;opacity:.16;filter:grayscale(1) contrast(1.2);mix-blend-mode:screen;border-radius:0;
+  -webkit-mask-image:radial-gradient(closest-side,#000 55%,transparent 100%);mask-image:radial-gradient(closest-side,#000 55%,transparent 100%)}
+/* faixa do Discord + rodapé */
+.cta-dc{padding:0 0 70px}
+.cta-dc[hidden]{display:none}
+.cta-in{width:min(1240px,100% - 2*clamp(16px,3vw,40px));margin-inline:auto;display:flex;align-items:center;gap:22px;flex-wrap:wrap;padding:26px 28px;border-radius:18px;
+  background:radial-gradient(70% 140% at 0% 50%,#5865f22e,transparent 60%),var(--concrete);border:1px solid var(--line2)}
+.cta-logo{width:64px;height:64px;border-radius:14px;box-shadow:0 0 0 1px #ffffff1a}
+.cta-tx{flex:1;min-width:220px}
+.cta-tx b{display:block;font:400 30px/1.1 var(--display);text-transform:uppercase}
+.cta-tx p{margin:6px 0 0;color:var(--muted)}
+.cta-dc .btn{--b:#5865f2;color:#fff}
+.foot-nav{display:flex;gap:18px;flex-wrap:wrap}
+.foot-nav a{color:var(--muted);font-weight:600;font-size:14px}
+.foot-nav a:hover{color:var(--txt)}
