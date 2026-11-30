@@ -2352,6 +2352,30 @@
     }
    ],
    "available": false
+  },
+  {
+   "id": "teste-entrega",
+   "category": "extras",
+   "name": "Teste de Entrega",
+   "tier": "extra",
+   "price": 1,
+   "oldPrice": null,
+   "badge": "TESTE",
+   "emblem": "TESTE",
+   "image": "",
+   "active": false,
+   "available": true,
+   "stock": "",
+   "description": "Pacote oculto para a staff testar se a entrega cai no jogo.",
+   "perks": [
+    "R$ 1.000 no banco do personagem"
+   ],
+   "actions": [
+    {
+     "type": "money",
+     "value": 1000
+    }
+   ]
   }
  ],
  "categories": [

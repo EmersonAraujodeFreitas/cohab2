@@ -465,12 +465,20 @@ function fivem() {
       <div class="kpi"><small>Jogadores</small><b>${st.online ? st.players + '/' + st.maxPlayers : '-'}</b><span>informado pelo servidor</span></div>
       <div class="kpi"><small>Fila de entrega</small><b>${D.orders.filter(o => o.status === 'paid').length}</b><span>pedidos pagos aguardando</span></div>
     </div>
+    <form class="panel" id="tstF"><h3>Enviar entrega de teste</h3>
+      <p class="help">Entre na cidade, informe o seu ID e escolha um pacote. O pedido vai direto pra fila do servidor, sem pagamento. Em até ${30} segundos deve cair no jogo e aparecer como "Entregue" em Pedidos.</p>
+      <div class="form-grid">
+        <div class="field"><label>ID (passaporte) do jogador</label><input name="gameId" inputmode="numeric" required placeholder="ex.: 1"></div>
+        <div class="field"><label>Pacote</label><select name="packageId">${D.packages.map(p => `<option value="${esc(p.id)}" ${p.id === 'teste-entrega' ? 'selected' : ''}>${esc(p.name)}${p.active === false ? ' (oculto)' : ''}</option>`).join('')}</select></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:14px;align-items:center;flex-wrap:wrap"><button class="btn sm">Enviar teste</button><span id="tstOut" class="help" style="margin:0"></span></div>
+    </form>
     <div class="panel"><h3>Chave da API</h3><p class="help">Cole no <b>config.lua</b> do resource <b>cohab2_loja</b>. Quem tem esta chave consegue confirmar entregas não compartilhe.</p>
       <div class="keyline"><input readonly value="${esc(s.fivemApiKey)}" id="apiKey"><button class="mini" id="cpKey">Copiar</button><button class="mini bad" id="regen">Gerar nova</button></div></div>
     <div class="panel"><h3>config.lua</h3><p class="help">Arquivo <b>resources/cohab2_loja/config.lua</b> no servidor FiveM:</p>
-<div class="code">Config.ApiUrl      = '${esc(url)}'
+<div class="code">Config.ApiUrl      = 'http://127.0.0.1:3000'  -- mesma VPS; se for outra máquina use ${esc(url)}
 Config.ApiKey      = '${esc(s.fivemApiKey)}'
-Config.Framework   = 'vrpex'   -- 'vrpex' | 'creative' | 'qbcore' | 'esx'
+Config.Framework   = 'creative'
 Config.PollSeconds = 30</div></div>
     <div class="panel"><h3>Como funciona</h3>
       <ol style="margin:0;padding-left:20px;color:#cfd3dc;display:grid;gap:8px">
@@ -480,6 +488,24 @@ Config.PollSeconds = 30</div></div>
         <li>Se estiver offline, o pedido fica <b>Aguardando jogador</b> e é entregue assim que ele entrar.</li>
         <li>O resource confirma em <span class="mono">/api/fivem/ack</span> e o site mostra "Entregue" para o comprador.</li>
       </ol></div>`;
+  $('#tstF').onsubmit = async e => {
+    e.preventDefault();
+    const b = Object.fromEntries(new FormData(e.target));
+    $('#tstOut').textContent = 'Enviando...';
+    try {
+      const r = await api('/api/admin/test-order', 'POST', b);
+      $('#tstOut').innerHTML = `Pedido <b>${esc(r.code)}</b> na fila. Acompanhe abaixo:`;
+      let n = 0;
+      const t = setInterval(async () => {
+        await reload(); const o = D.orders.find(x => x.id === r.id); n++;
+        if (!o) return;
+        const ds = o.delivery?.status;
+        const txt = o.status === 'delivered' ? '<b style="color:var(--ok)">Entregue no jogo!</b>' : ds === 'waiting' ? 'Aguardando o jogador entrar na cidade...' : ds === 'error' ? '<b style="color:#ff7070">Erro: ' + esc(o.history.at(-1)?.msg || '') + '</b>' : 'Na fila, esperando o servidor buscar...';
+        $('#tstOut').innerHTML = `Pedido <b>${esc(r.code)}</b>: ${txt}`;
+        if (o.status === 'delivered' || ds === 'error' || n > 40) clearInterval(t);
+      }, 5000);
+    } catch (err) { $('#tstOut').textContent = err.message; }
+  };
   $('#cpKey').onclick = () => { navigator.clipboard.writeText(s.fivemApiKey); toast('Chave copiada'); };
   $('#regen').onclick = async () => { if (!confirm('Gerar nova chave? O servidor FiveM para de entregar até você atualizar o config.lua.')) return; await api('/api/admin/settings', 'PUT', { regenFivemKey: true }); await reload(); fivem(); toast('Nova chave gerada'); };
 }

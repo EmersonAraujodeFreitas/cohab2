@@ -1,5 +1,5 @@
 /* =====================================================================
-   COHAB 2 RP — Servidor do site (regras, loja e painel administrativo)
+   COHAB 2 RP · Servidor do site (regras, loja e painel administrativo)
    Node 18+ · sem dependências externas (não precisa de npm install)
    ===================================================================== */
 'use strict';
@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const PORT = Number(process.env.PORT || 80);
+const PORT = Number(process.env.PORT || 3000);
 const ROOT = __dirname;
 const PUBLIC = path.join(ROOT, 'public');
 const DATA_DIR = path.join(ROOT, 'data');
@@ -20,8 +20,16 @@ const UPLOADS = path.join(PUBLIC, 'uploads');
 let db;
 function loadDb() {
   if (!fs.existsSync(DB_FILE)) {
-    fs.copyFileSync(SEED_FILE, DB_FILE);
-    console.log('[db] banco criado a partir do seed.json');
+    const seed = JSON.parse(fs.readFileSync(SEED_FILE, 'utf8'));
+    // usa o conteúdo editado pelo painel do GitHub Pages (public/site.json), se existir
+    const siteFile = path.join(PUBLIC, 'site.json');
+    if (fs.existsSync(siteFile)) {
+      const site = JSON.parse(fs.readFileSync(siteFile, 'utf8'));
+      Object.assign(seed.settings, site.settings || {});
+      for (const k of ['sections', 'packages', 'categories']) if (Array.isArray(site[k])) seed[k] = site[k];
+    }
+    fs.writeFileSync(DB_FILE, JSON.stringify(seed, null, 1));
+    console.log('[db] banco criado com as regras e a loja do site.json');
   }
   db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
   db.orders ||= []; db.users ||= []; db.coupons ||= []; db.log ||= [];
@@ -168,7 +176,7 @@ function markPaid(order, by) {
   order.status = 'paid';
   order.paidAt = Date.now();
   order.delivery = { status: 'queued', attempts: 0, nonce: crypto.randomBytes(4).toString('hex') };
-  order.history.push({ at: Date.now(), msg: 'Pagamento aprovado (' + by + ') — entrega na fila do servidor' });
+  order.history.push({ at: Date.now(), msg: 'Pagamento aprovado (' + by + '). Entrega na fila do servidor' });
   const c = db.coupons.find(c => c.code === order.coupon);
   if (c) c.uses = (c.uses || 0) + 1;
   for (const it of order.items) {
@@ -231,7 +239,7 @@ async function route(req, res) {
     const b = await readBody(req);
     const gameId = clean(b.gameId, 20);
     const email = clean(b.email, 120);
-    if (!/^\d{1,10}$/.test(gameId)) return send(res, 400, { error: 'Informe seu ID (passaporte) da cidade — apenas números.' });
+    if (!/^\d{1,10}$/.test(gameId)) return send(res, 400, { error: 'Informe seu ID (passaporte) da cidade, só números.' });
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return send(res, 400, { error: 'E-mail inválido.' });
     if (!b.accept) return send(res, 400, { error: 'Você precisa aceitar os termos da loja.' });
     const items = [];
@@ -310,7 +318,7 @@ async function route(req, res) {
       o.delivery.attempts++;
       if (b.status === 'delivered') {
         o.delivery.status = 'delivered'; o.delivery.at = Date.now(); o.status = 'delivered';
-        o.history.push({ at: Date.now(), msg: 'Entregue na conta ID ' + o.gameId + (b.message ? ' — ' + clean(b.message, 300) : '') });
+        o.history.push({ at: Date.now(), msg: 'Entregue na conta ID ' + o.gameId + (b.message ? ': ' + clean(b.message, 300) : '') });
       } else if (b.status === 'waiting') {
         if (o.delivery.status !== 'waiting') o.history.push({ at: Date.now(), msg: 'Aguardando o jogador entrar na cidade' });
         o.delivery.status = 'waiting';
@@ -383,6 +391,23 @@ async function route(req, res) {
       if (m[2] === 'cancel') { o.status = 'cancelled'; o.history.push({ at: Date.now(), msg: 'Cancelado por ' + who }); }
       if (m[2] === 'delivered') { o.status = 'delivered'; o.delivery = { ...(o.delivery || {}), status: 'delivered', at: Date.now() }; o.history.push({ at: Date.now(), msg: 'Marcado como entregue por ' + who }); }
       audit(who, `Pedido ${o.code}: ${m[2]}`); saveDb(); return send(res, 200, { ok: true });
+    }
+    if (M === 'POST' && p === '/api/admin/test-order') {
+      const b = await readBody(req);
+      const gameId = clean(b.gameId, 20);
+      const pk = db.packages.find(x => x.id === b.packageId);
+      if (!/^\d{1,10}$/.test(gameId)) return send(res, 400, { error: 'Informe o ID (passaporte) do jogador.' });
+      if (!pk) return send(res, 400, { error: 'Pacote não encontrado.' });
+      if (!(pk.actions || []).length) return send(res, 400, { error: 'Esse pacote não tem nenhuma entrega configurada.' });
+      const order = {
+        id: crypto.randomUUID(), code: 'TESTE-' + crypto.randomBytes(2).toString('hex').toUpperCase(),
+        createdAt: Date.now(), status: 'pending', gameId, email: 'teste@staff', name: 'Teste da staff', discord: '',
+        items: [{ id: pk.id, name: pk.name, price: 0, qty: 1 }], subtotal: 0, discount: 0, coupon: null, total: 0,
+        payMode: 'teste', history: [{ at: Date.now(), msg: 'Entrega de teste criada por ' + who }],
+      };
+      markPaid(order, 'teste da staff');
+      db.orders.unshift(order); audit(who, `Entrega de teste ${order.code} para o ID ${gameId}`); saveDb();
+      return send(res, 200, { ok: true, code: order.code, id: order.id });
     }
     if (M === 'POST' && p === '/api/admin/upload') {
       const b = await readBody(req, 8e6);

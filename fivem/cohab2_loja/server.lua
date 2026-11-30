@@ -38,17 +38,35 @@ F.vrpex = {
   ungroup   = function(id, g) vRP.removeUserGroup(id, g) return true end,
   notify    = function(src, msg) TriggerClientEvent('Notify', src, 'sucesso', msg, 10000) end,
 }
+local function randomPlate()
+  local chars, p = 'ABCDEFGHJKLMNPQRSTUVWXYZ', ''
+  for i = 1, 8 do
+    if i == 1 or i == 2 or i == 6 or i == 7 or i == 8 then local n = math.random(1, #chars) p = p .. chars:sub(n, n)
+    else p = p .. tostring(math.random(0, 9)) end
+  end
+  return p
+end
+
 F.creative = {
   getSource = function(id) return vRP.Source(id) end,
   money     = function(id, src, v) vRP.GiveBank(id, v) return true end,
   item      = function(id, src, item, n) vRP.GenerateItem(id, item, n, true) return true end,
   vehicle   = function(id, src, model)
-    local t = Config.VehicleTable.creative
-    return sql(('INSERT IGNORE INTO %s (%s, %s) VALUES (?, ?)'):format(t.table, t.idColumn, t.modelColumn), { id, model })
+    local C = Config.Creative
+    local plate
+    local okPlate, gen = pcall(function() return vRP.GeneratePlate() end)
+    plate = (okPlate and gen) or randomPlate()
+    -- 1º: query pronta da base Creative
+    local ok = pcall(function()
+      vRP.Query(C.vehicleQuery, { Passport = id, vehicle = model, plate = plate, work = 'false', tax = os.time() })
+    end)
+    if ok then return true end
+    -- 2º: SQL direto pelo oxmysql
+    return sql(C.vehicleSql, { id, model, plate, 'false', os.time() })
   end,
-  group     = function(id, src, g) vRP.SetPermission(id, g) return true end,
+  group     = function(id, src, g) vRP.SetPermission(id, g, Config.Creative.groupLevel or 1) return true end,
   ungroup   = function(id, g) vRP.RemovePermission(id, g) return true end,
-  notify    = function(src, msg) TriggerClientEvent('Notify', src, 'verde', msg, 10000) end,
+  notify    = function(src, msg) Config.Creative.notify(src, msg) end,
 }
 F.custom = Config.Custom
 local function fw() return F[Config.Framework] or F.custom end
@@ -178,3 +196,35 @@ end)
 
 -- comando de console para forçar uma busca: cohab2_loja
 RegisterCommand('cohab2_loja', function(src) if src == 0 then print('[cohab2_loja] buscando entregas...') poll() end end, true)
+
+--[[ TESTE DE ENTREGA (só pelo console do servidor / txAdmin)
+  cohab2_teste <ID> money 1000
+  cohab2_teste <ID> item <nome_do_item> 1
+  cohab2_teste <ID> vehicle <modelo>
+  cohab2_teste <ID> group <Grupo> 1
+  cohab2_teste <ID> command "say teste {id}"
+  O jogador precisa estar online (menos no command).
+]]
+RegisterCommand('cohab2_teste', function(src, args)
+  if src ~= 0 then return end
+  local id, tipo, valor, extra = tonumber(args[1]), args[2], args[3], args[4]
+  if not id or not tipo or not valor then
+    print('^3uso: cohab2_teste <ID> <money|item|vehicle|group|command> <valor> [quantidade/dias]^7')
+    return
+  end
+  local f = fw()
+  local okSrc, psrc = pcall(f.getSource, id)
+  if (not okSrc or not psrc) and tipo ~= 'command' then
+    print(('^1[cohab2_teste] O ID %s não está online. Entre na cidade e tente de novo.^7'):format(id))
+    return
+  end
+  local a = { type = tipo, value = tipo == 'money' and tonumber(valor) or valor, amount = tonumber(extra) or 1, days = tonumber(extra) or 0 }
+  local ok, res, err = pcall(runAction, f, id, psrc, a)
+  if ok and res ~= false then
+    print(('^2[cohab2_teste] OK: %s "%s" entregue ao ID %s. Confira no jogo.^7'):format(tipo, valor, id))
+    if psrc then pcall(f.notify, psrc, 'Teste de entrega da loja: ' .. tipo .. ' ' .. valor) end
+  else
+    print(('^1[cohab2_teste] FALHOU: %s^7'):format(tostring(err or res)))
+    print('^1Se a mensagem fala de função "nil", a sua versão da Creative usa outro nome. Mande o erro pro suporte do site.^7')
+  end
+end, true)

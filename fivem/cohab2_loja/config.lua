@@ -1,35 +1,58 @@
 Config = {}
 
--- Endereço do site (sem barra no final) e chave copiada do painel → Integração FiveM
-Config.ApiUrl      = 'https://SEU-SITE.squareweb.app'
+-- Endereço do site. Se o site roda na MESMA VPS do FiveM, use o endereço local (mais rápido):
+--   Config.ApiUrl = 'http://127.0.0.1:3000'
+-- Se roda em outra máquina, use o domínio: 'https://loja.seudominio.com.br'
+Config.ApiUrl      = 'http://127.0.0.1:3000'
+
+-- Chave copiada do painel do site → Integração FiveM
 Config.ApiKey      = 'COLE_A_CHAVE_DO_PAINEL_AQUI'
 
--- 'vrpex' (vRP clássico / vRPex) | 'creative' (Creative v5+) | 'custom' (edite as funções abaixo)
-Config.Framework   = 'vrpex'
+-- 'creative' (Creative v5/v6) | 'vrpex' | 'custom'
+Config.Framework   = 'creative'
 
 Config.PollSeconds = 30     -- de quanto em quanto tempo busca entregas
-Config.Debug       = false
+Config.Debug       = false  -- true mostra mais detalhes no console
 
--- Tabela de veículos (precisa do oxmysql). Ajuste para o banco da sua base.
-Config.VehicleTable = {
-  vrpex    = { table = 'vrp_user_vehicles', idColumn = 'user_id',  modelColumn = 'vehicle' },
-  creative = { table = 'vehicles',          idColumn = 'Passport', modelColumn = 'vehicle' },
-}
-
--- Mensagem que aparece para o jogador quando a compra cai
+-- Mensagem que aparece pro jogador quando a compra cai
 Config.Message = 'Sua compra %s foi entregue! Obrigado por apoiar a COHAB 2.'
 
---[[ FRAMEWORK CUSTOM ------------------------------------------------------
-  Se a sua base não for vRPex/Creative, use Config.Framework = 'custom'
-  e implemente as funções abaixo. Cada uma recebe o ID (passaporte) do
-  jogador. Devolva true quando der certo.
----------------------------------------------------------------------------]]
+------------------------------------------------------------------------
+-- CREATIVE
+------------------------------------------------------------------------
+Config.Creative = {
+  -- Nível da permissão dada nos pacotes de VIP (vRP.SetPermission(Passaporte, Grupo, Nivel))
+  groupLevel = 1,
+
+  -- Carro na garagem. Primeiro tenta a query pronta da base; se não existir, usa o SQL abaixo (oxmysql).
+  vehicleQuery = 'vehicles/addVehicles',
+  vehicleSql   = 'INSERT IGNORE INTO vehicles (Passport, vehicle, plate, work, tax) VALUES (?, ?, ?, ?, ?)',
+
+  -- Aviso na tela (Notify da Creative). A ordem dos parâmetros muda entre versões:
+  --   v5:  TriggerClientEvent('Notify', src, 'verde', msg, 10000)
+  --   v6:  TriggerClientEvent('Notify', src, 'Loja', msg, 'verde', 10000)
+  notify = function(src, msg)
+    TriggerClientEvent('Notify', src, 'verde', msg, 10000)
+  end,
+}
+
+------------------------------------------------------------------------
+-- VRPEX (vRP clássico)
+------------------------------------------------------------------------
+Config.VehicleTable = {
+  vrpex = { table = 'vrp_user_vehicles', idColumn = 'user_id', modelColumn = 'vehicle' },
+}
+
+------------------------------------------------------------------------
+-- CUSTOM: outra base? Use Config.Framework = 'custom' e preencha.
+-- Cada função recebe o ID (passaporte). Devolva true quando der certo.
+------------------------------------------------------------------------
 Config.Custom = {
-  getSource = function(id) return nil end,                 -- source do jogador online ou nil
+  getSource = function(id) return nil end,
   money     = function(id, src, amount) return false end,
   item      = function(id, src, item, amount) return false end,
   vehicle   = function(id, src, model) return false end,
   group     = function(id, src, group) return false end,
-  ungroup   = function(id, group) return false end,         -- usado quando o VIP vence
+  ungroup   = function(id, group) return false end,
   notify    = function(src, msg) TriggerClientEvent('chat:addMessage', src, { args = { 'LOJA', msg } }) end,
 }

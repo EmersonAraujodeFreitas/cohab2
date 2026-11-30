@@ -1,0 +1,15 @@
+[Unit]
+Description=COHAB 2 - site (regras, loja e painel)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/cohab2
+EnvironmentFile=/etc/cohab2.env
+ExecStart=/usr/bin/node /opt/cohab2/server.js
+Restart=always
+RestartSec=3
+User=root
+
+[Install]
+WantedBy=multi-user.target
