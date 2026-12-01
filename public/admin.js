@@ -962,6 +962,12 @@ function catalog() {
   const c = JSON.parse(JSON.stringify(D.catalog || {}));
   for (const k of Object.keys(CAT)) c[k] ||= [];
   let changed = false;
+  const T2K = { item: 'items', vehicle: 'vehicles', group: 'groups', command: 'commands' };
+  (D.packages || []).forEach(p => (p.actions || []).forEach(a => {
+    const k = T2K[a.type]; if (!k || !a.value || c[k].some(x => x.code === String(a.value))) return;
+    const x = { code: String(a.value), label: '', note: 'veio do pacote ' + p.name }; if (k === 'groups') x.days = a.days ?? ''; if (k === 'items') x.qty = a.amount ?? 1;
+    c[k].push(x); changed = true;
+  }));
   const usedIn = (type, code) => (D.packages || []).filter(p => (p.actions || []).some(a => a.type === type && String(a.value) === code)).map(p => p.name);
   const row = (k, x, i) => {
     const A = CAT[k], used = x.code ? usedIn(A.type, x.code) : [];
@@ -973,6 +979,64 @@ function catalog() {
       <td style="white-space:nowrap;text-align:right">${used.length ? `<span class="st delivered" title="${esc(used.join(', '))}">${used.length} pacote${used.length > 1 ? 's' : ''}</span> ` : ''}<button type="button" class="mini" data-ct="${k}:${i}" title="Testar no jogo">Testar</button> <button type="button" class="mini bad" data-cr="${k}:${i}" title="Remover">×</button></td>
     </tr>`;
   };
+
+  const T = { item: 'items', vehicle: 'vehicles', group: 'groups', command: 'commands' };
+  const nameOf = (a) => { const x = (c[T[a.type]] || []).find(x => x.code === String(a.value)); return x?.label || String(a.value); };
+  const chip = a => a.type === 'money' ? `R$ ${Number(a.value || 0).toLocaleString('pt-BR')} no banco`
+    : a.type === 'item' ? `${a.amount || 1}× ${esc(nameOf(a))}` : a.type === 'group' ? `${esc(nameOf(a))} · ${+a.days ? a.days + ' dias' : 'permanente'}`
+    : a.type === 'vehicle' ? `Carro: ${esc(nameOf(a))}` : `Comando: ${esc(nameOf(a))}`;
+  const missing = p => {
+    const acts = p.actions || [], has = t => acts.filter(a => a.type === t).length, txt = (p.perks || []).join(' | ').toLowerCase(), out = [];
+    if (!acts.length) out.push('nenhuma entrega configurada');
+    const cars = (txt.match(/(\d+)\s*carros?/) || [])[1];
+    if (/carro|helic[oó]ptero|moto|ve[ií]culo/.test(txt) && !/tudo do/.test(txt.split('|').find(l => /carro|helic|moto|ve[ií]culo/.test(l)) || '') && has('vehicle') < (Number(cars) || 1)) out.push(`promete ${cars ? cars + ' carro(s)' : /helic/.test(txt) ? 'helicóptero' : 'veículo'}, entrega ${has('vehicle')}`);
+    if (/casa|mans[aã]o|apartamento/.test(txt) && !has('item') && !has('command')) out.push('promete casa/mansão, mas nada é entregue para isso');
+    if (/\d+\s*dias/.test(txt) && !has('group')) out.push('promete dias de VIP, mas não dá nenhum grupo');
+    if (acts.some(a => T[a.type] && !(c[T[a.type]] || []).some(x => x.code === String(a.value)))) out.push('usa código fora da lista abaixo');
+    return out;
+  };
+  const pkPanel = () => {
+    const pks = D.packages || [];
+    return `<div class="panel"><h3>Entregas por pacote</h3>
+      <p class="help">O que cada pacote da loja <b>promete</b> no card e o que ele <b>entrega de verdade</b> no jogo. Clique em <b>Configurar</b> para escolher da lista de itens abaixo.</p>
+      ${pks.length ? `<div class="scroll-x"><table class="tbl"><thead><tr><th>Pacote</th><th>Promete no site</th><th>Entrega no jogo</th><th></th></tr></thead><tbody>${pks.map(p => { const miss = missing(p); return `<tr>
+        <td><b>${esc(p.name)}</b><br><small style="color:var(--dim)">${BRL(p.price)}${p.active === false ? ' · oculto' : p.available === false ? ' · indisponível' : ''}</small></td>
+        <td style="max-width:260px"><small>${(p.perks || []).map(esc).join('<br>') || '-'}</small></td>
+        <td>${(p.actions || []).map(a => `<span class="st delivered" style="display:inline-block;margin:2px 4px 2px 0">${chip(a)}</span>`).join('') || ''}${miss.map(m => `<div class="cat-warn">${window.C2I.svg('alert')} ${esc(m)}</div>`).join('')}</td>
+        <td style="text-align:right"><button type="button" class="mini y" data-pe="${esc(p.id)}">Configurar</button></td></tr>`; }).join('')}</tbody></table></div>` : '<p class="help">Nenhum pacote cadastrado. Crie em Loja e pacotes.</p>'}
+    </div>`;
+  };
+  const editDelivery = id => {
+    const p = D.packages.find(x => x.id === id); if (!p) return;
+    if (changed) return toast('Salve os itens do jogo antes de configurar um pacote.', 1);
+    const opts = (type, val) => { const list = c[T[type]] || []; const known = list.some(x => x.code === String(val));
+      return (val && !known ? `<option value="${esc(val)}" selected>${esc(val)} (não está na lista)</option>` : '') + (list.length ? '' : '<option value="">Cadastre na lista abaixo primeiro</option>')
+        + list.map(x => `<option value="${esc(x.code)}" ${x.code === String(val) ? 'selected' : ''}>${esc(x.label ? x.label + ' (' + x.code + ')' : x.code)}</option>`).join(''); };
+    const line = (a = { type: 'group', value: '' }) => `<div class="act-row dl-row"><select data-a="type">${Object.entries(ACTIONS).map(([k, v]) => `<option value="${k}" ${a.type === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
+      ${a.type === 'money' ? `<input data-a="value" type="number" min="0" value="${esc(a.value)}" placeholder="Valor in-game">` : `<select data-a="value">${opts(a.type, a.value)}</select>`}
+      <input data-a="extra" type="number" min="0" value="${esc(a.type === 'item' ? (a.amount ?? 1) : a.type === 'group' ? (a.days ?? 0) : '')}" placeholder="${esc(ACTIONS[a.type]?.extra || '-')}" ${ACTIONS[a.type]?.extra ? '' : 'disabled'}><button type="button" class="mini bad" data-arm>×</button></div>`;
+    openModal(`<h3>Entrega no jogo: ${esc(p.name)}</h3>
+      <p class="help">Promete no site: ${(p.perks || []).map(esc).join(' · ') || '-'}</p>
+      <div id="dlRows">${(p.actions || []).map(line).join('')}</div>
+      <button type="button" class="mini ok" id="dlAdd">+ Adicionar entrega</button>
+      <div style="display:flex;gap:8px;margin-top:16px"><button class="btn sm" id="dlSave">Salvar entrega do pacote</button><button class="btn ghost sm" type="button" onclick="document.getElementById('mod').hidden=true">Cancelar</button></div>`);
+    const box = $('#dlRows');
+    const read = row => { const type = $('[data-a=type]', row).value, v = $('[data-a=value]', row).value, ex = $('[data-a=extra]', row).value;
+      const r = { type, value: type === 'money' ? Number(v) || 0 : v }; if (type === 'item') r.amount = Number(ex) || 1; if (type === 'group') r.days = Number(ex) || 0; return r; };
+    $('#dlAdd').onclick = () => box.insertAdjacentHTML('beforeend', line());
+    box.onclick = e => { if (e.target.closest('[data-arm]')) e.target.closest('.act-row').remove(); };
+    box.onchange = e => {
+      const row = e.target.closest('.act-row'); if (!row) return;
+      if (e.target.dataset.a === 'type') { row.outerHTML = line({ type: e.target.value, value: '' }); return; }
+      if (e.target.dataset.a === 'value') { const t = $('[data-a=type]', row).value, x = (c[T[t]] || []).find(x => x.code === e.target.value), ex = $('[data-a=extra]', row);
+        if (x && t === 'group' && x.days !== '' && x.days != null) ex.value = x.days; if (x && t === 'item' && x.qty) ex.value = x.qty; }
+    };
+    $('#dlSave').onclick = async () => {
+      const actions = $$('.act-row', box).map(read).filter(a => a.value !== '' && a.value !== 0);
+      const packages = D.packages.map(x => x.id === p.id ? { ...x, actions } : x);
+      try { await api('/api/admin/store', 'PUT', { packages }); await reload(); closeModal(); toast('Entrega do pacote salva.'); catalog(); } catch (err) { toast(err.message, 1); }
+    };
+  };
   const draw = () => {
     $('#tab').innerHTML = `
     <div class="panel"><h3>Para o programador da cidade</h3>
@@ -980,6 +1044,7 @@ function catalog() {
       <div class="form-grid" style="margin-top:14px"><div class="field"><label>ID do jogador para os testes (veja com /meuid)</label><input id="catGid" placeholder="ex.: 1" value="${esc(sessionStorage.getItem('c2_tgid') || '')}"></div>
       <div class="field"><label>&nbsp;</label><span class="help" style="margin:0">${MODE === 'server' ? 'O botão <b>Testar</b> manda a entrega de verdade para esse ID (ele precisa estar na cidade).' : 'No modo GitHub o botão <b>Testar</b> copia o comando para colar no console do servidor (F8 do txAdmin).'}</span></div></div>
     </div>
+    ${pkPanel()}
     ${Object.entries(CAT).map(([k, A]) => `
     <div class="panel"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">${A.name} <small style="color:var(--dim);font-weight:500">(${c[k].length})</small></h3>
       <span style="display:flex;gap:6px"><button type="button" class="mini" data-cp="${k}">Colar lista</button><button type="button" class="mini ok" data-ca="${k}">+ Adicionar</button></span></div>
@@ -1008,6 +1073,7 @@ function catalog() {
   };
   tab.onclick = async e => {
     const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.pe) return editDelivery(t.dataset.pe);
     if (t.dataset.ca) { c[t.dataset.ca].push({ code: '', label: '' }); touch(); draw(); const ins = $$(`tr[data-k=${t.dataset.ca}] [data-f=code]`); ins.at(-1)?.focus(); }
     if (t.dataset.cr) { const [k, i] = t.dataset.cr.split(':'); c[k].splice(+i, 1); touch(); draw(); }
     if (t.dataset.cp) {

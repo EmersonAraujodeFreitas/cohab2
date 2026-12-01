@@ -153,3 +153,5 @@ body.adm{background:var(--night)}
 .cat-tbl td{padding:6px 6px}.cat-in{width:100%;min-width:90px;height:38px;padding:0 10px;border-radius:8px;background:var(--asphalt);border:1px solid var(--line2);color:var(--txt)}
 .cat-in:focus{border-color:var(--sodium);outline:none}
 #catPaste{padding:10px;border-radius:10px;background:var(--asphalt);border:1px solid var(--line2);color:var(--txt);font-family:var(--mono)}
+.cat-warn{display:flex;align-items:center;gap:6px;margin-top:4px;color:#ffb347;font-size:12.5px}.cat-warn svg{width:14px;height:14px;flex:none}
+.dl-row select[data-a=value]{min-width:0}

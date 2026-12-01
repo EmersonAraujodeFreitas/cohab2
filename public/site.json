@@ -2453,5 +2453,49 @@
    }
   ],
   "changelog": []
+ },
+ "catalog": {
+  "items": [
+   {
+    "code": "identidade",
+    "label": "Identidade (troca de nome)",
+    "qty": 1,
+    "note": ""
+   }
+  ],
+  "vehicles": [
+   {
+    "code": "sultanrs",
+    "label": "Sultan RS",
+    "note": ""
+   }
+  ],
+  "groups": [
+   {
+    "code": "VipBronze",
+    "label": "VIP Bronze",
+    "days": 30,
+    "note": ""
+   },
+   {
+    "code": "VipPrata",
+    "label": "VIP Prata",
+    "days": 30,
+    "note": ""
+   },
+   {
+    "code": "VipOuro",
+    "label": "VIP Ouro",
+    "days": 30,
+    "note": ""
+   },
+   {
+    "code": "VipDiamante",
+    "label": "VIP Diamante",
+    "days": 30,
+    "note": ""
+   }
+  ],
+  "commands": []
  }
 }
