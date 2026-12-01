@@ -1286,6 +1286,13 @@ const CAT = {
   groups: { name: 'Grupos / VIP', short: 'VIP / grupos', type: 'group', code: 'Nome do grupo', ph: 'ex.: Ouro', extra: 'Dias padrão', help: 'O grupo ou permissão que o jogador recebe (Creative/vRPex: groups.lua; QBCore/ESX: job ou grupo). Dias padrão = 0 para permanente.' },
   commands: { name: 'Comandos de console', short: 'Comandos', type: 'command', code: 'Comando', ph: 'ex.: addvip {id} ouro 30', extra: null, help: 'Qualquer comando que o console do servidor aceite. Use {id} para o ID do jogador e {source} para o número dele online.' },
 };
+/* biblioteca de carros populares em cidades brasileiras (nomes de spawn SUGERIDOS: cada mod usa o seu) */
+const CAR_LIB = {
+  'Nacionais': [['fusca', 'Fusca'], ['kombi', 'Kombi'], ['celta', 'Celta'], ['gol', 'Gol'], ['uno', 'Uno Mille'], ['opala', 'Opala'], ['chevette', 'Chevette'], ['corsa', 'Corsa'], ['palio', 'Palio'], ['voyage', 'Voyage'], ['saveiro', 'Saveiro'], ['onix', 'Onix'], ['hb20', 'HB20'], ['golfgti', 'Golf GTI'], ['jetta', 'Jetta'], ['civic', 'Civic'], ['corolla', 'Corolla']],
+  'Picapes e SUVs': [['hilux', 'Hilux'], ['s10', 'S10'], ['amarok', 'Amarok'], ['strada', 'Strada'], ['toro', 'Toro'], ['ranger', 'Ranger'], ['g63', 'Mercedes G63'], ['rrsport', 'Range Rover Sport'], ['urus', 'Lamborghini Urus'], ['cayenne', 'Porsche Cayenne']],
+  'Esportivos e luxo': [['488', 'Ferrari 488'], ['laferrari', 'LaFerrari'], ['f8', 'Ferrari F8'], ['huracan', 'Lamborghini Huracán'], ['aventador', 'Lamborghini Aventador'], ['911turbos', 'Porsche 911 Turbo S'], ['720s', 'McLaren 720S'], ['r8', 'Audi R8'], ['m4', 'BMW M4'], ['camaro', 'Camaro'], ['mustang', 'Mustang'], ['gtr', 'Nissan GT-R'], ['supra', 'Toyota Supra']],
+  'Motos': [['cg160', 'Honda CG 160'], ['biz', 'Honda Biz'], ['bros', 'Honda Bros'], ['hornet', 'Honda Hornet'], ['xj6', 'Yamaha XJ6'], ['r1', 'Yamaha R1'], ['hayabusa', 'Suzuki Hayabusa'], ['bmws1000rr', 'BMW S1000RR']],
+};
 let catQ = '', catT = 'all';
 const VEH_IMG = 'https://docs.fivem.net/vehicles/{model}.webp';
 /* imagem de um item do jogo: a enviada pela staff, ou a automática pelo nome do modelo */
@@ -1398,7 +1405,7 @@ function catalog() {
       <div class="chips">${[['all', 'Todos', total], ...Object.entries(CAT).map(([k, A]) => [k, A.short, c[k].length])].map(([k, n, cnt]) => `<button type="button" class="mini ${catT === k ? 'y' : ''}" data-ct2="${k}">${n} <em class="cnt">${cnt}</em></button>`).join('')}</div></div>
     ${Object.entries(CAT).filter(([k]) => catT === 'all' || catT === k).map(([k, A]) => `
     <div class="panel"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">${A.name} <small style="color:var(--dim);font-weight:500">(${c[k].length})</small></h3>
-      <span style="display:flex;gap:6px"><button type="button" class="mini" data-cp="${k}">Colar lista</button><button type="button" class="mini ok" data-cn="${k}">+ Cadastrar</button></span></div>
+      <span style="display:flex;gap:6px">${k === 'vehicles' ? '<button type="button" class="mini y" id="carLib">Biblioteca de carros</button>' : ''}<button type="button" class="mini" data-cp="${k}">Colar lista</button><button type="button" class="mini ok" data-cn="${k}">+ Cadastrar</button></span></div>
       <p class="help">${A.help}</p>
       ${c[k].length ? `<div class="scroll-x"><table class="tbl cat-tbl"><thead><tr><th>Imagem</th><th>${A.code}</th><th>Nome exibido</th>${A.extra ? `<th>${A.extra}</th>` : ''}<th>Observação</th><th></th></tr></thead><tbody>${c[k].map((x, i) => match(x) ? row(k, x, i) : '').join('') || `<tr><td colspan="6"><div class="empty-mini">Nada encontrado para "${esc(catQ)}".</div></td></tr>`}</tbody></table></div>` : '<p class="help" style="margin:0;color:var(--dim)">Nada cadastrado ainda.</p>'}
     </div>`).join('')}
@@ -1417,6 +1424,30 @@ function catalog() {
         .filter(x => x.code && !seen.has(x.code) && seen.add(x.code));
     }
     try { await api('/api/admin/catalog', 'PUT', out); await reload(); changed = false; if (!quiet) toast(MODE === 'github' ? 'Itens salvos. O site atualiza em cerca de 1 minuto.' : 'Itens salvos.'); catalog(); return true; } catch (err) { toast(err.message, 1); return false; }
+  };
+  /* ---------- biblioteca de carros personalizados */
+  const carLibrary = () => {
+    const have = new Set(c.vehicles.map(v => v.code.toLowerCase()));
+    openModal(`<h3>${window.C2I.svg('car')} Biblioteca de carros</h3>
+      <p class="help">Carros de mod usam o nome que o <b>seu</b> pacote de carros definiu. Os nomes abaixo são os mais comuns: <b>confira e corrija</b> antes de adicionar. No jogo, digite <b class="mono">/cohab2_checar fusca kombi urus</b> para ver quais existem no seu servidor.</p>
+      <div class="lib-tools"><input id="libQ" placeholder="Filtrar: ferrari, moto, kombi..."><button type="button" class="mini" id="libAll">Marcar visíveis</button></div>
+      <div class="lib">${Object.entries(CAR_LIB).map(([g, list]) => `<div class="lib-g"><h4>${g}</h4><div class="lib-grid">${list.map(([code, name]) => `<label class="lib-it ${have.has(code) ? 'has' : ''}" data-n="${esc(norm(name + ' ' + code + ' ' + g))}"><input type="checkbox" ${have.has(code) ? 'disabled checked' : ''} value="${esc(code)}" data-label="${esc(name)}"><span><b>${esc(name)}</b>${have.has(code) ? '<small>já cadastrado</small>' : `<input class="mono lib-code" value="${esc(code)}" title="Nome de spawn no seu servidor">`}</span></label>`).join('')}</div></div>`).join('')}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center"><button class="btn sm" id="libAdd">Adicionar selecionados</button><button type="button" class="btn ghost sm" data-close>Cancelar</button><span class="help" id="libCnt" style="margin:0"></span></div>`);
+    const cnt = () => { $('#libCnt').textContent = $$('#modBox .lib-it:not(.has) input[type=checkbox]:checked').length + ' selecionado(s)'; };
+    $('#modBox .lib').addEventListener('change', cnt);
+    $('#modBox .lib').addEventListener('click', e => { if (e.target.classList.contains('lib-code')) e.preventDefault(); });
+    $('#libQ').oninput = e => { const q = norm(e.target.value); $$('#modBox .lib-it').forEach(it => { it.hidden = !!q && !it.dataset.n.includes(q); }); $$('#modBox .lib-g').forEach(g => { g.hidden = !$$('.lib-it:not([hidden])', g).length; }); };
+    $('#libAll').onclick = () => { $$('#modBox .lib-it:not(.has):not([hidden]) input[type=checkbox]').forEach(x => (x.checked = true)); cnt(); };
+    $('#libAdd').onclick = async () => {
+      const sel = $$('#modBox .lib-it:not(.has)').filter(it => $('input[type=checkbox]', it).checked);
+      if (!sel.length) return toast('Marque pelo menos um carro', 1);
+      let n = 0;
+      sel.forEach(it => { const code = $('.lib-code', it).value.trim(), label = $('input[type=checkbox]', it).dataset.label; if (code && !c.vehicles.some(v => v.code === code)) { c.vehicles.push({ code, label, note: 'nome sugerido: conferir no servidor' }); n++; } });
+      if (!n) return toast('Esses carros já estão na lista', 1);
+      closeModal(); catT = 'vehicles';
+      if (await save(true)) toast(`${n} carro(s) adicionado(s). Envie as imagens e teste no jogo.`);
+    };
+    cnt();
   };
   /* ---------- assistente: cadastrar item em 3 passos */
   const TIPOS = { items: ['bag', 'Item do inventário', 'Rádio, lockpick, identidade...'], vehicles: ['car', 'Veículo', 'Carro, moto, helicóptero'], groups: ['crown', 'VIP / grupo', 'VIP Ouro, permissão, cargo'], commands: ['star', 'Comando', 'Casa, mansão, qualquer comando do console'] };
@@ -1505,6 +1536,7 @@ function catalog() {
     if (t.dataset.ct2) { catT = t.dataset.ct2; return draw(); }
     if (t.dataset.imgx) { const [k, i] = t.dataset.imgx.split(':'); delete c[k][+i].image; touch(); return draw(); }
     if (t.dataset.cn) return newItem(t.dataset.cn);
+    if (t.id === 'carLib') return carLibrary();
     if (t.dataset.ca) { c[t.dataset.ca].push({ code: '', label: '' }); touch(); draw(); const ins = $$(`tr[data-k=${t.dataset.ca}] [data-f=code]`); ins.at(-1)?.focus(); }
     if (t.dataset.cr) { const [k, i] = t.dataset.cr.split(':'); c[k].splice(+i, 1); touch(); draw(); }
     if (t.dataset.cp) {
