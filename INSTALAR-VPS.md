@@ -26,8 +26,8 @@ sudo bash instalar.sh loja.seudominio.com.br
 
 ## 2. Configurar no painel (`/admin`)
 1. **Integração FiveM → Base do servidor**: escolha a sua base. Enquanto não escolher, as entregas ficam pausadas.
-2. **Configurações → Loja e pagamento**: cole o **Access Token de produção do Mercado Pago** (Mercado Pago → Suas integrações → Credenciais de produção). Escolha as formas de pagamento: **Pix com QR Code no site** e/ou **Cartão, boleto e saldo** (página segura do Mercado Pago). Pagou e aprovou, o pedido vira Pago e a entrega cai sozinha.
-3. **Configurações → Endereço do site para voltar depois de pagar**: o link do site (ex.: `https://emersonaraujodefreitas.github.io/cohab2/`).
+2. **Financeiro** (só o dono vê): cole o **Access Token de produção do Mercado Pago** (Mercado Pago → Suas integrações → Credenciais de produção). Escolha as formas de pagamento: **Pix com QR Code no site** e/ou **Cartão, boleto e saldo** (página segura do Mercado Pago). Pagou e aprovou, o pedido vira Pago e a entrega cai sozinha.
+3. **Financeiro → Endereço do site para voltar depois de pagar**: o link do site (ex.: `https://emersonaraujodefreitas.github.io/cohab2/`).
 4. **Integração FiveM**: copie a **chave da API**.
 5. **Loja e pacotes**: em cada pacote, abra **Editar → Entrega automática** e coloque o que ele entrega:
    - Dinheiro (banco): valor, ex. `500000`

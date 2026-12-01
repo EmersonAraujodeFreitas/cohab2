@@ -223,17 +223,17 @@ local function showDelivery(src, f, d, nome)
   for _, a in ipairs(d.actions or {}) do
     local l = a.label or (a.type .. ' ' .. tostring(a.value))
     local repetido = false
-    for _, x in ipairs(itens) do if x == l then repetido = true break end end
-    if not repetido then itens[#itens + 1] = l end
+    for _, x in ipairs(itens) do if x.label == l then repetido = true break end end
+    if not repetido then itens[#itens + 1] = { label = l, type = a.type } end
   end
-  local payload = { code = d.code, title = d.title or 'Sua compra', items = itens, player = nome, city = CITY, test = d.test and true or false, message = Config.Message:format(d.code) }
+  local payload = { code = d.code, title = d.title or 'Sua compra', items = itens, player = nome, city = CITY, color = d.color, test = d.test and true or false, message = Config.Message:format(d.code) }
   if Config.TelaExclusiva ~= false then
     TriggerClientEvent('cohab2_loja:entregue', src, payload)
   else
     pcall(f.notify, src, payload.message)
   end
   if ANNOUNCE and Config.AnunciarParaTodos ~= false and not d.test then
-    TriggerClientEvent('cohab2_loja:anuncio', -1, { player = nome, title = payload.title, city = CITY, except = src })
+    TriggerClientEvent('cohab2_loja:anuncio', -1, { player = nome, title = payload.title, city = CITY, color = d.color, except = src })
   end
 end
 
@@ -354,7 +354,7 @@ RegisterCommand('cohab2_teste', function(src, args)
   local ok, res, err = pcall(runAction, f, id, psrc, a)
   if ok and res ~= false then
     print(('^2[cohab2_teste] OK: %s "%s" entregue ao ID %s (base %s). Confira no jogo.^7'):format(tipo, valor, tostring(rawId), NOMES[ACTIVE] or ACTIVE))
-    if psrc then showDelivery(psrc, f, { code = 'TESTE', title = 'Teste de entrega', test = true, actions = { { label = tipo .. ': ' .. valor } } }, GetPlayerName(psrc) or '') end
+    if psrc then showDelivery(psrc, f, { code = 'TESTE', title = 'Teste de entrega', test = true, actions = { { label = tipo .. ': ' .. valor, type = tipo } } }, GetPlayerName(psrc) or '') end
   else
     print(('^1[cohab2_teste] FALHOU: %s^7'):format(tostring(ok and err or res)))
     print('^1Se o erro fala de função "nil", a sua versão da base usa outro nome. Ajuste no config.lua ou use a base Personalizada.^7')

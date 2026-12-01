@@ -3,85 +3,145 @@
 <head>
 <meta charset="utf-8">
 <style>
-  :root{--sodium:#ffae2b;--siren:#ff2a2a;--cop:#2f6bff;--ok:#27d17f}
+  @font-face{font-family:Anton;src:url(anton.ttf)}
+  :root{--sodium:#ffae2b;--siren:#ff2a2a;--cop:#2f6bff;--ok:#27d17f;--c:#ffae2b}
   *{box-sizing:border-box;margin:0;padding:0}
   html,body{width:100%;height:100%;overflow:hidden;background:transparent;font-family:"Segoe UI",Roboto,Arial,sans-serif;color:#fff}
-  /* cartão de entrega */
-  .card{position:absolute;right:3vw;top:50%;width:420px;transform:translate(120%,-50%);opacity:0;border-radius:18px;overflow:hidden;
-    background:linear-gradient(160deg,#16181fee,#0b0c10f5);border:1px solid #ffffff1f;box-shadow:0 30px 80px #000c,0 0 0 1px #ffae2b22,0 0 60px #ffae2b26;
-    transition:transform .7s cubic-bezier(.2,.9,.2,1.15),opacity .4s}
+  canvas{position:absolute;inset:0;pointer-events:none}
+
+  /* ===== cartão de entrega ===== */
+  .card{position:absolute;right:3vw;top:50%;width:460px;transform:translate(130%,-50%) rotate(4deg);opacity:0;border-radius:22px;overflow:hidden;
+    background:radial-gradient(120% 70% at 100% 0%,var(--c22),transparent 60%),linear-gradient(165deg,#1a1d25f2,#0a0b0ff7);
+    border:1px solid var(--c45);
+    box-shadow:0 40px 90px #000d,0 0 0 1px #ffffff0d inset,0 0 80px var(--c30);
+    transition:transform .8s cubic-bezier(.16,1,.3,1),opacity .4s}
   .card.on{transform:translate(0,-50%);opacity:1}
-  .card.off{transform:translate(0,-30%) scale(.96);opacity:0;transition:transform .5s ease-in,opacity .5s}
-  .card::before{content:"";position:absolute;inset:0 0 auto;height:4px;background:linear-gradient(90deg,var(--siren),var(--sodium),var(--cop));background-size:200% 100%;animation:run 2s linear infinite}
-  .card.test::before{background:linear-gradient(90deg,var(--cop),#7aa0ff,var(--cop))}
-  .beam{position:absolute;inset:-40%;background:conic-gradient(from 0deg,transparent 0 40deg,#ffae2b22 60deg,transparent 80deg 360deg);animation:spin 5s linear infinite;pointer-events:none}
-  .in{position:relative;padding:22px 24px 20px}
-  .top{display:flex;align-items:center;gap:14px}
-  .top img{width:58px;height:58px;object-fit:contain;filter:drop-shadow(0 6px 14px #000)}
-  .kick{font:700 11px/1.2 Consolas,monospace;letter-spacing:.22em;color:var(--sodium);text-transform:uppercase}
+  .card.off{transform:translate(0,-42%) scale(.94);opacity:0;transition:transform .5s ease-in,opacity .5s}
+  .stripe{height:5px;background:linear-gradient(90deg,var(--siren),var(--c),var(--cop),var(--siren));background-size:300% 100%;animation:run 3s linear infinite}
+  .shine{position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,#ffffff16 48%,transparent 60%);transform:translateX(-100%);pointer-events:none}
+  .card.on .shine{animation:shine 1.6s .5s ease-out}
+  .in{position:relative;padding:22px 26px 22px}
+  .top{display:flex;align-items:center;gap:16px}
+  .badge{position:relative;width:74px;height:74px;flex:none;display:grid;place-items:center}
+  .badge::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--c),transparent 40%,var(--siren),transparent 75%,var(--c));animation:spin 4s linear infinite;-webkit-mask:radial-gradient(circle,transparent 32px,#000 33px);mask:radial-gradient(circle,transparent 32px,#000 33px)}
+  .badge::after{content:"";position:absolute;inset:6px;border-radius:50%;background:radial-gradient(circle,var(--c30),transparent 70%)}
+  .badge img{position:relative;z-index:1;width:52px;height:52px;object-fit:contain;filter:drop-shadow(0 6px 14px #000)}
+  .kick{font:700 11px/1 Consolas,monospace;letter-spacing:.26em;color:var(--c);text-transform:uppercase}
+  .head{font:400 34px/1 Anton,Impact,sans-serif;letter-spacing:.02em;text-transform:uppercase;margin-top:6px}
+  .head span{display:block;color:var(--c)}
+  .pk{position:relative;margin:18px 0 14px;padding:14px 16px;border-radius:14px;background:linear-gradient(90deg,var(--c18),#ffffff06);border:1px solid var(--c35)}
+  .pk small{display:block;font:700 10px Consolas,monospace;color:#ffffff99;letter-spacing:.2em;margin-bottom:4px}
+  .pk b{font:400 26px/1.05 Anton,Impact,sans-serif;text-transform:uppercase;letter-spacing:.02em}
+  ul{list-style:none;display:grid;gap:8px}
+  li{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:12px;background:#ffffff08;border:1px solid #ffffff10;font-size:15px;font-weight:600;opacity:0;transform:translateX(24px);animation:li .5s cubic-bezier(.16,1,.3,1) forwards}
+  li i{flex:none;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:var(--c20);color:var(--c)}
+  li i svg{width:18px;height:18px}
+  li em{margin-left:auto;font-style:normal;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:#27d17f26;color:var(--ok)}
+  li em svg{width:12px;height:12px}
+  .foot{display:flex;justify-content:space-between;align-items:center;margin-top:16px;font:700 10.5px Consolas,monospace;color:#ffffff6b;letter-spacing:.12em}
+  .bar{position:absolute;left:0;bottom:0;height:4px;width:100%;background:linear-gradient(90deg,var(--c),#fff);transform-origin:left}
   .test .kick{color:#7aa0ff}
-  .head{font:900 26px/1.05 Impact,"Arial Black",sans-serif;letter-spacing:.02em;text-transform:uppercase;margin-top:4px}
-  .title{margin:16px 0 10px;padding:12px 14px;border-radius:12px;background:#ffffff0a;border:1px solid #ffffff14;font-weight:700;font-size:17px}
-  .title small{display:block;font:600 11px Consolas,monospace;color:#ffffff80;letter-spacing:.12em;margin-bottom:3px}
-  ul{list-style:none;display:grid;gap:7px}
-  li{display:flex;align-items:center;gap:10px;font-size:15px;opacity:0;transform:translateX(16px);animation:li .45s forwards}
-  li i{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#27d17f22;border:1px solid #27d17f66}
-  li i::after{content:"";width:8px;height:5px;border:2px solid var(--ok);border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
-  .foot{display:flex;justify-content:space-between;align-items:center;margin-top:16px;font:600 11px Consolas,monospace;color:#ffffff70;letter-spacing:.1em}
-  .bar{position:absolute;left:0;bottom:0;height:3px;background:var(--sodium);width:100%;transform-origin:left}
-  /* faixa de anúncio para a cidade */
-  .ann{position:absolute;left:50%;top:5vh;transform:translate(-50%,-160%);display:flex;align-items:center;gap:12px;padding:10px 20px 10px 12px;border-radius:99px;
-    background:#0b0c10e6;border:1px solid #ffae2b55;box-shadow:0 10px 40px #000a;font-size:15px;white-space:nowrap;transition:transform .6s cubic-bezier(.2,.9,.2,1.2)}
+
+  /* ===== faixa de anúncio para a cidade ===== */
+  .ann{position:absolute;left:50%;top:4vh;transform:translate(-50%,-180%);display:flex;align-items:center;gap:14px;padding:10px 22px 10px 10px;border-radius:99px;
+    background:linear-gradient(90deg,#0b0c10f0,#14161cf0);border:1px solid var(--c55);
+    box-shadow:0 14px 40px #000b,0 0 30px var(--c25);white-space:nowrap;transition:transform .7s cubic-bezier(.16,1,.3,1)}
   .ann.on{transform:translate(-50%,0)}
+  .ann .em{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,var(--c35),transparent 70%)}
   .ann img{width:30px;height:30px;object-fit:contain}
-  .ann b{color:var(--sodium)}
-  @keyframes run{to{background-position:200% 0}}
+  .ann small{display:block;font:700 9.5px Consolas,monospace;letter-spacing:.24em;color:var(--c)}
+  .ann span{font-size:15px}
+  .ann b{color:var(--c)}
+
+  @keyframes run{to{background-position:300% 0}}
   @keyframes spin{to{transform:rotate(360deg)}}
   @keyframes li{to{opacity:1;transform:none}}
+  @keyframes shine{to{transform:translateX(100%)}}
 </style>
 </head>
 <body>
-<div class="card" id="card"><div class="beam"></div><div class="in">
-  <div class="top"><img src="emblema.png" alt=""><div><div class="kick" id="kick">Loja oficial · COHAB 2</div><div class="head" id="head">Entrega confirmada</div></div></div>
-  <div class="title"><small>PACOTE</small><span id="title"></span></div>
+<canvas id="fx"></canvas>
+<div class="card" id="card"><div class="stripe"></div><div class="shine"></div><div class="in">
+  <div class="top"><div class="badge"><img src="emblema.png" alt=""></div><div><div class="kick" id="kick">Loja oficial · COHAB 2</div><div class="head" id="head">Entrega<span>confirmada</span></div></div></div>
+  <div class="pk"><small>PACOTE LIBERADO</small><b id="title"></b></div>
   <ul id="items"></ul>
   <div class="foot"><span id="code"></span><span>VALEU POR FORTALECER A CIDADE</span></div>
 </div><div class="bar" id="bar"></div></div>
-<div class="ann" id="ann"><img src="emblema.png" alt=""><span id="annTxt"></span></div>
+<div class="ann" id="ann"><div class="em"><img src="emblema.png" alt=""></div><div><small>NOVO APOIADOR</small><span id="annTxt"></span></div></div>
 <script>
 const $ = id => document.getElementById(id);
+/* cores com transparência calculadas aqui (o navegador do FiveM é antigo para color-mix) */
+function tint(el, hex) {
+  const n = parseInt(hex.slice(1), 16), r = n >> 16, g = n >> 8 & 255, b = n & 255;
+  el.style.setProperty('--c', hex);
+  [18,20,22,25,30,35,45,55].forEach(p => el.style.setProperty('--c' + p, `rgba(${r},${g},${b},${p / 100})`));
+}
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const P = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"';
+const ICON = {
+  money: `<svg ${P}><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg>`,
+  group: `<svg ${P}><path d="M3 7l4 4 5-6 5 6 4-4-2 11H5z"/></svg>`,
+  vehicle: `<svg ${P}><path d="M5 17h14M3 13l2-5a2 2 0 0 1 2-1h10a2 2 0 0 1 2 1l2 5v4h-2M5 17H3v-4h18"/><circle cx="7.5" cy="17" r="1.5"/><circle cx="16.5" cy="17" r="1.5"/></svg>`,
+  item: `<svg ${P}><path d="M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8"/></svg>`,
+  command: `<svg ${P}><path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z"/></svg>`,
+};
+const CHECK = `<svg ${P} stroke-width="3"><path d="M5 12l5 5 9-10"/></svg>`;
+
+/* som: acorde subindo + brilho */
 let ac;
 function chime(big) {
   try {
     ac = ac || new AudioContext();
-    const notes = big ? [523.25, 659.25, 783.99, 1046.5] : [659.25, 880];
+    const t0 = ac.currentTime, out = ac.createGain(); out.gain.value = big ? 0.22 : 0.12; out.connect(ac.destination);
+    const notes = big ? [392, 523.25, 659.25, 783.99, 1046.5] : [659.25, 987.77];
     notes.forEach((f, i) => {
-      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * 0.11;
-      o.type = 'triangle'; o.frequency.value = f;
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(big ? 0.18 : 0.1, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + 0.7);
-      o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 0.75);
+      const o = ac.createOscillator(), g = ac.createGain(), t = t0 + i * 0.09;
+      o.type = i === notes.length - 1 ? 'sine' : 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 0.015); g.gain.exponentialRampToValueAtTime(0.001, t + (big ? 1.1 : 0.6));
+      o.connect(g).connect(out); o.start(t); o.stop(t + 1.2);
     });
   } catch (e) {}
 }
+
+/* partículas na cor do pacote */
+const cv = $('fx'), cx = cv.getContext('2d'); let parts = [], raf = 0;
+function burst(x, y, color) {
+  cv.width = innerWidth; cv.height = innerHeight;
+  const cols = [color, '#ffffff', '#ffae2b', color];
+  for (let i = 0; i < 90; i++) { const a = Math.random() * Math.PI * 2, v = 3 + Math.random() * 9; parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 3, r: 2 + Math.random() * 4, c: cols[i % 4], life: 60 + Math.random() * 40, rot: Math.random() * 6 }); }
+  if (!raf) step();
+}
+function step() {
+  cx.clearRect(0, 0, cv.width, cv.height);
+  parts = parts.filter(p => p.life-- > 0);
+  parts.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.22; p.vx *= 0.98; p.rot += 0.2; cx.save(); cx.globalAlpha = Math.min(1, p.life / 30); cx.translate(p.x, p.y); cx.rotate(p.rot); cx.fillStyle = p.c; cx.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); cx.restore(); });
+  raf = parts.length ? requestAnimationFrame(step) : 0;
+}
+
 let tCard, tAnn;
 function delivery(p) {
-  const c = $('card'); clearTimeout(tCard);
+  const c = $('card'), color = /^#[0-9a-f]{6}$/i.test(p.color || '') ? p.color : '#ffae2b'; clearTimeout(tCard);
+  tint(c, p.test ? '#7aa0ff' : color);
   c.classList.remove('on', 'off'); c.classList.toggle('test', !!p.test);
   $('kick').textContent = (p.test ? 'Teste · ' : 'Loja oficial · ') + (p.city || 'COHAB 2');
-  $('head').textContent = p.test ? 'Teste de entrega' : 'Entrega confirmada';
+  $('head').innerHTML = p.test ? 'Teste de<span>entrega</span>' : 'Entrega<span>confirmada</span>';
   $('title').textContent = p.title || 'Sua compra';
-  $('items').innerHTML = (p.items || []).slice(0, 8).map((x, i) => `<li style="animation-delay:${0.5 + i * 0.12}s"><i></i>${esc(x)}</li>`).join('');
+  $('items').innerHTML = (p.items || []).slice(0, 7).map((x, i) => {
+    const it = typeof x === 'string' ? { label: x } : x;
+    return `<li style="animation-delay:${0.55 + i * 0.13}s"><i>${ICON[it.type] || ICON.item}</i>${esc(it.label)}<em>${CHECK}</em></li>`;
+  }).join('');
   $('code').textContent = p.code ? 'PEDIDO ' + p.code : '';
   const secs = Math.max(4, Number(p.seconds) || 10), bar = $('bar');
   bar.style.transition = 'none'; bar.style.transform = 'scaleX(1)';
   void c.offsetWidth; c.classList.add('on'); chime(true);
+  setTimeout(() => { const r = c.getBoundingClientRect(); burst(r.left + 60, r.top + 60, p.test ? '#7aa0ff' : color); }, 450);
   requestAnimationFrame(() => { bar.style.transition = `transform ${secs}s linear`; bar.style.transform = 'scaleX(0)'; });
   tCard = setTimeout(() => { c.classList.add('off'); setTimeout(() => c.classList.remove('on', 'off'), 600); }, secs * 1000);
 }
 function announce(p) {
   const a = $('ann'); clearTimeout(tAnn);
-  $('annTxt').innerHTML = `<b>${esc(p.player || 'Um jogador')}</b> acabou de garantir <b>${esc(p.title || 'um pacote')}</b> na loja oficial da ${esc(p.city || 'cidade')}`;
+  tint(a, /^#[0-9a-f]{6}$/i.test(p.color || '') ? p.color : '#ffae2b');
+  $('annTxt').innerHTML = `<b>${esc(p.player || 'Um jogador')}</b> acabou de garantir <b>${esc(p.title || 'um pacote')}</b> na loja da ${esc(p.city || 'cidade')}`;
   a.classList.add('on'); chime(false);
   tAnn = setTimeout(() => a.classList.remove('on'), 7000);
 }

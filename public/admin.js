@@ -22,7 +22,7 @@ const SEVC = { info: '#2f6bff', leve: '#ffae2b', media: '#ff7a1a', ban: '#ff2a2a
 const NAV = [
   ['Painel', [['dash', 'city', 'Visão geral']]],
   ['Conteúdo do site', [['rules', 'book', 'Regras'], ['pages', 'list', 'Páginas do site'], ['settings', 'compass', 'Configurações']]],
-  ['Loja', [['store', 'store', 'Loja e pacotes'], ['orders', 'wallet', 'Pedidos'], ['sales', 'money', 'Vendas'], ['vips', 'crown', 'VIPs']]],
+  ['Loja', [['store', 'store', 'Loja e pacotes'], ['orders', 'wallet', 'Pedidos'], ['sales', 'money', 'Vendas'], ['vips', 'crown', 'VIPs'], ['finance', 'pix', 'Financeiro']]],
   ['Servidor FiveM', [['fivem', 'bolt', 'Integração FiveM'], ['catalog', 'bag', 'Itens do jogo']]],
   ['Sistema', [['history', 'repeat', 'Versões'], ['team', 'users', 'Equipe e backup']]],
 ];
@@ -34,12 +34,21 @@ const SUBS = {
   store: 'Pacotes, categorias e cupons da loja.',
   orders: 'Pedidos do site, pagamentos e situação de cada entrega no jogo.',
   sales: 'Faturamento por mês, por dia, por pacote e por cupom.',
+  finance: 'Mercado Pago, formas de pagamento e Pix. Só o dono da cidade vê e mexe aqui.',
   vips: 'Quem tem VIP com prazo, quem está vencendo e quem já venceu.',
   fivem: 'Conexão com o servidor, base, chave da API e entrega de teste.',
   catalog: 'Os nomes técnicos que o servidor entrega e o que cada pacote entrega de verdade.',
   history: 'Cada publicação vira uma versão. Volte para qualquer uma com um clique.',
-  team: 'Contas da staff, sua senha, backup e registro de atividade.',
+  team: 'Perfis de administrador e staff, o que cada um pode fazer, sua senha e backup.',
 };
+const ROLE_NAME = { owner: 'Dono', admin: 'Administrador', staff: 'Staff' };
+const ROLE_DESC = {
+  owner: 'Tudo, inclusive Financeiro (Mercado Pago), vendas, equipe e backup.',
+  admin: 'Regras, páginas, loja, pedidos, VIPs, FiveM, itens do jogo e configurações. Sem financeiro e sem equipe.',
+  staff: 'Só regras e páginas do site. Vê os pedidos sem valores.',
+};
+const TAB_PERM = { sales: 'finance', finance: 'finance', store: 'store', catalog: 'catalog', fivem: 'fivem', settings: 'settings', history: 'restore', vips: 'orders' };
+const can = perm => MODE === 'github' || (D?.perms || []).includes(perm);
 const groupOf = t => (NAV.find(([, l]) => l.some(x => x[0] === t)) || [''])[0];
 function buildNav() {
   $('#sideNav').innerHTML = NAV.map(([g, l]) => `<div class="nav-g">${g}</div>` + l.map(([k, ic, n]) => `<a data-t="${k}"><i>${window.C2I.svg(ic)}</i>${n}${k === 'orders' ? '<em id="pendBadge"></em>' : ''}<kbd></kbd></a>`).join('')).join('');
@@ -152,9 +161,14 @@ async function boot() {
     $('[data-t=team]').innerHTML = `<i>${window.C2I.svg('copy')}</i>Backup<kbd></kbd>`;
     TITLES.team = 'Backup';
   }
+  if (MODE === 'server') {
+    for (const [t, perm] of Object.entries(TAB_PERM)) if (!can(perm)) $(`[data-t=${t}]`).style.display = 'none';
+    if (!can('team')) { $('[data-t=team]').innerHTML = `<i>${window.C2I.svg('user')}</i>Minha conta<kbd></kbd>`; TITLES.team = 'Minha conta'; }
+    if (TAB_PERM[tab] && !can(TAB_PERM[tab])) tab = 'dash';
+  }
   $('#login').hidden = true; $('#shell').hidden = false;
   $('#meName').textContent = D.me.name; $('#meAv').textContent = (D.me.name || 'S').trim()[0].toUpperCase();
-  $('#meMode').textContent = MODE === 'github' ? 'GitHub Pages' : (D.me.role === 'owner' ? 'Dono · servidor' : 'Staff · servidor');
+  $('#meMode').textContent = MODE === 'github' ? 'GitHub Pages' : (ROLE_NAME[D.me.role] || 'Staff') + ' · servidor';
   navKeys(); startLive();
   const pend = D.orders.filter(o => o.status === 'pending' || o.delivery?.status === 'error').length;
   $('#pendBadge').textContent = pend || '';
@@ -219,14 +233,14 @@ $('#scrimAdm').onclick = () => document.body.classList.remove('nav-open');
 function confirmLeave() { return window.confirm('Há alterações não publicadas. Descartar?'); }
 addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
-const TITLES = { dash: 'Visão geral', rules: 'Regras', store: 'Loja e pacotes', pages: 'Páginas do site', sales: 'Vendas', vips: 'VIPs', history: 'Versões', orders: 'Pedidos', fivem: 'Integração FiveM', catalog: 'Itens do jogo', settings: 'Configurações', team: 'Equipe e backup' };
+const TITLES = { dash: 'Visão geral', rules: 'Regras', store: 'Loja e pacotes', pages: 'Páginas do site', sales: 'Vendas', vips: 'VIPs', history: 'Versões', orders: 'Pedidos', fivem: 'Integração FiveM', catalog: 'Itens do jogo', finance: 'Financeiro', settings: 'Configurações', team: 'Equipe e backup' };
 function render() {
   $$('#sideNav a').forEach(a => a.classList.toggle('on', a.dataset.t === tab));
   $('#tabTitle').textContent = TITLES[tab]; $('#tabGroup').textContent = groupOf(tab); $('#tabSub').textContent = SUBS[tab] || '';
   document.title = TITLES[tab] + ' · Painel COHAB 2';
   document.body.classList.remove('nav-open'); scrollTo(0, 0);
   $('#tabActions').innerHTML = '';
-  ({ dash, rules, store, pages, sales, vips, history, orders, fivem, catalog, settings, team })[tab]();
+  ({ dash, rules, store, pages, sales, vips, history, orders, fivem, catalog, finance, settings, team })[tab]();
 }
 function setDirty(v = true) {
   dirty = v;
@@ -242,7 +256,7 @@ function dash() {
   const st = D.status;
   $('#tab').innerHTML = `
     <div class="cards">
-      <div class="kpi"><small>Faturamento no mês</small><b>${BRL(paid.filter(o => new Date(o.paidAt || o.createdAt).getMonth() === month).reduce((s, o) => s + o.total, 0))}</b><span>${paid.length} pedidos pagos no total</span></div>
+      ${can('finance') ? '' : '<!--'}<div class="kpi"><small>Faturamento no mês</small><b>${BRL(paid.filter(o => new Date(o.paidAt || o.createdAt).getMonth() === month).reduce((s, o) => s + o.total, 0))}</b><span>${paid.length} pedidos pagos no total</span></div>${can('finance') ? '' : '-->'}
       <div class="kpi"><small>Pedidos hoje</small><b>${D.orders.filter(o => new Date(o.createdAt).toDateString() === today).length}</b><span>${BRL(paid.filter(o => new Date(o.paidAt || 0).toDateString() === today).reduce((s, o) => s + o.total, 0))} pagos hoje</span></div>
       <div class="kpi"><small>Aguardando</small><b>${D.orders.filter(o => o.status === 'pending').length}</b><span>pagamentos pendentes</span></div>
       <div class="kpi"><small>Entregas</small><b>${D.orders.filter(o => o.status === 'paid').length}</b><span>${D.orders.filter(o => o.delivery?.status === 'error').length} com erro · ${D.orders.filter(o => o.delivery?.status === 'waiting').length} aguardando jogador</span></div>
@@ -725,13 +739,8 @@ function settings() {
     <div class="panel"><h3>Loja e pagamento</h3><div class="form-grid">
       <label class="toggle full"><input type="checkbox" name="storeOpen" ${s.storeOpen !== false ? 'checked' : ''}> Loja aberta</label>
       ${f('storeNotice', 'Texto do topo da loja', '', 1)}
-      ${MODE === 'github' ? `<div class="field full"><label>Servidor da loja (onde roda o pagamento do Mercado Pago e a entrega)</label><div class="keyline"><input name="apiUrl" value="${esc(s.apiUrl || '')}" placeholder="https://loja.seudominio.com.br" style="color:var(--txt);font-family:var(--body)"><button type="button" class="mini y" id="apiTest">Testar</button></div><small>O site continua aqui no GitHub e as compras passam por esse servidor (o mesmo da VPS, com o Access Token do Mercado Pago configurado lá). Vazio = loja mostra "pagamento em manutenção".</small><div id="apiOut" class="help" style="margin:6px 0 0"></div></div>`
-        : `${f('siteUrl', 'Endereço do site para o jogador voltar depois de pagar (ex.: o link do GitHub Pages)', 'https://emersonaraujodefreitas.github.io/cohab2/', 1)}
-      <label class="toggle"><input type="checkbox" name="payPix" ${s.payPix !== false ? 'checked' : ''}> Pix com QR Code no site</label>
-      <label class="toggle"><input type="checkbox" name="payCheckout" ${s.payCheckout !== false ? 'checked' : ''}> Cartão, boleto e saldo (página do Mercado Pago)</label>`}
-      ${MODE === 'github' ? '' : `<div class="field full"><label>Access Token do Mercado Pago (produção) ${s.mpConfigured ? '· <span style="color:var(--ok)">configurado</span>' : ''}</label><input name="mpAccessToken" type="password" placeholder="${s.mpConfigured ? '•••••••• (deixe vazio para manter)' : 'APP_USR-...'}" autocomplete="off"><small style="color:var(--dim)">Mercado Pago → Suas integrações → Credenciais de produção. Com o token, o Pix é gerado e aprovado automaticamente.</small></div>
-      ${s.mpConfigured ? `<label class="toggle full"><input type="checkbox" id="mpRemove"> Remover token (voltar ao modo manual)</label>` : ''}
-      ${f('manualPixKey', 'Chave Pix (modo manual, sem token)')}${f('manualPixInstructions', 'Instrução do modo manual')}`}
+      ${MODE === 'github' ? `<div class="field full"><label>Servidor da loja (onde roda o pagamento do Mercado Pago e a entrega)</label><div class="keyline"><input name="apiUrl" value="${esc(s.apiUrl || '')}" placeholder="https://loja.seudominio.com.br" style="color:var(--txt);font-family:var(--body)"><button type="button" class="mini y" id="apiTest">Testar</button></div><small>O site continua aqui no GitHub e as compras passam por esse servidor (o mesmo da VPS, com o Access Token do Mercado Pago configurado lá). Vazio = loja mostra "pagamento em manutenção".</small><div id="apiOut" class="help" style="margin:6px 0 0"></div></div>` : `<p class="help full" style="margin:0">Mercado Pago, formas de pagamento e Pix ficam na aba <b>Financeiro</b>, que só o dono acessa.</p>`}
+
     </div></div>
     <div class="panel"><h3>Notificações de entrega</h3>
       <p class="help">Quando o resource confirma que a compra caiu na conta, o site avisa no <b>Discord da cidade</b> e o jogador vê uma <b>tela exclusiva da COHAB 2</b> no jogo, com som e a lista do que recebeu.${MODE === 'github' ? ' As entregas automáticas começam quando o site estiver na VPS; o que você deixar pronto aqui já vai junto.' : ''}</p>
@@ -765,10 +774,18 @@ function settings() {
     const items = (pk.actions || []).map(x => x.type === 'money' ? 'R$ ' + Number(x.value).toLocaleString('pt-BR') + ' no banco' : ((D.catalog || {})[{ item: 'items', vehicle: 'vehicles', group: 'groups', command: 'commands' }[x.type]] || []).find(c => c.code === String(x.value))?.label || x.value);
     const city = g('serverName').value || 'COHAB 2', player = 'Jogador Exemplo';
     const fill = t => esc(t).replace(/\{jogador\}/g, player).replace(/\{pacote\}/g, esc(pk.name)).replace(/\{cidade\}/g, esc(city)).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
-    $('#nprev').innerHTML = `<div><p class="help" style="margin:10px 0 8px">Prévia no Discord${on('notifyDiscord') ? '' : ' (desligado)'}</p><div class="dc" style="${on('notifyDiscord') ? '' : 'opacity:.4'}"><img src="${esc(g('emblem')?.value || 'assets/emblema.png')}" alt=""><div style="min-width:0;flex:1"><span class="dc-n">${esc(city)} · Loja oficial<em>APP</em></span>
-      <div class="dc-e"><img class="th" src="${esc(g('emblem')?.value || 'assets/emblema.png')}" alt=""><span class="a">ENTREGA CONFIRMADA NA CIDADE</span><span class="t">${fill(g('deliveryTitle').value || '{pacote}')}</span><span style="padding-right:62px">${fill(g('deliveryMessage').value || '**{jogador}** acabou de receber o pacote direto na conta. Valeu por fortalecer a {cidade}!')}</span>
-      <span class="f"><b>Recebeu na cidade</b>${items.map(i => '▸ ' + esc(i)).join('<br>') || '▸ itens do pacote'}</span>${on('discordShowPlayer') ? `<span class="f"><b>Jogador</b>${player} · ID 1</span>` : ''}<span class="f"><b>Pedido</b>C2-AB12</span>${on('discordShowValue') ? `<span class="f"><b>Valor</b>${BRL(pk.price)}</span>` : ''}<span class="ft">Entrega automática · loja oficial</span></div></div></div></div>
-      <div><p class="help" style="margin:10px 0 8px">Prévia no jogo</p><div class="gm">${on('announceInGame') ? `<div class="gm-ann"><b>Outro jogador</b> acabou de garantir <b>${esc(pk.name)}</b> na loja oficial</div>` : ''}<div class="gm-card"><small>LOJA OFICIAL · ${esc(city.toUpperCase())}</small><b>Entrega confirmada</b><p>${esc(pk.name)}</p><ul>${items.slice(0, 5).map(i => '<li>✔ ' + esc(i) + '</li>').join('')}</ul></div></div></div>`;
+    const tc = { bronze: '#d58a4e', prata: '#dfe5ee', ouro: '#ffcf4a', diamante: '#7fe3ff', cash: '#38e08a', car: '#ff4a4a' }[pk.tier] || '#ffae2b';
+    const em = esc(g('emblem')?.value || 'assets/emblema.png');
+    const ic = t => window.C2I.svg({ money: 'money', group: 'crown', vehicle: 'car', item: 'bag', command: 'star' }[t] || 'bag');
+    $('#nprev').innerHTML = `<div><p class="help" style="margin:10px 0 8px">Prévia no Discord${on('notifyDiscord') ? '' : ' (desligado)'}</p>
+      <div class="dc" style="${on('notifyDiscord') ? '' : 'opacity:.4'}"><img src="${em}" alt=""><div style="min-width:0;flex:1"><span class="dc-n">${esc(city)} · Loja oficial<em>APP</em> <small>Hoje às 23:30</small></span>
+      <div class="dc-e" style="border-left-color:${tc}"><img class="th" src="${em}" alt=""><span class="a"><img src="${em}" alt="">ENTREGA CONFIRMADA NA CIDADE</span><span class="t">${fill(g('deliveryTitle').value || '{pacote}').toUpperCase()}</span><span style="padding-right:70px">${fill(g('deliveryMessage').value || '**{jogador}** acabou de receber o pacote direto na conta. Valeu por fortalecer a {cidade}!')}</span>
+      <span class="f"><b>Liberado na conta</b><span class="dc-code">${items.map(i => '<i>+ ' + esc(i) + '</i>').join('') || '<i>+ itens do pacote</i>'}</span></span>
+      <div class="dc-row">${on('discordShowPlayer') ? `<span class="f"><b>Jogador</b><strong>${player}</strong></span><span class="f"><b>Passaporte</b><code>#1</code></span>` : ''}<span class="f"><b>Pedido</b><code>C2-AB12</code></span>${on('discordShowValue') ? `<span class="f"><b>Valor</b><strong>${BRL(pk.price)}</strong></span>` : ''}</div>
+      <img class="dc-img" src="assets/discord-entrega.jpg" alt=""><span class="ft"><img src="${em}" alt="">Entrega automática · ${esc(city)} · hoje às 23:30</span></div></div></div></div>
+      <div><p class="help" style="margin:10px 0 8px">Prévia no jogo</p><div class="gm" style="--c:${tc}">${on('announceInGame') ? `<div class="gm-ann"><img src="${em}" alt=""><span><small>NOVO APOIADOR</small><b>Outro jogador</b> garantiu <b>${esc(pk.name)}</b></span></div>` : ''}
+      <div class="gm-card"><div class="gm-top"><img src="${em}" alt=""><div><small>LOJA OFICIAL · ${esc(city.toUpperCase())}</small><b>Entrega <span>confirmada</span></b></div></div><p><small>PACOTE LIBERADO</small>${esc(pk.name)}</p>
+      <ul>${(pk.actions || []).slice(0, 4).map((x, n) => `<li>${ic(x.type)}<span>${esc(items[n] || '')}</span></li>`).join('')}</ul></div></div></div>`;
   };
   prevN(); $('#sf').addEventListener('input', prevN); $('#sf').addEventListener('change', prevN);
   $('#ntTest')?.addEventListener('click', async () => {
@@ -805,57 +822,164 @@ function settings() {
     e.preventDefault();
     const b = Object.fromEntries(new FormData(e.target));
     b.storeOpen = !!b.storeOpen; b.heroStats = !!b.heroStats;
-    if (MODE === 'server') { b.payPix = !!b.payPix; b.payCheckout = !!b.payCheckout; }
     if ('apiUrl' in b) b.apiUrl = b.apiUrl.trim().replace(/\/+$/, '');
     for (const k of ['notifyDiscord', 'announceInGame', 'discordShowPlayer', 'discordShowValue']) b[k] = !!b[k];
     if ('_webhook' in b) { localStorage.setItem('c2_webhook', b._webhook.trim()); delete b._webhook; }
-    if (!b.mpAccessToken) delete b.mpAccessToken;
     if (b.fivemCode) b.fivemCode = b.fivemCode.replace(/^.*cfx\.re\/join\//, '').trim();
-    if ($('#mpRemove')?.checked) b.mpAccessToken = null;
     try { await api('/api/admin/settings', 'PUT', b); await reload(); settings(); toast('Configurações salvas'); } catch (err) { toast(err.message, 1); }
   };
 }
 
 /* ============================================================ equipe e backup */
-function team() {
+/* ============================================================ conexão do painel do GitHub com o servidor da loja (token) */
+const remote = () => { try { return JSON.parse(sessionStorage.getItem('c2_remote') || 'null'); } catch { return null; } };
+async function rapi(path, method = 'GET', body) {
+  const R = remote(); if (!R) throw new Error('Conecte ao servidor da loja');
+  const r = await fetch(R.url + path, { method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + R.token }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) { sessionStorage.removeItem('c2_remote'); throw new Error('A conexão com o servidor expirou. Entre de novo.'); }
+  if (!r.ok) throw new Error(j.error || 'Erro ' + r.status);
+  return j;
+}
+const sapi = (path, method, body) => MODE === 'server' ? api(path, method, body) : rapi(path, method, body);
+function remoteGate(after, why) {
+  const url = (D.settings.apiUrl || '').replace(/\/+$/, '');
+  if (!url) return `<div class="panel lock-card">${window.C2I.svg('lock')}<div><h3>Servidor da loja não informado</h3><p class="help" style="margin:0">${why} fica guardado no servidor da loja (VPS), nunca no GitHub, porque o GitHub é público. Coloque o endereço em <b>Configurações → Servidor da loja</b>.</p><button class="btn sm" data-go="settings" style="margin-top:12px">Abrir Configurações</button></div></div>`;
+  return `<form class="panel lock-card" id="rmF">${window.C2I.svg('lock')}<div style="flex:1;min-width:0"><h3>Entrar no servidor da loja</h3>
+    <p class="help">${why} fica guardado em <b>${esc(url)}</b>. Entre com o usuário <b>dono</b> desse servidor.</p>
+    <div class="form-grid"><div class="field"><label>Usuário</label><input name="user" required autocomplete="username"></div><div class="field"><label>Senha</label><input name="pass" type="password" required autocomplete="current-password"></div></div>
+    <div class="err" id="rmErr"></div><button class="btn sm">Entrar</button></div></form>`;
+}
+function bindRemoteGate(after) {
+  $('#rmF')?.addEventListener('submit', async e => {
+    e.preventDefault(); $('#rmErr').textContent = 'Conectando...';
+    const url = D.settings.apiUrl.replace(/\/+$/, ''), f = Object.fromEntries(new FormData(e.target));
+    try {
+      const r = await fetch(url + '/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...f, bearer: true }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.token) throw new Error(j.error || 'Servidor antigo ou fora do ar. Atualize o site na VPS.');
+      sessionStorage.setItem('c2_remote', JSON.stringify({ url, token: j.token, me: j.me })); after();
+    } catch (err) { $('#rmErr').textContent = err.message === 'Failed to fetch' ? 'O servidor não respondeu. Confira se está no ar com HTTPS.' : err.message; }
+  });
+}
+
+/* ============================================================ financeiro (só o dono) */
+async function finance() {
+  if (MODE === 'github' && !remote()) { $('#tab').innerHTML = remoteGate(finance, 'O Access Token do Mercado Pago'); bindRemoteGate(finance); return; }
+  if (MODE === 'github' && remote().me?.role !== 'owner') { $('#tab').innerHTML = `<div class="panel lock-card">${window.C2I.svg('lock')}<div><h3>Só o dono</h3><p class="help" style="margin:0">Você entrou como <b>${esc(ROLE_NAME[remote().me?.role] || 'Staff')}</b>. O financeiro é exclusivo do dono da cidade.</p></div></div>`; return; }
+  $('#tab').innerHTML = '<div class="panel"><p class="help" style="margin:0">Carregando...</p></div>';
+  let F; try { F = await sapi('/api/admin/finance'); } catch (err) { $('#tab').innerHTML = `<div class="panel"><p class="err">${esc(err.message)}</p></div>`; return; }
+  const methods = F.mpConfigured ? [F.payPix && 'Pix no site', F.payCheckout && 'Cartão/boleto'].filter(Boolean).join(' e ') : 'Pix manual (staff aprova)';
+  $('#tab').innerHTML = `
+    <div class="fin-hero ${F.mpConfigured ? 'on' : ''}">
+      <div class="fin-logo">${window.C2I.svg('pix')}</div>
+      <div style="flex:1;min-width:0"><small>MERCADO PAGO</small><b>${F.mpConfigured ? 'Conectado' : 'Não conectado'}</b>
+        <span>${F.mpConfigured ? `Token ${esc(F.mpHint)} · modo <b>${esc(F.mpMode)}</b>` : 'Sem o token, o pedido fica aguardando a staff aprovar o Pix na mão.'}</span><span id="finAcc"></span></div>
+      <div class="fin-tags"><span class="st ${F.mpConfigured ? 'delivered' : 'pending'}">${esc(methods)}</span>${F.mpMode === 'teste' ? '<span class="st pending">Modo teste: não cobra de verdade</span>' : ''}</div>
+    </div>
+    <div class="two">
+      <form class="panel" id="mpF"><h3>${F.mpConfigured ? 'Trocar o token' : 'Conectar o Mercado Pago'}</h3>
+        <ol class="fin-steps"><li>Entre em <a href="https://www.mercadopago.com.br/developers/panel/app" target="_blank" rel="noopener">mercadopago.com.br/developers</a> com a conta que vai <b>receber</b> o dinheiro.</li><li>Abra (ou crie) uma aplicação e vá em <b>Credenciais de produção</b>.</li><li>Copie o <b>Access Token</b> (começa com APP_USR-) e cole aqui.</li></ol>
+        <div class="field"><label>Access Token</label><input name="mpAccessToken" type="password" autocomplete="off" placeholder="${F.mpConfigured ? 'Deixe vazio para manter o atual' : 'APP_USR-...'}"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button type="button" class="btn ghost sm" id="mpTest">Testar</button><button class="btn sm">Salvar token</button>${F.mpConfigured ? '<button type="button" class="btn ghost sm" id="mpOff" style="color:#ff7070">Desconectar</button>' : ''}</div>
+        <div id="mpOut" class="help" style="margin:10px 0 0"></div>
+      </form>
+      <form class="panel" id="payF"><h3>Formas de pagamento</h3>
+        <label class="pay-row"><input type="checkbox" name="payPix" ${F.payPix ? 'checked' : ''}><span>${window.C2I.svg('pix')}<b>Pix no site</b><small>QR Code e copia e cola na tela do pedido. Aprova em segundos.</small></span></label>
+        <label class="pay-row"><input type="checkbox" name="payCheckout" ${F.payCheckout ? 'checked' : ''}><span>${window.C2I.svg('wallet')}<b>Cartão, boleto e saldo</b><small>O jogador paga na página segura do Mercado Pago e volta pro site.</small></span></label>
+        <div class="field" style="margin-top:12px"><label>Endereço do site para voltar depois de pagar</label><input name="siteUrl" value="${esc(F.siteUrl)}" placeholder="https://emersonaraujodefreitas.github.io/cohab2/"></div>
+        <details class="fin-more"><summary>Pix manual (quando o Mercado Pago não estiver conectado)</summary>
+          <div class="form-grid" style="margin-top:10px"><div class="field"><label>Chave Pix</label><input name="manualPixKey" value="${esc(F.manualPixKey)}"></div><div class="field"><label>Instrução para o jogador</label><input name="manualPixInstructions" value="${esc(F.manualPixInstructions)}"></div></div></details>
+        <button class="btn sm" style="margin-top:14px">Salvar formas de pagamento</button>
+      </form>
+    </div>
+    <div class="panel"><h3>Como o dinheiro vira item no jogo</h3>
+      <div class="fin-flow">${[['cart', 'Jogador compra', 'Escolhe o pacote e paga'], ['pix', 'Mercado Pago aprova', 'Avisa o servidor na hora'], ['bolt', 'Pedido vira Pago', 'Entra na fila de entrega'], ['pad', 'Item liberado', 'Cai na conta pelo ID']].map(([i, t, d], n) => `<div class="ff">${window.C2I.svg(i)}<b>${t}</b><small>${d}</small>${n < 3 ? '<i></i>' : ''}</div>`).join('')}</div>
+      <p class="help" style="margin:12px 0 0">O aviso de pagamento chega em <code class="mono">${esc(F.webhookUrl)}</code>. O site já manda esse endereço em cada cobrança, não precisa cadastrar no Mercado Pago.</p></div>`;
+  const out = $('#mpOut');
+  const showAcc = r => { $('#finAcc').innerHTML = r?.account ? `<br>Conta: <b>${esc(r.account.nickname || r.account.name || r.account.id)}</b>${r.account.email ? ' · ' + esc(r.account.email) : ''}` : ''; };
+  if (F.mpConfigured) sapi('/api/admin/finance/test', 'POST', {}).then(showAcc).catch(() => {});
+  $('#mpTest').onclick = async () => {
+    out.textContent = 'Testando com o Mercado Pago...';
+    try { const r = await sapi('/api/admin/finance/test', 'POST', { token: $('#mpF [name=mpAccessToken]').value.trim() }); out.innerHTML = `<span style="color:var(--ok)">Token válido! Conta <b>${esc(r.account.nickname || r.account.name)}</b>${r.account.email ? ' (' + esc(r.account.email) + ')' : ''} · modo ${esc(r.mode)}.</span>`; }
+    catch (err) { out.innerHTML = `<span style="color:#ff7070">${esc(err.message)}</span>`; }
+  };
+  $('#mpF').onsubmit = async e => {
+    e.preventDefault(); const t = e.target.mpAccessToken.value.trim(); if (!t) return toast('Cole o Access Token', 1);
+    try { await sapi('/api/admin/finance', 'PUT', { mpAccessToken: t }); toast('Mercado Pago conectado'); if (MODE === 'server') await reload(); finance(); } catch (err) { out.innerHTML = `<span style="color:#ff7070">${esc(err.message)}</span>`; }
+  };
+  $('#mpOff')?.addEventListener('click', async () => {
+    if (!confirm('Desconectar o Mercado Pago? As compras voltam para o Pix manual até você conectar de novo.')) return;
+    try { await sapi('/api/admin/finance', 'PUT', { mpAccessToken: null }); toast('Mercado Pago desconectado'); if (MODE === 'server') await reload(); finance(); } catch (err) { toast(err.message, 1); }
+  });
+  $('#payF').onsubmit = async e => {
+    e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
+    if (!f.payPix && !f.payCheckout) return toast('Deixe pelo menos uma forma de pagamento ligada', 1);
+    try { await sapi('/api/admin/finance', 'PUT', { payPix: !!f.payPix, payCheckout: !!f.payCheckout, siteUrl: f.siteUrl.trim(), manualPixKey: f.manualPixKey, manualPixInstructions: f.manualPixInstructions }); toast('Formas de pagamento salvas'); finance(); } catch (err) { toast(err.message, 1); }
+  };
+}
+
+/* ============================================================ equipe e perfis */
+async function team() {
   if (MODE === 'github') {
-    $('#tab').innerHTML = `<div class="panel"><h3>Backup do site</h3><p class="help">Baixe uma cópia de tudo (regras, loja e configurações). Para voltar uma versão antiga, envie o arquivo de backup.</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" id="bkDown">Baixar backup</button><label class="btn ghost sm" style="cursor:pointer">Restaurar backup<input type="file" accept=".json" id="bkUp" hidden></label></div></div>
-      <div class="panel"><h3>Histórico</h3><p class="help" style="margin:0">Cada publicação vira um commit no GitHub. Veja tudo em <a style="color:var(--sodium)" href="https://github.com/${esc(GH.repo)}/commits/${esc(GH.branch)}/public/site.json" target="_blank" rel="noopener">histórico de alterações</a>.</p></div>`;
+    const R = remote();
+    $('#tab').innerHTML = `<div id="ghTeam"></div>
+      <div class="panel"><h3>Backup do site</h3><p class="help">Baixe uma cópia de tudo (regras, loja e configurações). Para voltar uma versão antiga, envie o arquivo de backup.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" id="bkDown">Baixar backup</button><label class="btn ghost sm" style="cursor:pointer">Restaurar backup<input type="file" accept=".json" id="bkUp" hidden></label></div></div>`;
     $('#bkDown').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(GH.site, null, 1)], { type: 'application/json' })); a.download = 'cohab2-site-backup.json'; a.click(); };
     $('#bkUp').onchange = async e => {
       const f = e.target.files[0]; if (!f || !confirm('Restaurar este backup? O conteúdo atual do site será substituído.')) return;
       try { const j = JSON.parse(await f.text()); if (!j.settings || !j.sections) throw new Error('Arquivo de backup inválido'); GH.site = j; await ghSave('Backup restaurado'); await reload(); toast('Backup restaurado'); } catch (err) { toast(err.message, 1); }
     };
+    if (!R) { $('#ghTeam').innerHTML = remoteGate(team, 'A equipe (perfis de administrador e staff)'); bindRemoteGate(team); return; }
+    try { const d = await rapi('/api/admin/data'); $('#ghTeam').innerHTML = teamHtml(d.users, d.me, d.log || []); bindTeam(d.me, team); } catch (err) { $('#ghTeam').innerHTML = `<div class="panel"><p class="err">${esc(err.message)}</p></div>`; }
     return;
   }
-  $('#tab').innerHTML = `
-    <div class="two">
-      <div class="panel"><h3>Equipe</h3>
-        <table class="tbl"><tbody>${D.users.map(u => `<tr><td><b>${esc(u.name)}</b><br><small class="mono" style="color:var(--muted)">${esc(u.user)}</small></td><td><span class="st ${u.role === 'owner' ? 'delivered' : 'paid'}">${u.role === 'owner' ? 'Dono' : 'Staff'}</span></td><td style="text-align:right">${u.role !== 'owner' && D.me.role === 'owner' ? `<button class="mini bad" data-ud="${esc(u.user)}">Remover</button>` : ''}</td></tr>`).join('')}</tbody></table>
-        ${D.me.role === 'owner' ? `<form id="uf" class="form-grid" style="margin-top:16px">
-          <div class="field"><label>Usuário</label><input name="user" required></div><div class="field"><label>Nome</label><input name="name"></div>
-          <div class="field full"><label>Senha (mín. 6)</label><input name="pass" type="password" required minlength="6"></div>
-          <button class="btn sm full">Adicionar / redefinir staff</button></form>` : ''}
-      </div>
-      <div>
-        <div class="panel"><h3>Minha senha</h3><form id="pw" class="form-grid">
-          <div class="field"><label>Senha atual</label><input name="current" type="password" required></div>
-          <div class="field"><label>Nova senha</label><input name="next" type="password" required minlength="6"></div>
-          <button class="btn sm full">Trocar senha</button></form></div>
-        <div class="panel"><h3>Backup</h3><p class="help">Baixe tudo (regras, loja, pedidos, configurações) antes de reenviar o site para a hospedagem.</p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn sm" href="/api/admin/export">Baixar backup</a>
-          ${D.me.role === 'owner' ? `<label class="btn ghost sm" style="cursor:pointer">Restaurar backup<input type="file" accept=".json" id="imp" hidden></label>` : ''}</div></div>
-      </div>
-    </div>
-    <div class="panel"><h3>Registro de atividade</h3><ul class="hist log">${D.log.map(l => `<li><small>${dt(l.at)}</small><span><b>${esc(l.who)}</b>: ${esc(l.what)}</span></li>`).join('')}</ul></div>`;
-  $('#uf') && ($('#uf').onsubmit = async e => { e.preventDefault(); try { await api('/api/admin/users', 'POST', Object.fromEntries(new FormData(e.target))); await reload(); team(); toast('Staff salvo'); } catch (err) { toast(err.message, 1); } });
-  $('#pw').onsubmit = async e => { e.preventDefault(); try { await api('/api/admin/password', 'POST', Object.fromEntries(new FormData(e.target))); e.target.reset(); toast('Senha alterada'); } catch (err) { toast(err.message, 1); } };
-  $('#tab').onclick = async e => { const b = e.target.closest('[data-ud]'); if (!b || !confirm('Remover ' + b.dataset.ud + '?')) return; await api('/api/admin/users', 'POST', { remove: b.dataset.ud }); await reload(); team(); };
+  $('#tab').innerHTML = teamHtml(D.users, D.me, D.log) + (can('backup') ? `<div class="panel"><h3>Backup</h3><p class="help">Baixe tudo (regras, loja, pedidos, configurações e o token do Mercado Pago) antes de reenviar o site para a hospedagem. Guarde em lugar seguro.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn sm" href="/api/admin/export">Baixar backup</a><label class="btn ghost sm" style="cursor:pointer">Restaurar backup<input type="file" accept=".json" id="imp" hidden></label></div></div>` : '');
+  bindTeam(D.me, async () => { await reload(); team(); });
   $('#imp')?.addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f || !confirm('Restaurar este backup? Os dados atuais serão substituídos.')) return;
     try { await api('/api/admin/import', 'POST', JSON.parse(await f.text())); await reload(); toast('Backup restaurado'); team(); } catch (err) { toast(err.message, 1); }
   });
+}
+function teamHtml(users, me, log) {
+  const owner = me.role === 'owner';
+  const perms = [['Regras e páginas', 1, 1, 1], ['Loja, pedidos e VIPs', 1, 1, 0], ['FiveM, itens do jogo e configurações', 1, 1, 0], ['Valores dos pedidos', 1, 1, 0], ['Financeiro e Mercado Pago', 1, 0, 0], ['Vendas e faturamento', 1, 0, 0], ['Equipe e backup', 1, 0, 0]];
+  return `
+    <div class="me-card"><span class="av big">${esc((me.name || me.user || 'S')[0].toUpperCase())}</span><div><small>VOCÊ ESTÁ COMO</small><b>${esc(me.name || me.user)}</b><span class="role r-${esc(me.role)}">${ROLE_NAME[me.role] || 'Staff'}</span></div><p>${esc(ROLE_DESC[me.role] || ROLE_DESC.staff)}</p></div>
+    ${owner ? `<div class="two">
+      <div class="panel"><div class="panel-h"><h3>Perfis <small>(${users.length})</small></h3><button class="mini ok" id="uNew">+ Novo perfil</button></div>
+        <div class="u-list">${users.map(u => `<div class="u-row"><span class="av">${esc((u.name || u.user)[0].toUpperCase())}</span><div><b>${esc(u.name)}</b><small class="mono">${esc(u.user)}</small></div><span class="role r-${esc(u.role)}">${ROLE_NAME[u.role] || 'Staff'}</span>
+          ${u.role === 'owner' ? '' : `<button class="mini" data-ue="${esc(u.user)}">Editar</button><button class="mini bad" data-ud="${esc(u.user)}">Remover</button>`}</div>`).join('')}</div></div>
+      <div class="panel"><h3>O que cada perfil pode</h3><div class="scroll-x"><table class="tbl perm-tbl"><thead><tr><th></th><th>Dono</th><th>Admin</th><th>Staff</th></tr></thead><tbody>
+        ${perms.map(([t, ...v]) => `<tr><td>${t}</td>${v.map(x => `<td>${x ? window.C2I.svg('check') : '<span class="no">—</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+        <p class="help" style="margin:10px 0 0">O dono é único e não pode ser removido. Remover ou trocar a senha de um perfil desconecta ele na hora.</p></div>
+    </div>` : ''}
+    <div class="two">
+      <div class="panel"><h3>Minha senha</h3><form id="pw" class="form-grid">
+        <div class="field"><label>Senha atual</label><input name="current" type="password" required autocomplete="current-password"></div>
+        <div class="field"><label>Nova senha</label><input name="next" type="password" required minlength="6" autocomplete="new-password"></div>
+        <button class="btn sm full">Trocar senha</button></form></div>
+      <div class="panel"><h3>Atividade recente</h3><ul class="hist log">${(log || []).slice(0, 10).map(l => `<li><small>${dt(l.at)}</small><span><b>${esc(l.who)}</b>: ${esc(l.what)}</span></li>`).join('') || '<li>Nada ainda.</li>'}</ul></div>
+    </div>`;
+}
+function bindTeam(me, refresh) {
+  const users = MODE === 'server' ? D.users : null;
+  const form = (u = {}) => openModal(`<h3>${u.user ? 'Editar perfil' : 'Novo perfil'}</h3>
+    <form id="uf" class="form-grid">
+      <div class="field"><label>Usuário (login)</label><input name="user" required value="${esc(u.user || '')}" ${u.user ? 'readonly' : ''} autocomplete="off" placeholder="ex.: gilmar"></div>
+      <div class="field"><label>Nome</label><input name="name" value="${esc(u.name || '')}" placeholder="Como aparece no painel"></div>
+      <div class="field full"><label>Perfil</label><div class="role-pick">${['admin', 'staff'].map(r => `<label><input type="radio" name="role" value="${r}" ${(u.role || 'admin') === r ? 'checked' : ''}><span><b>${ROLE_NAME[r]}</b><small>${ROLE_DESC[r]}</small></span></label>`).join('')}</div></div>
+      <div class="field full"><label>${u.user ? 'Nova senha (vazio = manter)' : 'Senha (mín. 6)'}</label><input name="pass" type="password" ${u.user ? '' : 'required'} minlength="6" autocomplete="new-password"></div>
+      <div class="full" style="display:flex;gap:8px"><button class="btn sm">${u.user ? 'Salvar' : 'Criar perfil'}</button><button type="button" class="btn ghost sm" data-close>Cancelar</button></div>
+    </form>`);
+  const all = async () => users || (await rapi('/api/admin/data')).users;
+  $('#uNew')?.addEventListener('click', () => { form(); bindForm(); });
+  $$('[data-ue]').forEach(b => b.addEventListener('click', async () => { const u = (await all()).find(x => x.user === b.dataset.ue); form(u); bindForm(); }));
+  $$('[data-ud]').forEach(b => b.addEventListener('click', async () => { if (!confirm('Remover o perfil ' + b.dataset.ud + '? Ele perde o acesso na hora.')) return; try { await sapi('/api/admin/users', 'POST', { remove: b.dataset.ud }); toast('Perfil removido'); refresh(); } catch (err) { toast(err.message, 1); } }));
+  function bindForm() { $('#uf').onsubmit = async e => { e.preventDefault(); try { await sapi('/api/admin/users', 'POST', Object.fromEntries(new FormData(e.target))); closeModal(); toast('Perfil salvo'); refresh(); } catch (err) { toast(err.message, 1); } }; }
+  $('#pw').onsubmit = async e => { e.preventDefault(); try { await sapi('/api/admin/password', 'POST', Object.fromEntries(new FormData(e.target))); e.target.reset(); toast('Senha alterada'); } catch (err) { toast(err.message, 1); } };
 }
 
 /* ============================================================ pré-visualizar */

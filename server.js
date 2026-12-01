@@ -85,13 +85,30 @@ function checkPass(p, stored) {
   return crypto.timingSafeEqual(test, Buffer.from(h, 'hex'));
 }
 const sessions = new Map(); // token -> {user, exp}
+/* perfis: o dono é o único que mexe no financeiro e na equipe */
+const ROLE_PERMS = {
+  owner: ['content', 'settings', 'store', 'catalog', 'orders', 'restore', 'fivem', 'finance', 'team', 'backup'],
+  admin: ['content', 'settings', 'store', 'catalog', 'orders', 'restore', 'fivem'],
+  staff: ['content'],
+};
+const ROLE_NAME = { owner: 'Dono', admin: 'Administrador', staff: 'Staff' };
+const can = (u, perm) => (ROLE_PERMS[u?.role] || ROLE_PERMS.staff).includes(perm);
+const GUARDS = [
+  [/^PUT \/api\/admin\/settings$/, 'settings'], [/^POST \/api\/admin\/test-notify$/, 'settings'],
+  [/^PUT \/api\/admin\/store$/, 'store'], [/^PUT \/api\/admin\/catalog$/, 'catalog'],
+  [/^POST \/api\/admin\/orders\//, 'orders'], [/^POST \/api\/admin\/history\//, 'restore'],
+  [/^POST \/api\/admin\/test-order$/, 'fivem'], [/^\w+ \/api\/admin\/finance/, 'finance'],
+  [/^POST \/api\/admin\/users$/, 'team'], [/^\w+ \/api\/admin\/(export|import)$/, 'backup'],
+  [/^PUT \/api\/admin\/(sections|content)$/, 'content'], [/^POST \/api\/admin\/upload$/, 'content'],
+];
+const FINANCE_KEYS = ['mpAccessToken', 'payPix', 'payCheckout', 'manualPixKey', 'manualPixInstructions', 'siteUrl'];
 function newSession(user) {
   const t = crypto.randomBytes(32).toString('hex');
   sessions.set(t, { user, exp: Date.now() + 12 * 3600e3 });
   return t;
 }
 function getSession(req) {
-  const m = /(?:^|;\s*)c2s=([a-f0-9]+)/.exec(req.headers.cookie || '');
+  const m = /^Bearer\s+([a-f0-9]{64})$/.exec(req.headers.authorization || '') || /(?:^|;\s*)c2s=([a-f0-9]+)/.exec(req.headers.cookie || '');
   if (!m) return null;
   const s = sessions.get(m[1]);
   if (!s || s.exp < Date.now()) { sessions.delete(m?.[1]); return null; }
@@ -169,26 +186,38 @@ function orderActions(o) {
   });
 }
 function orderTitle(o) { return o.items.map(i => (i.qty > 1 ? i.qty + 'x ' : '') + i.name).join(', '); }
+const TIER_COLOR = { bronze: 0xd58a4e, prata: 0xdfe5ee, ouro: 0xffcf4a, diamante: 0x7fe3ff, cash: 0x38e08a, car: 0xff4a4a, extra: 0xffae2b };
+const TIER_HEX = { bronze: '#d58a4e', prata: '#dfe5ee', ouro: '#ffcf4a', diamante: '#7fe3ff', cash: '#38e08a', car: '#ff4a4a', extra: '#ffae2b' };
+function orderTier(o) { const pk = db.packages.find(x => x.id === o.items[0]?.id); return pk?.tier || 'extra'; }
 function deliveryEmbed(o, s = db.settings) {
-  const base = (s.publicUrl || '').replace(/\/$/, '');
+  const base = (s.publicUrl || s.siteUrl || '').replace(/[#?].*$/, '').replace(/\/$/, '');
   const test = o.payMode === 'teste';
   const player = o.delivery?.player || o.name || '';
   const items = [...new Set(orderActions(o).map(actionLabel))];
-  const fields = [{ name: 'Recebeu na cidade', value: items.map(x => '▸ ' + x).join('\n').slice(0, 1000) || '-' }];
-  if (s.discordShowPlayer !== false) fields.push({ name: 'Jogador', value: (player ? player + ' · ' : '') + 'ID ' + o.gameId, inline: true });
+  const city = s.serverName || 'COHAB 2';
+  const fill = t => String(t || '').replace(/\{jogador\}/g, player || 'Um jogador').replace(/\{pacote\}/g, orderTitle(o)).replace(/\{cidade\}/g, city);
+  const fields = [{ name: 'Liberado na conta', value: '```diff\n' + (items.map(x => '+ ' + x).join('\n') || '+ itens do pacote').slice(0, 980) + '\n```' }];
+  if (s.discordShowPlayer !== false) {
+    fields.push({ name: 'Jogador', value: '**' + (player || 'Na cidade') + '**', inline: true });
+    fields.push({ name: 'Passaporte', value: '`#' + o.gameId + '`', inline: true });
+  }
   fields.push({ name: 'Pedido', value: '`' + o.code + '`', inline: true });
-  if (s.discordShowValue && !test) fields.push({ name: 'Valor', value: Number(o.total || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }), inline: true });
-  const fill = t => String(t || '').replace(/\{jogador\}/g, player || 'Um jogador').replace(/\{pacote\}/g, orderTitle(o)).replace(/\{cidade\}/g, s.serverName || 'COHAB 2');
+  if (s.discordShowValue && !test) fields.push({ name: 'Valor', value: '**' + Number(o.total || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) + '**', inline: true });
+  const pkImg = db.packages.find(x => x.id === o.items[0]?.id)?.image;
+  const img = pkImg ? (/^https?:/.test(pkImg) ? pkImg : base && base + '/' + pkImg.replace(/^\//, '')) : base && base + '/assets/discord-entrega.jpg';
+  const icon = base ? base + '/assets/emblema.png' : undefined;
   return {
-    username: (s.serverName || 'COHAB 2') + ' · Loja oficial',
-    ...(base ? { avatar_url: base + '/assets/emblema.png' } : {}),
+    username: city + ' · Loja oficial',
+    ...(icon ? { avatar_url: icon } : {}),
     embeds: [{
-      author: { name: (test ? '[TESTE] ' : '') + 'ENTREGA CONFIRMADA NA CIDADE' },
-      title: fill(s.deliveryTitle || '{pacote}'),
-      description: fill(s.deliveryMessage || '**{jogador}** acabou de receber o pacote direto na conta. Valeu por fortalecer a {cidade}!'),
-      color: test ? 0x2f6bff : 0xffae2b, fields,
-      ...(base ? { thumbnail: { url: base + '/assets/emblema.png' }, url: base + '/#/loja' } : {}),
-      footer: { text: 'Entrega automática · loja oficial' }, timestamp: new Date().toISOString(),
+      author: { name: (test ? 'TESTE · ' : '') + 'ENTREGA CONFIRMADA NA CIDADE', ...(icon ? { icon_url: icon } : {}) },
+      title: fill(s.deliveryTitle || '{pacote}').toUpperCase(),
+      description: fill(s.deliveryMessage || '**{jogador}** acabou de receber o pacote direto na conta. Valeu por fortalecer a {cidade}!') + '\n​',
+      color: test ? 0x2f6bff : (TIER_COLOR[orderTier(o)] || 0xffae2b), fields,
+      ...(icon ? { thumbnail: { url: icon } } : {}),
+      ...(img ? { image: { url: img } } : {}),
+      ...(base ? { url: base + '/#/loja' } : {}),
+      footer: { text: 'Entrega automática · ' + city, ...(icon ? { icon_url: icon } : {}) }, timestamp: new Date().toISOString(),
     }],
   };
 }
@@ -439,7 +468,7 @@ async function route(req, res) {
       const list = db.orders.filter(o => o.status === 'paid' && o.delivery && ['queued', 'waiting'].includes(o.delivery.status)).slice(0, 25).map(o => ({
         orderId: o.id, code: o.code, gameId: o.gameId, nonce: o.delivery.nonce || 'x',
         actions: orderActions(o).map(a => ({ ...a, label: actionLabel(a) })),
-        title: orderTitle(o), test: o.payMode === 'teste',
+        title: orderTitle(o), test: o.payMode === 'teste', color: TIER_HEX[orderTier(o)] || '#ffae2b',
       }));
       return send(res, 200, { deliveries: list, framework: db.settings.framework || '', announce: db.settings.announceInGame !== false, city: db.settings.serverName || 'COHAB 2' });
     }
@@ -467,13 +496,21 @@ async function route(req, res) {
   }
 
   /* -------- admin */
+  if (p.startsWith('/api/admin/')) {
+    // o painel no GitHub Pages conversa com este servidor usando token (Authorization), nunca cookie
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    if (M === 'OPTIONS') { res.writeHead(204); return res.end(); }
+  }
   if (p === '/api/admin/login' && M === 'POST') {
     if (!rateLimit('login:' + ip(req), 10, 15 * 60e3)) return send(res, 429, { error: 'Muitas tentativas. Aguarde 15 minutos.' });
     const b = await readBody(req);
     const u = db.users.find(u => u.user === clean(b.user, 40));
     if (!u || !checkPass(String(b.pass || ''), u.hash)) return send(res, 401, { error: 'Usuário ou senha incorretos' });
     const t = newSession(u.user);
-    audit(u.user, 'Login no painel');
+    audit(u.user, 'Login no painel' + (b.bearer ? ' (remoto)' : ''));
+    if (b.bearer) return send(res, 200, { ok: true, token: t, me: { user: u.user, name: u.name, role: u.role } });
     return send(res, 200, { ok: true }, { 'Set-Cookie': `c2s=${t}; HttpOnly; Path=/; SameSite=Strict; Max-Age=43200${req.headers['x-forwarded-proto'] === 'https' || db.settings.publicUrl?.startsWith('https') ? '; Secure' : ''}` });
   }
   if (p.startsWith('/api/admin/')) {
@@ -482,17 +519,22 @@ async function route(req, res) {
     const me = db.users.find(u => u.user === s.user);
     if (!me) return send(res, 401, { error: 'Usuário removido' });
     const who = me.name || me.user;
+    const guard = GUARDS.find(([re]) => re.test(M + ' ' + p));
+    if (guard && !can(me, guard[1])) return send(res, 403, { error: guard[1] === 'finance' || guard[1] === 'team' || guard[1] === 'backup' ? 'Só o dono da cidade pode mexer nisso.' : 'Seu perfil não tem permissão para isso.' });
 
     if (p === '/api/admin/logout') { sessions.delete(s.token); return send(res, 200, { ok: true }, { 'Set-Cookie': 'c2s=; Path=/; Max-Age=0' }); }
     if (M === 'GET' && p === '/api/admin/data') {
       const { mpAccessToken, ...settings } = db.settings;
+      if (!can(me, 'finance')) { delete settings.manualPixKey; }
+      if (!can(me, 'settings')) for (const k of ['discordWebhook', 'deliveryWebhook', 'fivemApiKey']) delete settings[k];
+      const money = can(me, 'orders');
       return send(res, 200, {
-        me: { user: me.user, name: me.name, role: me.role },
+        me: { user: me.user, name: me.name, role: me.role }, perms: ROLE_PERMS[me.role] || ROLE_PERMS.staff,
         settings: { ...settings, mpConfigured: !!mpAccessToken },
         sections: db.sections, packages: db.packages, categories: db.categories, coupons: db.coupons, content: db.content, catalog: db.catalog,
         history: db.history.map(({ data, ...h }) => h),
-        orders: db.orders.slice(0, 500).map(({ qrBase64, ...o }) => o),
-        users: db.users.map(u => ({ user: u.user, name: u.name, role: u.role })),
+        orders: db.orders.slice(0, 500).map(({ qrBase64, qr, ...o }) => money ? o : { ...o, total: undefined, subtotal: undefined, discount: undefined, items: o.items.map(({ price, ...i }) => i) }),
+        users: db.users.map(u => ({ user: u.user, name: u.name, role: u.role, at: u.createdAt })),
         log: db.log.slice(0, 80), status: serverStatus(),
       });
     }
@@ -500,9 +542,7 @@ async function route(req, res) {
       const b = await readBody(req);
       snapshot('Configurações', who);
       const allowed = ['discordWebhook', 'serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'publicUrl', 'manualPixKey', 'manualPixInstructions', 'heroStats', 'fivemCode', 'storeUrl', 'framework', 'footerUrl', 'heroImage', 'deliveryWebhook', 'notifyDiscord', 'announceInGame', 'discordShowPlayer', 'discordShowValue', 'deliveryTitle', 'deliveryMessage', 'payPix', 'payCheckout', 'siteUrl'];
-      for (const k of allowed) if (k in b) db.settings[k] = b[k];
-      if (b.mpAccessToken) db.settings.mpAccessToken = String(b.mpAccessToken).trim();
-      if (b.mpAccessToken === null) db.settings.mpAccessToken = '';
+      for (const k of allowed) if (k in b && !FINANCE_KEYS.includes(k)) db.settings[k] = b[k];
       if (b.regenFivemKey) db.settings.fivemApiKey = crypto.randomBytes(24).toString('hex');
       audit(who, 'Alterou configurações'); saveDb(); return send(res, 200, { ok: true, fivemApiKey: db.settings.fivemApiKey });
     }
@@ -606,18 +646,67 @@ async function route(req, res) {
       fs.writeFileSync(path.join(UPLOADS, name), Buffer.from(mm[2], 'base64'));
       return send(res, 200, { url: '/uploads/' + name });
     }
-    if (M === 'POST' && p === '/api/admin/users') {
-      if (me.role !== 'owner') return send(res, 403, { error: 'Apenas o dono pode gerenciar usuários' });
+    if (M === 'GET' && p === '/api/admin/finance') {
+      const t = db.settings.mpAccessToken || '';
+      return send(res, 200, {
+        mpConfigured: !!t, mpHint: t ? '••••' + t.slice(-6) : '', mpMode: t.startsWith('TEST-') ? 'teste' : t ? 'produção' : '',
+        payPix: db.settings.payPix !== false, payCheckout: db.settings.payCheckout !== false,
+        manualPixKey: db.settings.manualPixKey || '', manualPixInstructions: db.settings.manualPixInstructions || '', siteUrl: db.settings.siteUrl || '',
+        webhookUrl: baseUrl(req) + '/api/webhooks/mercadopago', methods: payMethods(),
+      });
+    }
+    if (M === 'POST' && p === '/api/admin/finance/test') {
       const b = await readBody(req);
-      if (b.remove) { db.users = db.users.filter(u => u.user !== b.remove || u.role === 'owner'); }
-      else {
-        const user = clean(b.user, 40).toLowerCase();
-        if (!user || String(b.pass || '').length < 6) return send(res, 400, { error: 'Usuário e senha (mín. 6) obrigatórios' });
-        const ex = db.users.find(u => u.user === user);
-        if (ex) { ex.hash = hashPass(b.pass); ex.name = clean(b.name, 60) || ex.name; }
-        else db.users.push({ user, name: clean(b.name, 60) || user, role: 'staff', hash: hashPass(b.pass) });
+      const t = String(b.token || db.settings.mpAccessToken || '').trim();
+      if (!t) return send(res, 400, { error: 'Cole o Access Token do Mercado Pago.' });
+      try {
+        const r = await fetch('https://api.mercadopago.com/users/me', { headers: { Authorization: 'Bearer ' + t } });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) return send(res, 400, { error: r.status === 401 ? 'Token recusado pelo Mercado Pago. Copie de novo o Access Token de produção.' : (j.message || 'Mercado Pago respondeu com erro ' + r.status) });
+        return send(res, 200, { ok: true, account: { id: j.id, nickname: j.nickname, email: j.email, name: [j.first_name, j.last_name].filter(Boolean).join(' '), site: j.site_id }, mode: t.startsWith('TEST-') ? 'teste' : 'produção' });
+      } catch (e) { return send(res, 502, { error: 'Não consegui falar com o Mercado Pago: ' + e.message }); }
+    }
+    if (M === 'PUT' && p === '/api/admin/finance') {
+      const b = await readBody(req);
+      if (b.mpAccessToken === null) db.settings.mpAccessToken = '';
+      else if (b.mpAccessToken) {
+        const t = String(b.mpAccessToken).trim();
+        if (!/^(APP_USR|TEST)-[\w-]{20,}$/.test(t)) return send(res, 400, { error: 'Esse não parece um Access Token do Mercado Pago (começa com APP_USR- ou TEST-).' });
+        db.settings.mpAccessToken = t;
       }
-      audit(who, 'Gerenciou usuários'); saveDb(); return send(res, 200, { ok: true });
+      for (const k of ['payPix', 'payCheckout']) if (k in b) db.settings[k] = !!b[k];
+      if ('manualPixKey' in b) db.settings.manualPixKey = clean(b.manualPixKey, 140);
+      if ('manualPixInstructions' in b) db.settings.manualPixInstructions = clean(b.manualPixInstructions, 300);
+      if ('siteUrl' in b) db.settings.siteUrl = /^https?:\/\/[^\s]+$/.test(String(b.siteUrl || '').trim()) ? String(b.siteUrl).trim() : '';
+      audit(who, b.mpAccessToken === null ? 'Desconectou o Mercado Pago' : b.mpAccessToken ? 'Conectou o Mercado Pago' : 'Alterou as formas de pagamento');
+      saveDb(); return send(res, 200, { ok: true });
+    }
+    if (M === 'POST' && p === '/api/admin/users') {
+      const b = await readBody(req);
+      if (b.remove) {
+        const u = db.users.find(u => u.user === b.remove);
+        if (!u || u.role === 'owner') return send(res, 400, { error: 'O dono não pode ser removido.' });
+        db.users = db.users.filter(x => x !== u);
+        for (const [t, s] of sessions) if (s.user === u.user) sessions.delete(t);
+        audit(who, `Removeu o perfil ${u.user}`);
+      } else {
+        const user = clean(b.user, 40).toLowerCase().replace(/[^\w.-]/g, '');
+        const role = ['admin', 'staff'].includes(b.role) ? b.role : 'staff';
+        const ex = db.users.find(u => u.user === user);
+        if (!user) return send(res, 400, { error: 'Informe o usuário.' });
+        if (!ex && String(b.pass || '').length < 6) return send(res, 400, { error: 'Senha com pelo menos 6 caracteres.' });
+        if (ex && ex.role === 'owner' && ex !== me) return send(res, 400, { error: 'Não dá pra alterar o dono.' });
+        if (ex) {
+          if (b.pass) { if (String(b.pass).length < 6) return send(res, 400, { error: 'Senha com pelo menos 6 caracteres.' }); ex.hash = hashPass(b.pass); for (const [t, s] of sessions) if (s.user === ex.user && ex !== me) sessions.delete(t); }
+          if (b.name) ex.name = clean(b.name, 60);
+          if (ex.role !== 'owner') ex.role = role;
+          audit(who, `Editou o perfil ${user} (${ROLE_NAME[ex.role]})`);
+        } else {
+          db.users.push({ user, name: clean(b.name, 60) || user, role, hash: hashPass(b.pass), createdAt: Date.now() });
+          audit(who, `Criou o perfil ${user} (${ROLE_NAME[role]})`);
+        }
+      }
+      saveDb(); return send(res, 200, { ok: true });
     }
     if (M === 'POST' && p === '/api/admin/password') {
       const b = await readBody(req);
@@ -630,7 +719,6 @@ async function route(req, res) {
       return send(res, 200, rest, { 'Content-Disposition': 'attachment; filename="cohab2-backup.json"' });
     }
     if (M === 'POST' && p === '/api/admin/import') {
-      if (me.role !== 'owner') return send(res, 403, { error: 'Apenas o dono pode importar backup' });
       const b = await readBody(req, 2e7);
       snapshot('Antes de importar backup', who);
       for (const k of ['settings', 'sections', 'packages', 'categories', 'coupons', 'orders', 'content']) if (b[k]) db[k] = b[k];
