@@ -2170,7 +2170,7 @@
      "value": 50000
     }
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "vip-prata",
@@ -2201,7 +2201,7 @@
      "value": 150000
     }
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "vip-ouro",
@@ -2233,7 +2233,7 @@
      "value": 400000
     }
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "vip-diamante",
@@ -2265,7 +2265,7 @@
      "value": 1000000
     }
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "cash-500k",
@@ -2289,7 +2289,7 @@
      "value": 500000
     }
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "cash-2m",
@@ -2313,7 +2313,7 @@
      "value": 2000000
     }
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "car-exclusivo",
@@ -2337,7 +2337,7 @@
      "value": "sultanrs"
     }
    ],
-   "available": false,
+   "available": true,
    "emblem": ""
   },
   {
@@ -2362,7 +2362,7 @@
      "amount": 1
     }
    ],
-   "available": false
+   "available": true
   },
   {
    "id": "teste-entrega",
