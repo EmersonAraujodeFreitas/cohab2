@@ -29,7 +29,8 @@
   "discordShowValue": false,
   "deliveryTitle": "",
   "deliveryMessage": "",
-  "apiUrl": "https://cohab2.skylleres12.workers.dev"
+  "apiUrl": "https://cohab2.skylleres12.workers.dev",
+  "notifyPaid": true
  },
  "sections": [
   {
