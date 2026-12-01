@@ -1,5 +1,7 @@
 # COHAB 2 · Site de regras, loja e entrega automática
 
+> **Vender pelo site com Mercado Pago:** siga o [GUIA-CLOUDFLARE.md](GUIA-CLOUDFLARE.md) (servidor da loja grátis na Cloudflare, site continua no GitHub Pages).
+
 Tudo em um só projeto, sem `npm install` (Node 18+ puro):
 
 | Parte | Onde |

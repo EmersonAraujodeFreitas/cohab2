@@ -127,7 +127,16 @@ async function ghApi(url, method, body) {
   throw new Error('Essa função precisa do servidor do site.');
 }
 
+const REMOTE_RE = /^\/api\/admin\/(orders\/|test-order|test-notify|finance|users|password|export)/;
 async function api(url, method = 'GET', body) {
+  if (MODE === 'github' && remote() && REMOTE_RE.test(url)) return rapi(url, method, body);
+  if (MODE === 'github' && remote() && url === '/api/admin/settings' && body && ('regenFivemKey' in body || 'deliveryWebhook' in body)) {
+    const { regenFivemKey, deliveryWebhook, discordWebhook, ...rest } = body;
+    const r = await rapi(url, 'PUT', { ...(regenFivemKey ? { regenFivemKey } : {}), ...('deliveryWebhook' in body ? { deliveryWebhook, discordWebhook: discordWebhook ?? D.remote?.discordWebhook ?? '' } : {}) });
+    if (Object.keys(rest).length) await ghApi(url, method, rest);
+    return r;
+  }
+  if (MODE === 'github' && remote() && url === '/api/admin/store' && Array.isArray(body?.coupons)) await rapi(url, 'PUT', { coupons: body.coupons });
   if (MODE === 'github') return ghApi(url, method, body);
   const r = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin' });
   const j = await r.json().catch(() => ({}));
@@ -159,7 +168,9 @@ async function boot() {
   if (MODE === 'github') {
     for (const t of ['orders', 'sales', 'vips']) $(`[data-t=${t}]`).style.display = 'none';
     $('[data-t=team]').innerHTML = `<i>${window.C2I.svg('copy')}</i>Backup<kbd></kbd>`;
-    TITLES.team = 'Backup';
+    TITLES.team = 'Equipe e backup';
+    $('[data-t=team]').innerHTML = `<i>${window.C2I.svg('users')}</i>Equipe e backup<kbd></kbd>`;
+    await syncRemote();
   }
   if (MODE === 'server') {
     for (const [t, perm] of Object.entries(TAB_PERM)) if (!can(perm)) $(`[data-t=${t}]`).style.display = 'none';
@@ -169,12 +180,12 @@ async function boot() {
   $('#login').hidden = true; $('#shell').hidden = false;
   $('#meName').textContent = D.me.name; $('#meAv').textContent = (D.me.name || 'S').trim()[0].toUpperCase();
   $('#meMode').textContent = MODE === 'github' ? 'GitHub Pages' : (ROLE_NAME[D.me.role] || 'Staff') + ' · servidor';
-  navKeys(); startLive();
+  navKeys(); applyRemoteTabs(); startLive();
   const pend = D.orders.filter(o => o.status === 'pending' || o.delivery?.status === 'error').length;
   $('#pendBadge').textContent = pend || '';
   render();
 }
-async function reload() { D = await api('/api/admin/data'); const p = D.orders.filter(o => o.status === 'pending' || o.delivery?.status === 'error').length; $('#pendBadge').textContent = p || ''; srvPill(); }
+async function reload() { D = await api('/api/admin/data'); await syncRemote(); const p = D.orders.filter(o => o.status === 'pending' || o.delivery?.status === 'error').length; $('#pendBadge').textContent = p || ''; srvPill(); }
 function srvPill() {
   const st = D?.status || {}, el = $('#srvPill'); if (!el) return;
   el.className = 'srv-pill' + (st.online ? ' on' : '');
@@ -185,11 +196,11 @@ function srvPill() {
 let liveT = 0, seen = null;
 function startLive() {
   srvPill();
-  if (MODE !== 'server' || liveT) return;
+  if (!(MODE === 'server' || remote()) || liveT) return;
   seen = new Map(D.orders.map(o => [o.id, o.status]));
   liveT = setInterval(async () => {
     if (document.hidden) return;
-    try { await reload(); } catch { return; }
+    try { if (MODE === 'server') await reload(); else { if (!remote()) return; await syncRemote(); } } catch { return; }
     D.orders.forEach(o => {
       const before = seen.get(o.id);
       if (before === o.status) return;
@@ -249,7 +260,7 @@ function setDirty(v = true) {
 
 /* ============================================================ visão geral */
 function dash() {
-  if (MODE === 'github') return dashGh();
+  if (MODE === 'github' && !remote()) return dashGh();
   const paid = D.orders.filter(o => ['paid', 'delivered'].includes(o.status));
   const today = new Date().toDateString();
   const month = new Date().getMonth();
@@ -289,7 +300,7 @@ function dashGh() {
     <div class="panel"><h3>Como funciona aqui</h3><p class="help" style="margin:0">Tudo que você publica neste painel é salvo no repositório <b>${esc(GH.repo)}</b> e o GitHub Pages atualiza o site em cerca de 1 minuto. Vendas pelo site com Pix e entrega automática precisam do servidor do site rodando. Enquanto isso, a loja manda o jogador comprar pelo Discord.</p></div>`;
 }
 function readiness() {
-  const s = D.settings, st = D.status || {}, srv = MODE === 'server';
+  const s = { ...D.settings, ...(D.remote || {}) }, st = D.status || {}, srv = MODE === 'server' || !!remote();
   const selling = (D.packages || []).filter(p => p.active !== false && p.available !== false);
   const noDel = selling.filter(p => !(p.actions || []).length);
   const broken = (D.packages || []).filter(p => p.active !== false && pkMissing(p).length);
@@ -416,7 +427,7 @@ function store() {
     <div class="two">
       <div class="panel"><h3>Categorias <button class="mini ok" id="addCat">+ Categoria</button></h3>
         ${draft.categories.map((c, i) => `<div class="keyline" style="margin-bottom:8px"><input value="${esc(c.name)}" data-cn="${i}" style="color:var(--txt);font-family:var(--body)"><input value="${esc(c.id)}" data-ci="${i}" style="max-width:120px" title="ID"><button class="mini bad" data-cd="${i}">×</button></div>`).join('')}</div>
-      <div class="panel" ${MODE === 'github' ? 'hidden' : ''}><h3>Cupons <button class="mini ok" id="addCp">+ Cupom</button></h3>
+      <div class="panel" ${MODE === 'github' && !remote() ? 'hidden' : ''}><h3>Cupons <button class="mini ok" id="addCp">+ Cupom</button></h3>
         <table class="tbl"><thead><tr><th>Código</th><th>%</th><th>Limite</th><th>Usos</th><th>Ativo</th><th></th></tr></thead><tbody>
         ${draft.coupons.map((c, i) => `<tr><td><input value="${esc(c.code)}" data-kc="${i}" style="width:110px;height:34px;padding:0 8px;border-radius:8px;background:var(--asphalt);border:1px solid var(--line2);text-transform:uppercase"></td><td><input type="number" value="${c.percent}" data-kp="${i}" min="1" max="100" style="width:64px;height:34px;padding:0 8px;border-radius:8px;background:var(--asphalt);border:1px solid var(--line2)"></td><td><input type="number" value="${c.maxUses || ''}" data-km="${i}" placeholder="∞" style="width:70px;height:34px;padding:0 8px;border-radius:8px;background:var(--asphalt);border:1px solid var(--line2)"></td><td class="mono">${c.uses || 0}</td><td><label class="toggle"><input type="checkbox" data-ka="${i}" ${c.active ? 'checked' : ''}></label></td><td><button class="mini bad" data-kd="${i}">×</button></td></tr>`).join('')}
         </tbody></table></div>
@@ -586,9 +597,9 @@ function orderDetail(o) {
 
 /* ============================================================ FiveM */
 function fivem() {
-  if (MODE === 'github') return fivemGh();
-  const s = D.settings, st = D.status;
-  const url = (s.publicUrl || location.origin).replace(/\/$/, '');
+  if (MODE === 'github' && !remote()) return fivemGh();
+  const s = { ...D.settings, ...(D.remote || {}) }, st = D.status;
+  const url = (D.remote?.workerUrl || s.publicUrl || location.origin).replace(/\/$/, '');
   $('#tab').innerHTML = `
     <div class="cards">
       <div class="kpi"><small>Status do resource</small><b style="display:flex;align-items:center;gap:10px"><span class="dotlive ${st.online ? 'on' : ''}"></span>${st.online ? 'Conectado' : 'Desconectado'}</b><span>${st.lastSeen ? 'Último sinal: ' + dt(st.lastSeen) : 'Nunca conectou'}</span></div>
@@ -609,10 +620,12 @@ function fivem() {
       </div>
       <div style="display:flex;gap:8px;margin-top:14px;align-items:center;flex-wrap:wrap"><button class="btn sm">Enviar teste</button><span id="tstOut" class="help" style="margin:0"></span></div>
     </form>
+    ${MODE === 'github' ? `<div class="panel"><h3>Baixar o resource</h3><p class="help">Copie a pasta <b>fivem/cohab2_loja</b> do ZIP para a pasta <b>resources</b> do servidor e coloque <b>ensure cohab2_loja</b> no server.cfg.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn sm" href="https://github.com/${esc(GH.repo)}/archive/refs/heads/${esc(GH.branch)}.zip">Baixar (ZIP)</a><a class="btn ghost sm" href="https://github.com/${esc(GH.repo)}/blob/${esc(GH.branch)}/GUIA-CLOUDFLARE.md" target="_blank" rel="noopener">Guia passo a passo</a></div></div>` : ''}
     <div class="panel"><h3>Chave da API</h3><p class="help">Cole no <b>config.lua</b> do resource <b>cohab2_loja</b>. Quem tem esta chave consegue confirmar entregas não compartilhe.</p>
       <div class="keyline"><input readonly value="${esc(s.fivemApiKey)}" id="apiKey"><button class="mini" id="cpKey">Copiar</button><button class="mini bad" id="regen">Gerar nova</button></div></div>
     <div class="panel"><h3>config.lua</h3><p class="help">Arquivo <b>resources/cohab2_loja/config.lua</b> no servidor FiveM:</p>
-<div class="code">Config.ApiUrl      = 'http://127.0.0.1:3000'  -- mesma VPS; se for outra máquina use ${esc(url)}
+<div class="code">${D.remote?.workerUrl ? `Config.ApiUrl      = '${esc(url)}'  -- servidor da loja na Cloudflare` : `Config.ApiUrl      = 'http://127.0.0.1:3000'  -- mesma VPS; se for outra máquina use ${esc(url)}`}
 Config.ApiKey      = '${esc(s.fivemApiKey)}'
 Config.Framework   = 'painel'  -- usa a base escolhida acima
 Config.PollSeconds = 30</div></div>
@@ -647,7 +660,7 @@ Config.PollSeconds = 30</div></div>
       }, 5000);
     } catch (err) { $('#tstOut').textContent = err.message; }
   };
-  $('#cpKey').onclick = () => { navigator.clipboard.writeText(s.fivemApiKey); toast('Chave copiada'); };
+  $('#cpKey').onclick = () => { navigator.clipboard.writeText(s.fivemApiKey || ''); toast('Chave copiada'); };
   $('#regen').onclick = async () => { if (!confirm('Gerar nova chave? O servidor FiveM para de entregar até você atualizar o config.lua.')) return; await api('/api/admin/settings', 'PUT', { regenFivemKey: true }); await reload(); fivem(); toast('Nova chave gerada'); };
 }
 
@@ -739,7 +752,7 @@ function settings() {
     <div class="panel"><h3>Loja e pagamento</h3><div class="form-grid">
       <label class="toggle full"><input type="checkbox" name="storeOpen" ${s.storeOpen !== false ? 'checked' : ''}> Loja aberta</label>
       ${f('storeNotice', 'Texto do topo da loja', '', 1)}
-      ${MODE === 'github' ? `<div class="field full"><label>Servidor da loja (onde roda o pagamento do Mercado Pago e a entrega)</label><div class="keyline"><input name="apiUrl" value="${esc(s.apiUrl || '')}" placeholder="https://loja.seudominio.com.br" style="color:var(--txt);font-family:var(--body)"><button type="button" class="mini y" id="apiTest">Testar</button></div><small>O site continua aqui no GitHub e as compras passam por esse servidor (o mesmo da VPS, com o Access Token do Mercado Pago configurado lá). Vazio = loja mostra "pagamento em manutenção".</small><div id="apiOut" class="help" style="margin:6px 0 0"></div></div>` : `<p class="help full" style="margin:0">Mercado Pago, formas de pagamento e Pix ficam na aba <b>Financeiro</b>, que só o dono acessa.</p>`}
+      ${MODE === 'github' ? `<div class="field full"><label>Servidor da loja (onde roda o pagamento do Mercado Pago e a entrega)</label><div class="keyline"><input name="apiUrl" value="${esc(s.apiUrl || '')}" placeholder="https://loja.seudominio.com.br" style="color:var(--txt);font-family:var(--body)"><button type="button" class="mini y" id="apiTest">Testar</button></div><small>O endereço do Worker da Cloudflare (ex.: https://cohab2-loja.SEU-NOME.workers.dev) ou da VPS. O site continua aqui no GitHub e as compras, o Mercado Pago e as entregas passam por esse servidor. Vazio = loja mostra "pagamento em manutenção".</small><div id="apiOut" class="help" style="margin:6px 0 0"></div></div>` : `<p class="help full" style="margin:0">Mercado Pago, formas de pagamento e Pix ficam na aba <b>Financeiro</b>, que só o dono acessa.</p>`}
 
     </div></div>
     <div class="panel"><h3>Notificações de entrega</h3>
@@ -749,13 +762,13 @@ function settings() {
         <label class="toggle"><input type="checkbox" name="announceInGame" ${s.announceInGame !== false ? 'checked' : ''}> Anunciar no topo da tela de todos na cidade</label>
         <label class="toggle"><input type="checkbox" name="discordShowPlayer" ${s.discordShowPlayer !== false ? 'checked' : ''}> Mostrar nome e ID do jogador no Discord</label>
         <label class="toggle"><input type="checkbox" name="discordShowValue" ${s.discordShowValue ? 'checked' : ''}> Mostrar o valor pago no Discord</label>
-        ${MODE === 'server' ? `<div class="field full"><label>Webhook do canal de entregas (opcional: vazio usa o webhook de avisos acima)</label><input name="deliveryWebhook" value="${esc(s.deliveryWebhook || '')}" placeholder="https://discord.com/api/webhooks/..." autocomplete="off"></div>` : ''}
+        ${MODE === 'server' || remote() ? `<div class="field full"><label>Webhook do canal de entregas${MODE === 'github' ? ' (fica guardado no servidor da loja, não no GitHub)' : ' (opcional: vazio usa o webhook de avisos acima)'}</label><input name="deliveryWebhook" value="${esc((MODE === 'github' ? D.remote?.deliveryWebhook : s.deliveryWebhook) || '')}" placeholder="https://discord.com/api/webhooks/..." autocomplete="off"></div>` : ''}
         <div class="field"><label>Título no Discord</label><input name="deliveryTitle" value="${esc(s.deliveryTitle || '')}" placeholder="{pacote}"></div>
         <div class="field"><label>Mensagem no Discord</label><input name="deliveryMessage" value="${esc(s.deliveryMessage || '')}" placeholder="**{jogador}** acabou de receber o pacote direto na conta. Valeu por fortalecer a {cidade}!"></div>
         <p class="help full" style="margin:0">Use <b>{jogador}</b>, <b>{pacote}</b> e <b>{cidade}</b> nos textos.</p>
       </div>
       <div class="nprev" id="nprev"></div>
-      ${MODE === 'server' ? '<div style="margin-top:14px"><button type="button" class="btn ghost sm" id="ntTest">Enviar exemplo no Discord</button></div>' : ''}
+      ${MODE === 'server' || remote() ? '<div style="margin-top:14px"><button type="button" class="btn ghost sm" id="ntTest">Enviar exemplo no Discord</button></div>' : ''}
     </div>
     <div class="dirty-bar"><span>Revise e salve. Atalho: Ctrl+S</span><button class="btn sm" type="submit">Salvar configurações</button></div></form>`;
   $('#apiTest')?.addEventListener('click', async () => {
@@ -790,8 +803,8 @@ function settings() {
   prevN(); $('#sf').addEventListener('input', prevN); $('#sf').addEventListener('change', prevN);
   $('#ntTest')?.addEventListener('click', async () => {
     const b = Object.fromEntries(new FormData($('#sf'))); ['notifyDiscord', 'discordShowPlayer', 'discordShowValue'].forEach(k => (b[k] = !!b[k]));
-    if (!b.deliveryWebhook && !b.discordWebhook) return toast('Cole um webhook do Discord primeiro', 1);
-    try { await api('/api/admin/test-notify', 'POST', { settings: { deliveryWebhook: b.deliveryWebhook, discordWebhook: b.discordWebhook, deliveryTitle: b.deliveryTitle, deliveryMessage: b.deliveryMessage, discordShowPlayer: b.discordShowPlayer, discordShowValue: b.discordShowValue, serverName: b.serverName } }); toast('Exemplo enviado no Discord'); } catch (err) { toast(err.message, 1); }
+    if (!b.deliveryWebhook && !b.discordWebhook && !b._webhook) return toast('Cole um webhook do Discord primeiro', 1);
+    try { await api('/api/admin/test-notify', 'POST', { settings: { deliveryWebhook: b.deliveryWebhook, discordWebhook: b.discordWebhook || b._webhook, deliveryTitle: b.deliveryTitle, deliveryMessage: b.deliveryMessage, discordShowPlayer: b.discordShowPlayer, discordShowValue: b.discordShowValue, serverName: b.serverName } }); toast('Exemplo enviado no Discord'); } catch (err) { toast(err.message, 1); }
   });
   $('#logoIn').onchange = async e => {
     const file = e.target.files[0]; if (!file) return;
@@ -832,16 +845,36 @@ function settings() {
 
 /* ============================================================ equipe e backup */
 /* ============================================================ conexão do painel do GitHub com o servidor da loja (token) */
-const remote = () => { try { return JSON.parse(sessionStorage.getItem('c2_remote') || 'null'); } catch { return null; } };
+const remote = () => { try { return JSON.parse(localStorage.getItem('c2_remote') || 'null'); } catch { return null; } };
 async function rapi(path, method = 'GET', body) {
   const R = remote(); if (!R) throw new Error('Conecte ao servidor da loja');
   const r = await fetch(R.url + path, { method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + R.token }, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({}));
-  if (r.status === 401) { sessionStorage.removeItem('c2_remote'); throw new Error('A conexão com o servidor expirou. Entre de novo.'); }
+  if (r.status === 401) { localStorage.removeItem('c2_remote'); applyRemoteTabs(); throw new Error('A conexão com o servidor da loja expirou. Entre de novo.'); }
   if (!r.ok) throw new Error(j.error || 'Erro ' + r.status);
   return j;
 }
 const sapi = (path, method, body) => MODE === 'server' ? api(path, method, body) : rapi(path, method, body);
+async function syncRemote() {
+  if (MODE !== 'github' || !remote()) return;
+  const R = remote();
+  if (D.settings.apiUrl && R.url !== D.settings.apiUrl.replace(/\/+$/, '')) { localStorage.removeItem('c2_remote'); return; }
+  try {
+    const d = await rapi('/api/admin/data');
+    Object.assign(D, { orders: d.orders || [], coupons: d.coupons || [], log: d.log || [], users: d.users || [], perms: d.perms, remote: d.settings || {} });
+    D.settings.mpConfigured = !!d.settings?.mpConfigured;
+    if (d.status?.lastSeen) D.status = { ...D.status, ...d.status, online: d.status.online || D.status.online };
+    R.me = d.me; localStorage.setItem('c2_remote', JSON.stringify(R));
+  } catch {}
+}
+function applyRemoteTabs() {
+  if (MODE !== 'github') return;
+  const on = !!remote();
+  for (const t of ['orders', 'sales', 'vips']) { const a = $(`[data-t=${t}]`); if (a) a.style.display = on ? '' : 'none'; }
+  const me = remote()?.me;
+  $('#meMode').textContent = on ? 'GitHub + loja' + (me ? ' · ' + (ROLE_NAME[me.role] || 'Staff') : '') : 'GitHub Pages';
+  navKeys();
+}
 function remoteGate(after, why) {
   const url = (D.settings.apiUrl || '').replace(/\/+$/, '');
   if (!url) return `<div class="panel lock-card">${window.C2I.svg('lock')}<div><h3>Servidor da loja não informado</h3><p class="help" style="margin:0">${why} fica guardado no servidor da loja (VPS), nunca no GitHub, porque o GitHub é público. Coloque o endereço em <b>Configurações → Servidor da loja</b>.</p><button class="btn sm" data-go="settings" style="margin-top:12px">Abrir Configurações</button></div></div>`;
@@ -858,7 +891,7 @@ function bindRemoteGate(after) {
       const r = await fetch(url + '/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...f, bearer: true }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.token) throw new Error(j.error || 'Servidor antigo ou fora do ar. Atualize o site na VPS.');
-      sessionStorage.setItem('c2_remote', JSON.stringify({ url, token: j.token, me: j.me })); after();
+      localStorage.setItem('c2_remote', JSON.stringify({ url, token: j.token, me: j.me })); await syncRemote(); applyRemoteTabs(); toast('Conectado ao servidor da loja'); after();
     } catch (err) { $('#rmErr').textContent = err.message === 'Failed to fetch' ? 'O servidor não respondeu. Confira se está no ar com HTTPS.' : err.message; }
   });
 }

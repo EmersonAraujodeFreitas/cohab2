@@ -1,0 +1,65 @@
+name: Publicar loja na Cloudflare
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['cloudflare/**', '.github/workflows/cloudflare.yml']
+
+concurrency: cloudflare-loja
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Conferir os Secrets
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Cadastre CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID em Settings > Secrets and variables > Actions"
+            exit 1
+          fi
+
+      - name: Banco de dados D1 (cria na primeira vez)
+        working-directory: cloudflare
+        run: |
+          get_id() { npx --yes wrangler@3 d1 list --json | jq -r '.[] | select(.name=="cohab2-loja") | (.uuid // .database_id)' | head -n1; }
+          ID=$(get_id || true)
+          if [ -z "$ID" ]; then
+            npx --yes wrangler@3 d1 create cohab2-loja
+            ID=$(get_id)
+          fi
+          if [ -z "$ID" ]; then echo "::error::Não consegui criar o banco D1. Confira se o token tem permissão D1: Edit."; exit 1; fi
+          sed -i "s/__D1_ID__/$ID/" wrangler.toml
+          echo "Banco D1: $ID"
+
+      - name: Publicar o Worker
+        working-directory: cloudflare
+        run: npx --yes wrangler@3 deploy | tee deploy.log
+
+      - name: Gravar senhas na Cloudflare (Secrets)
+        working-directory: cloudflare
+        env:
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          MP_ACCESS_TOKEN: ${{ secrets.MP_ACCESS_TOKEN }}
+        run: |
+          if [ -n "$ADMIN_PASSWORD" ]; then printf '%s' "$ADMIN_PASSWORD" | npx --yes wrangler@3 secret put ADMIN_PASSWORD; fi
+          if [ -n "$MP_ACCESS_TOKEN" ]; then printf '%s' "$MP_ACCESS_TOKEN" | npx --yes wrangler@3 secret put MP_ACCESS_TOKEN; fi
+
+      - name: Endereço da loja
+        working-directory: cloudflare
+        run: |
+          URL=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -n1)
+          echo "## Loja no ar" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Endereço do servidor da loja: **$URL**" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Cole esse endereço no painel do site em Configurações > Servidor da loja." >> $GITHUB_STEP_SUMMARY
+          echo "Servidor da loja: $URL"
