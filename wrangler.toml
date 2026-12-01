@@ -1,0 +1,17 @@
+# Servidor da loja COHAB 2 na Cloudflare (Workers Builds conectado a este repositório).
+# O site continua no GitHub Pages; aqui roda só a API da loja (pedidos, Mercado Pago, FiveM).
+name = "cohab2"
+main = "cloudflare/worker.js"
+compatibility_date = "2024-11-01"
+workers_dev = true
+
+[vars]
+SITE_URL = "https://emersonaraujodefreitas.github.io/cohab2/"
+
+# Banco de dados: criado sozinho na primeira publicação
+[[d1_databases]]
+binding = "DB"
+database_name = "cohab2-loja"
+
+[observability]
+enabled = true
