@@ -2482,6 +2482,11 @@
     "code": "SULTAN",
     "label": "",
     "note": "veio do pacote Carro Exclusivo"
+   },
+   {
+    "code": "bati",
+    "label": "",
+    "note": "veio do pacote Carro Exclusivo"
    }
   ],
   "groups": [
