@@ -19,7 +19,7 @@ const UPLOADS = path.join(PUBLIC, 'uploads');
 /* ---------------------------------------------------------- banco JSON */
 const CATALOG_KEYS = ['items', 'vehicles', 'groups', 'commands'];
 const CONTENT_KEYS = ['news', 'factions', 'events', 'gallery', 'streamers', 'howto'];
-const SECRET_SETTINGS = ['mpAccessToken', 'fivemApiKey', 'discordWebhook'];
+const SECRET_SETTINGS = ['mpAccessToken', 'fivemApiKey', 'discordWebhook', 'deliveryWebhook'];
 let db;
 function loadDb() {
   if (!fs.existsSync(DB_FILE)) {
@@ -143,6 +143,55 @@ function publicSettings() {
     storeNotice: s.storeNotice, rulesUpdatedAt: s.rulesUpdatedAt, rulesUpdatedBy: s.rulesUpdatedBy,
     footer: s.footer, footerUrl: s.footerUrl, heroImage: s.heroImage, fivemCode: s.fivemCode, storeUrl: s.storeUrl, framework: s.framework || '', payMode: s.mpAccessToken ? 'pix' : 'manual', heroStats: s.heroStats,
   };
+}
+/* -------- notificações de entrega */
+const T2K = { item: 'items', vehicle: 'vehicles', group: 'groups', command: 'commands' };
+function actionLabel(a) {
+  if (a.type === 'money') return 'R$ ' + Number(a.value || 0).toLocaleString('pt-BR') + ' no banco';
+  const x = (db.catalog?.[T2K[a.type]] || []).find(x => x.code === String(a.value));
+  const name = x?.label || String(a.value);
+  if (a.type === 'item') return (Number(a.amount) || 1) + 'x ' + name;
+  if (a.type === 'group') return name + (Number(a.days) > 0 ? ' · ' + a.days + ' dias' : ' · permanente');
+  if (a.type === 'vehicle') return 'Veículo: ' + name;
+  return x?.label || 'Bônus especial';
+}
+function orderActions(o) {
+  return o.testActions || o.items.flatMap(it => {
+    const pk = db.packages.find(x => x.id === it.id);
+    return Array.from({ length: it.qty }, () => (pk?.actions || [])).flat();
+  });
+}
+function orderTitle(o) { return o.items.map(i => (i.qty > 1 ? i.qty + 'x ' : '') + i.name).join(', '); }
+function deliveryEmbed(o, s = db.settings) {
+  const base = (s.publicUrl || '').replace(/\/$/, '');
+  const test = o.payMode === 'teste';
+  const player = o.delivery?.player || o.name || '';
+  const items = [...new Set(orderActions(o).map(actionLabel))];
+  const fields = [{ name: 'Recebeu na cidade', value: items.map(x => '▸ ' + x).join('\n').slice(0, 1000) || '-' }];
+  if (s.discordShowPlayer !== false) fields.push({ name: 'Jogador', value: (player ? player + ' · ' : '') + 'ID ' + o.gameId, inline: true });
+  fields.push({ name: 'Pedido', value: '`' + o.code + '`', inline: true });
+  if (s.discordShowValue && !test) fields.push({ name: 'Valor', value: Number(o.total || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }), inline: true });
+  const fill = t => String(t || '').replace(/\{jogador\}/g, player || 'Um jogador').replace(/\{pacote\}/g, orderTitle(o)).replace(/\{cidade\}/g, s.serverName || 'COHAB 2');
+  return {
+    username: (s.serverName || 'COHAB 2') + ' · Loja oficial',
+    ...(base ? { avatar_url: base + '/assets/emblema.png' } : {}),
+    embeds: [{
+      author: { name: (test ? '[TESTE] ' : '') + 'ENTREGA CONFIRMADA NA CIDADE' },
+      title: fill(s.deliveryTitle || '{pacote}'),
+      description: fill(s.deliveryMessage || '**{jogador}** acabou de receber o pacote direto na conta. Valeu por fortalecer a {cidade}!'),
+      color: test ? 0x2f6bff : 0xffae2b, fields,
+      ...(base ? { thumbnail: { url: base + '/assets/emblema.png' }, url: base + '/#/loja' } : {}),
+      footer: { text: 'Entrega automática · loja oficial' }, timestamp: new Date().toISOString(),
+    }],
+  };
+}
+async function notifyDelivery(o) {
+  const s = db.settings, url = s.deliveryWebhook || s.discordWebhook;
+  if (!url || s.notifyDiscord === false || !/^https:\/\/(\w+\.)?discord(app)?\.com\/api\/webhooks\//.test(url)) return;
+  try {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(deliveryEmbed(o)) });
+    if (!r.ok) console.log('[discord] falha ao avisar entrega:', r.status);
+  } catch (e) { console.log('[discord] erro ao avisar entrega:', e.message); }
 }
 function serverStatus() {
   const hb = db.heartbeat;
@@ -322,12 +371,10 @@ async function route(req, res) {
     if (M === 'GET' && p === '/api/fivem/pending') {
       const list = db.orders.filter(o => o.status === 'paid' && o.delivery && ['queued', 'waiting'].includes(o.delivery.status)).slice(0, 25).map(o => ({
         orderId: o.id, code: o.code, gameId: o.gameId, nonce: o.delivery.nonce || 'x',
-        actions: o.testActions || o.items.flatMap(it => {
-          const pk = db.packages.find(x => x.id === it.id);
-          return Array.from({ length: it.qty }, () => (pk?.actions || [])).flat();
-        }),
+        actions: orderActions(o).map(a => ({ ...a, label: actionLabel(a) })),
+        title: orderTitle(o), test: o.payMode === 'teste',
       }));
-      return send(res, 200, { deliveries: list, framework: db.settings.framework || '' });
+      return send(res, 200, { deliveries: list, framework: db.settings.framework || '', announce: db.settings.announceInGame !== false, city: db.settings.serverName || 'COHAB 2' });
     }
     if (M === 'POST' && p === '/api/fivem/ack') {
       const b = await readBody(req);
@@ -335,8 +382,11 @@ async function route(req, res) {
       if (!o || !o.delivery) return send(res, 404, { error: 'pedido não encontrado' });
       o.delivery.attempts++;
       if (b.status === 'delivered') {
+        const first = o.delivery.status !== 'delivered';
         o.delivery.status = 'delivered'; o.delivery.at = Date.now(); o.status = 'delivered';
-        o.history.push({ at: Date.now(), msg: 'Entregue na conta ID ' + o.gameId + (b.message ? ': ' + clean(b.message, 300) : '') });
+        if (b.player) o.delivery.player = clean(b.player, 60);
+        o.history.push({ at: Date.now(), msg: 'Entregue na conta ID ' + o.gameId + (o.delivery.player ? ' (' + o.delivery.player + ')' : '') + (b.message ? ': ' + clean(b.message, 300) : '') });
+        if (first) notifyDelivery(o);
       } else if (b.status === 'waiting') {
         if (o.delivery.status !== 'waiting') o.history.push({ at: Date.now(), msg: 'Aguardando o jogador entrar na cidade' });
         o.delivery.status = 'waiting';
@@ -382,7 +432,7 @@ async function route(req, res) {
     if (M === 'PUT' && p === '/api/admin/settings') {
       const b = await readBody(req);
       snapshot('Configurações', who);
-      const allowed = ['discordWebhook', 'serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'publicUrl', 'manualPixKey', 'manualPixInstructions', 'heroStats', 'fivemCode', 'storeUrl', 'framework', 'footerUrl', 'heroImage'];
+      const allowed = ['discordWebhook', 'serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'publicUrl', 'manualPixKey', 'manualPixInstructions', 'heroStats', 'fivemCode', 'storeUrl', 'framework', 'footerUrl', 'heroImage', 'deliveryWebhook', 'notifyDiscord', 'announceInGame', 'discordShowPlayer', 'discordShowValue', 'deliveryTitle', 'deliveryMessage'];
       for (const k of allowed) if (k in b) db.settings[k] = b[k];
       if (b.mpAccessToken) db.settings.mpAccessToken = String(b.mpAccessToken).trim();
       if (b.mpAccessToken === null) db.settings.mpAccessToken = '';
@@ -400,6 +450,19 @@ async function route(req, res) {
       }
       db.settings.rulesUpdatedAt = Date.now(); db.settings.rulesUpdatedBy = who + (b.note ? ' · ' + clean(b.note, 120) : '');
       audit(who, 'Atualizou regras' + (b.note ? ': ' + clean(b.note, 120) : '')); saveDb(); return send(res, 200, { ok: true });
+    }
+    if (M === 'POST' && p === '/api/admin/test-notify') {
+      const b = await readBody(req);
+      const s = { ...db.settings, ...(b.settings || {}) };
+      const url = s.deliveryWebhook || s.discordWebhook;
+      if (!url) return send(res, 400, { error: 'Cole o webhook do Discord antes de testar.' });
+      const pk = db.packages.find(x => (x.actions || []).length) || { id: 'x', name: 'Pacote de exemplo', actions: [{ type: 'money', value: 1000 }] };
+      const fake = { code: 'TESTE-0000', gameId: '1', name: me.name, payMode: 'teste', total: pk.price || 0, items: [{ id: pk.id, name: pk.name, qty: 1, price: pk.price || 0 }], delivery: { player: 'Jogador Exemplo' } };
+      try {
+        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(deliveryEmbed(fake, s)) });
+        if (!r.ok) return send(res, 400, { error: 'O Discord recusou (HTTP ' + r.status + '). Confira o link do webhook.' });
+      } catch (e) { return send(res, 400, { error: 'Não consegui falar com o Discord: ' + e.message }); }
+      return send(res, 200, { ok: true });
     }
     if (M === 'PUT' && p === '/api/admin/catalog') {
       const b = await readBody(req);

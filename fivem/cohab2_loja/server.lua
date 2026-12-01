@@ -7,7 +7,7 @@
   · Cada entrega fica registrada aqui (KVP) pra nunca entregar 2 vezes,
     mesmo se a internet cair entre a entrega e a confirmação.
 ===================================================================== ]]
-local VERSION = '1.1.0'
+local VERSION = '1.2.0'
 local ACTIVE = nil              -- base em uso: creative | vrpex | qbcore | esx | custom
 local vRP, QBCore, ESX
 
@@ -193,8 +193,8 @@ local function http(method, path, body, cb)
     cb(status, ok and data or nil)
   end, method, body and json.encode(body) or '', { ['Content-Type'] = 'application/json', ['X-Api-Key'] = Config.ApiKey })
 end
-local function ack(orderId, status, message)
-  http('POST', '/api/fivem/ack', { orderId = orderId, status = status, message = message }, function(code)
+local function ack(orderId, status, message, player)
+  http('POST', '/api/fivem/ack', { orderId = orderId, status = status, message = message, player = player }, function(code)
     if code ~= 200 then warn('Falha ao confirmar pedido ' .. orderId .. ' (HTTP ' .. tostring(code) .. ')') end
   end)
 end
@@ -214,6 +214,27 @@ local function runAction(f, id, src, a)
     return true
   end
   return false, 'tipo desconhecido: ' .. tostring(a.type)
+end
+
+-- tela exclusiva no jogo + anúncio para a cidade
+local ANNOUNCE, CITY = true, 'COHAB 2'
+local function showDelivery(src, f, d, nome)
+  local itens = {}
+  for _, a in ipairs(d.actions or {}) do
+    local l = a.label or (a.type .. ' ' .. tostring(a.value))
+    local repetido = false
+    for _, x in ipairs(itens) do if x == l then repetido = true break end end
+    if not repetido then itens[#itens + 1] = l end
+  end
+  local payload = { code = d.code, title = d.title or 'Sua compra', items = itens, player = nome, city = CITY, test = d.test and true or false, message = Config.Message:format(d.code) }
+  if Config.TelaExclusiva ~= false then
+    TriggerClientEvent('cohab2_loja:entregue', src, payload)
+  else
+    pcall(f.notify, src, payload.message)
+  end
+  if ANNOUNCE and Config.AnunciarParaTodos ~= false and not d.test then
+    TriggerClientEvent('cohab2_loja:anuncio', -1, { player = nome, title = payload.title, city = CITY, except = src })
+  end
 end
 
 local waitingNotified = {}
@@ -241,11 +262,10 @@ local function deliver(d)
 
   SetResourceKvpInt(key, 1)
   waitingNotified[d.orderId] = nil
-  local msg = Config.Message:format(d.code)
-  pcall(f.notify, src, msg)
-  TriggerClientEvent('cohab2_loja:entregue', src, msg)
-  print(('^2[cohab2_loja]^7 Pedido %s entregue ao ID %s'):format(d.code, tostring(id)))
-  ack(d.orderId, 'delivered')
+  local nome = GetPlayerName(src) or ''
+  showDelivery(src, f, d, nome)
+  print(('^2[cohab2_loja]^7 Pedido %s entregue ao ID %s (%s)'):format(d.code, tostring(id), nome))
+  ack(d.orderId, 'delivered', nil, nome)
 end
 
 local polling, avisouBase = false, false
@@ -265,6 +285,8 @@ local function poll()
     end
     avisouBase = false
     if not setBase(escolhida) then return end
+    if data.announce ~= nil then ANNOUNCE = data.announce and true or false end
+    if data.city then CITY = data.city end
     for _, d in ipairs(data.deliveries or {}) do deliver(d) end
   end)
 end
@@ -332,7 +354,7 @@ RegisterCommand('cohab2_teste', function(src, args)
   local ok, res, err = pcall(runAction, f, id, psrc, a)
   if ok and res ~= false then
     print(('^2[cohab2_teste] OK: %s "%s" entregue ao ID %s (base %s). Confira no jogo.^7'):format(tipo, valor, tostring(rawId), NOMES[ACTIVE] or ACTIVE))
-    if psrc then pcall(f.notify, psrc, 'Teste de entrega da loja: ' .. tipo .. ' ' .. valor) end
+    if psrc then showDelivery(psrc, f, { code = 'TESTE', title = 'Teste de entrega', test = true, actions = { { label = tipo .. ': ' .. valor } } }, GetPlayerName(psrc) or '') end
   else
     print(('^1[cohab2_teste] FALHOU: %s^7'):format(tostring(ok and err or res)))
     print('^1Se o erro fala de função "nil", a sua versão da base usa outro nome. Ajuste no config.lua ou use a base Personalizada.^7')

@@ -37,29 +37,25 @@
 </div>
 
 <div id="shell" class="shell" hidden>
-  <aside class="side">
-    <a class="side-brand" href="./" target="_blank"><img src="assets/emblema.png" alt=""><span><b>COHAB 2</b><small>Central da Staff</small></span></a>
-    <nav id="sideNav">
-      <a data-t="dash"><i data-ic="city"></i>Visão geral</a>
-      <a data-t="rules"><i data-ic="book"></i>Regras</a>
-      <a data-t="store"><i data-ic="store"></i>Loja e pacotes</a>
-      <a data-t="pages"><i data-ic="list"></i>Páginas do site</a>
-      <a data-t="orders"><i data-ic="wallet"></i>Pedidos<em id="pendBadge"></em></a>
-      <a data-t="sales"><i data-ic="money"></i>Vendas</a>
-      <a data-t="vips"><i data-ic="crown"></i>VIPs</a>
-      <a data-t="fivem"><i data-ic="bolt"></i>Integração FiveM</a>
-      <a data-t="catalog"><i data-ic="bag"></i>Itens do jogo</a>
-      <a data-t="settings"><i data-ic="compass"></i>Configurações</a>
-      <a data-t="history"><i data-ic="repeat"></i>Versões</a>
-      <a data-t="team"><i data-ic="users"></i>Equipe e backup</a>
-    </nav>
-    <div class="side-foot"><span id="meName"></span><button id="logout">Sair</button></div>
+  <aside class="side" id="side">
+    <a class="side-brand" href="./" target="_blank" rel="noopener"><img src="assets/emblema.png" alt=""><span><b>COHAB 2</b><small>Central da Staff</small></span></a>
+    <button class="side-search" id="sideSearch" type="button"><i data-ic="search"></i><span>Buscar ou ir para...</span><kbd>Ctrl K</kbd></button>
+    <nav id="sideNav"></nav>
+    <div class="side-foot"><div class="me"><span class="av" id="meAv">A</span><span class="me-t"><b id="meName"></b><small id="meMode"></small></span></div><button id="logout" type="button" title="Sair">Sair</button></div>
   </aside>
+  <div class="scrim-adm" id="scrimAdm"></div>
   <main class="main">
-    <header class="main-h"><h1 id="tabTitle"></h1><div id="tabActions" class="tab-actions"></div></header>
+    <header class="main-top">
+      <button class="burger-adm" id="burgerAdm" type="button" aria-label="Menu"><span></span><span></span><span></span></button>
+      <div class="crumbs"><small id="tabGroup"></small><h1 id="tabTitle"></h1></div>
+      <div class="top-right"><span class="srv-pill" id="srvPill"></span><button class="mini icon-btn" id="cmdBtn" type="button" title="Buscar (Ctrl K)"><i data-ic="search"></i></button><a class="mini" href="./" target="_blank" rel="noopener">Ver site</a></div>
+    </header>
+    <div class="main-sub"><p id="tabSub"></p><div id="tabActions" class="tab-actions"></div></div>
     <section id="tab"></section>
   </main>
 </div>
+
+<div class="cmdk" id="cmdk" hidden><div class="cmdk-box"><div class="cmdk-in"><i data-ic="search"></i><input id="cmdkInput" placeholder="Ir para aba, pacote, regra, pedido, item do jogo..." autocomplete="off"><kbd>Esc</kbd></div><div class="cmdk-list" id="cmdkList"></div><div class="cmdk-foot"><span><kbd>↑</kbd><kbd>↓</kbd> navegar</span><span><kbd>Enter</kbd> abrir</span><span><kbd>Alt</kbd>+<kbd>1-9</kbd> abas</span><span><kbd>Ctrl</kbd>+<kbd>S</kbd> salvar/publicar</span></div></div></div>
 
 <div class="modal" id="mod" hidden><div class="modal-box wide" id="modBox"></div></div>
 <div class="toasts" id="toasts"></div>

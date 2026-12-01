@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<style>
+  :root{--sodium:#ffae2b;--siren:#ff2a2a;--cop:#2f6bff;--ok:#27d17f}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;height:100%;overflow:hidden;background:transparent;font-family:"Segoe UI",Roboto,Arial,sans-serif;color:#fff}
+  /* cartão de entrega */
+  .card{position:absolute;right:3vw;top:50%;width:420px;transform:translate(120%,-50%);opacity:0;border-radius:18px;overflow:hidden;
+    background:linear-gradient(160deg,#16181fee,#0b0c10f5);border:1px solid #ffffff1f;box-shadow:0 30px 80px #000c,0 0 0 1px #ffae2b22,0 0 60px #ffae2b26;
+    transition:transform .7s cubic-bezier(.2,.9,.2,1.15),opacity .4s}
+  .card.on{transform:translate(0,-50%);opacity:1}
+  .card.off{transform:translate(0,-30%) scale(.96);opacity:0;transition:transform .5s ease-in,opacity .5s}
+  .card::before{content:"";position:absolute;inset:0 0 auto;height:4px;background:linear-gradient(90deg,var(--siren),var(--sodium),var(--cop));background-size:200% 100%;animation:run 2s linear infinite}
+  .card.test::before{background:linear-gradient(90deg,var(--cop),#7aa0ff,var(--cop))}
+  .beam{position:absolute;inset:-40%;background:conic-gradient(from 0deg,transparent 0 40deg,#ffae2b22 60deg,transparent 80deg 360deg);animation:spin 5s linear infinite;pointer-events:none}
+  .in{position:relative;padding:22px 24px 20px}
+  .top{display:flex;align-items:center;gap:14px}
+  .top img{width:58px;height:58px;object-fit:contain;filter:drop-shadow(0 6px 14px #000)}
+  .kick{font:700 11px/1.2 Consolas,monospace;letter-spacing:.22em;color:var(--sodium);text-transform:uppercase}
+  .test .kick{color:#7aa0ff}
+  .head{font:900 26px/1.05 Impact,"Arial Black",sans-serif;letter-spacing:.02em;text-transform:uppercase;margin-top:4px}
+  .title{margin:16px 0 10px;padding:12px 14px;border-radius:12px;background:#ffffff0a;border:1px solid #ffffff14;font-weight:700;font-size:17px}
+  .title small{display:block;font:600 11px Consolas,monospace;color:#ffffff80;letter-spacing:.12em;margin-bottom:3px}
+  ul{list-style:none;display:grid;gap:7px}
+  li{display:flex;align-items:center;gap:10px;font-size:15px;opacity:0;transform:translateX(16px);animation:li .45s forwards}
+  li i{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#27d17f22;border:1px solid #27d17f66}
+  li i::after{content:"";width:8px;height:5px;border:2px solid var(--ok);border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+  .foot{display:flex;justify-content:space-between;align-items:center;margin-top:16px;font:600 11px Consolas,monospace;color:#ffffff70;letter-spacing:.1em}
+  .bar{position:absolute;left:0;bottom:0;height:3px;background:var(--sodium);width:100%;transform-origin:left}
+  /* faixa de anúncio para a cidade */
+  .ann{position:absolute;left:50%;top:5vh;transform:translate(-50%,-160%);display:flex;align-items:center;gap:12px;padding:10px 20px 10px 12px;border-radius:99px;
+    background:#0b0c10e6;border:1px solid #ffae2b55;box-shadow:0 10px 40px #000a;font-size:15px;white-space:nowrap;transition:transform .6s cubic-bezier(.2,.9,.2,1.2)}
+  .ann.on{transform:translate(-50%,0)}
+  .ann img{width:30px;height:30px;object-fit:contain}
+  .ann b{color:var(--sodium)}
+  @keyframes run{to{background-position:200% 0}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes li{to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<div class="card" id="card"><div class="beam"></div><div class="in">
+  <div class="top"><img src="emblema.png" alt=""><div><div class="kick" id="kick">Loja oficial · COHAB 2</div><div class="head" id="head">Entrega confirmada</div></div></div>
+  <div class="title"><small>PACOTE</small><span id="title"></span></div>
+  <ul id="items"></ul>
+  <div class="foot"><span id="code"></span><span>VALEU POR FORTALECER A CIDADE</span></div>
+</div><div class="bar" id="bar"></div></div>
+<div class="ann" id="ann"><img src="emblema.png" alt=""><span id="annTxt"></span></div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+let ac;
+function chime(big) {
+  try {
+    ac = ac || new AudioContext();
+    const notes = big ? [523.25, 659.25, 783.99, 1046.5] : [659.25, 880];
+    notes.forEach((f, i) => {
+      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * 0.11;
+      o.type = 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(big ? 0.18 : 0.1, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + 0.7);
+      o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 0.75);
+    });
+  } catch (e) {}
+}
+let tCard, tAnn;
+function delivery(p) {
+  const c = $('card'); clearTimeout(tCard);
+  c.classList.remove('on', 'off'); c.classList.toggle('test', !!p.test);
+  $('kick').textContent = (p.test ? 'Teste · ' : 'Loja oficial · ') + (p.city || 'COHAB 2');
+  $('head').textContent = p.test ? 'Teste de entrega' : 'Entrega confirmada';
+  $('title').textContent = p.title || 'Sua compra';
+  $('items').innerHTML = (p.items || []).slice(0, 8).map((x, i) => `<li style="animation-delay:${0.5 + i * 0.12}s"><i></i>${esc(x)}</li>`).join('');
+  $('code').textContent = p.code ? 'PEDIDO ' + p.code : '';
+  const secs = Math.max(4, Number(p.seconds) || 10), bar = $('bar');
+  bar.style.transition = 'none'; bar.style.transform = 'scaleX(1)';
+  void c.offsetWidth; c.classList.add('on'); chime(true);
+  requestAnimationFrame(() => { bar.style.transition = `transform ${secs}s linear`; bar.style.transform = 'scaleX(0)'; });
+  tCard = setTimeout(() => { c.classList.add('off'); setTimeout(() => c.classList.remove('on', 'off'), 600); }, secs * 1000);
+}
+function announce(p) {
+  const a = $('ann'); clearTimeout(tAnn);
+  $('annTxt').innerHTML = `<b>${esc(p.player || 'Um jogador')}</b> acabou de garantir <b>${esc(p.title || 'um pacote')}</b> na loja oficial da ${esc(p.city || 'cidade')}`;
+  a.classList.add('on'); chime(false);
+  tAnn = setTimeout(() => a.classList.remove('on'), 7000);
+}
+addEventListener('message', e => {
+  const p = e.data || {};
+  if (p.type === 'delivery') delivery(p);
+  if (p.type === 'announce') announce(p);
+});
+</script>
+</body>
+</html>

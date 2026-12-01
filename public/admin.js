@@ -19,6 +19,32 @@ const BASE_HELP = {
 };
 const SEVS = { auto: 'Automática (pelas punições)', info: 'Orientação', leve: 'Advertência', media: 'Suspensão', ban: 'Banimento' };
 const SEVC = { info: '#2f6bff', leve: '#ffae2b', media: '#ff7a1a', ban: '#ff2a2a' };
+const NAV = [
+  ['Painel', [['dash', 'city', 'Visão geral']]],
+  ['Conteúdo do site', [['rules', 'book', 'Regras'], ['pages', 'list', 'Páginas do site'], ['settings', 'compass', 'Configurações']]],
+  ['Loja', [['store', 'store', 'Loja e pacotes'], ['orders', 'wallet', 'Pedidos'], ['sales', 'money', 'Vendas'], ['vips', 'crown', 'VIPs']]],
+  ['Servidor FiveM', [['fivem', 'bolt', 'Integração FiveM'], ['catalog', 'bag', 'Itens do jogo']]],
+  ['Sistema', [['history', 'repeat', 'Versões'], ['team', 'users', 'Equipe e backup']]],
+];
+const SUBS = {
+  dash: 'Resumo da cidade, da loja e do que falta para tudo funcionar.',
+  rules: 'Edite seções, grupos e regras. Nada vai pro ar até você publicar.',
+  pages: 'Avisos, eventos, facções, streamers, galeria e o passo a passo de como entrar.',
+  settings: 'Nome, logo, links, loja, pagamento e notificações de entrega.',
+  store: 'Pacotes, categorias e cupons da loja.',
+  orders: 'Pedidos do site, pagamentos e situação de cada entrega no jogo.',
+  sales: 'Faturamento por mês, por dia, por pacote e por cupom.',
+  vips: 'Quem tem VIP com prazo, quem está vencendo e quem já venceu.',
+  fivem: 'Conexão com o servidor, base, chave da API e entrega de teste.',
+  catalog: 'Os nomes técnicos que o servidor entrega e o que cada pacote entrega de verdade.',
+  history: 'Cada publicação vira uma versão. Volte para qualquer uma com um clique.',
+  team: 'Contas da staff, sua senha, backup e registro de atividade.',
+};
+const groupOf = t => (NAV.find(([, l]) => l.some(x => x[0] === t)) || [''])[0];
+function buildNav() {
+  $('#sideNav').innerHTML = NAV.map(([g, l]) => `<div class="nav-g">${g}</div>` + l.map(([k, ic, n]) => `<a data-t="${k}"><i>${window.C2I.svg(ic)}</i>${n}${k === 'orders' ? '<em id="pendBadge"></em>' : ''}<kbd></kbd></a>`).join('')).join('');
+}
+function navKeys() { const vis = $$('#sideNav a').filter(a => a.style.display !== 'none'); vis.forEach((a, i) => { const k = $('kbd', a); if (k) k.textContent = i < 9 ? 'Alt ' + (i + 1) : ''; }); return vis; }
 const ACTIONS = {
   money: { label: 'Dinheiro (banco)', v: 'Valor in-game', extra: null },
   item: { label: 'Item no inventário', v: 'Nome do item (spawn)', extra: 'Quantidade' },
@@ -76,7 +102,7 @@ async function ghApi(url, method, body) {
   if (url === '/api/admin/catalog') { GH.site.catalog = body; await ghSave('Itens do jogo (entregas)'); return { ok: true }; }
   if (url === '/api/admin/store') { if (body.packages) GH.site.packages = body.packages; if (body.categories) GH.site.categories = body.categories; await ghSave('Loja atualizada'); return { ok: true }; }
   if (url === '/api/admin/settings') {
-    const keys = ['serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'footerUrl', 'heroImage', 'heroStats', 'fivemCode', 'storeUrl', 'framework'];
+    const keys = ['serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'footerUrl', 'heroImage', 'heroStats', 'fivemCode', 'storeUrl', 'framework', 'notifyDiscord', 'announceInGame', 'discordShowPlayer', 'discordShowValue', 'deliveryTitle', 'deliveryMessage'];
     for (const k of keys) if (k in body) S()[k] = body[k];
     await ghSave('Configurações do site'); return { ok: true };
   }
@@ -100,7 +126,12 @@ async function api(url, method = 'GET', body) {
   if (!r.ok) throw new Error(j.error || 'Erro');
   return j;
 }
-function toast(t, bad) { const el = document.createElement('div'); el.className = 'toast'; if (bad) el.style.background = '#ff7070'; el.textContent = t; $('#toasts').append(el); setTimeout(() => el.remove(), 2900); }
+function toast(t, bad) {
+  const box = $('#toasts'); while (box.children.length > 3) box.firstChild.remove();
+  const el = document.createElement('div'); el.className = 'toast' + (bad === 1 || bad === true ? ' bad' : bad === 'info' ? ' info' : '');
+  el.innerHTML = window.C2I.svg(bad === 1 || bad === true ? 'alert' : bad === 'info' ? 'bolt' : 'check') + '<span></span>'; el.lastChild.textContent = t;
+  box.append(el); setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 300); }, bad ? 5200 : 3400);
+}
 function showLogin() { $('#shell').hidden = true; $('#login').hidden = false; $('#loginForm').hidden = MODE !== 'server'; $('#ghForm').hidden = MODE !== 'github'; }
 async function detectMode() {
   try { const r = await fetch('/api/admin/data', { credentials: 'same-origin' }); if (r.ok || r.status === 401) return 'server'; } catch {}
@@ -118,16 +149,48 @@ async function boot() {
   document.body.classList.toggle('gh', MODE === 'github');
   if (MODE === 'github') {
     for (const t of ['orders', 'sales', 'vips']) $(`[data-t=${t}]`).style.display = 'none';
-    $('[data-t=team]').innerHTML = `<i>${window.C2I.svg('copy')}</i>Backup`;
+    $('[data-t=team]').innerHTML = `<i>${window.C2I.svg('copy')}</i>Backup<kbd></kbd>`;
     TITLES.team = 'Backup';
   }
   $('#login').hidden = true; $('#shell').hidden = false;
-  $('#meName').innerHTML = esc(D.me.name) + (MODE === 'github' ? '<br><span class="mode-pill">● GitHub Pages</span>' : '');
+  $('#meName').textContent = D.me.name; $('#meAv').textContent = (D.me.name || 'S').trim()[0].toUpperCase();
+  $('#meMode').textContent = MODE === 'github' ? 'GitHub Pages' : (D.me.role === 'owner' ? 'Dono · servidor' : 'Staff · servidor');
+  navKeys(); startLive();
   const pend = D.orders.filter(o => o.status === 'pending' || o.delivery?.status === 'error').length;
   $('#pendBadge').textContent = pend || '';
   render();
 }
-async function reload() { D = await api('/api/admin/data'); const p = D.orders.filter(o => o.status === 'pending' || o.delivery?.status === 'error').length; $('#pendBadge').textContent = p || ''; }
+async function reload() { D = await api('/api/admin/data'); const p = D.orders.filter(o => o.status === 'pending' || o.delivery?.status === 'error').length; $('#pendBadge').textContent = p || ''; srvPill(); }
+function srvPill() {
+  const st = D?.status || {}, el = $('#srvPill'); if (!el) return;
+  el.className = 'srv-pill' + (st.online ? ' on' : '');
+  el.innerHTML = `<i></i>${st.online ? `Cidade online · ${st.players}/${st.maxPlayers || '?'}` : 'Cidade offline'}`;
+  el.title = st.online ? 'Servidor respondendo' : (MODE === 'server' ? 'O resource cohab2_loja não está conectado' : 'Sem resposta do FiveM');
+}
+/* pedidos ao vivo: avisa quando chega pagamento ou entrega */
+let liveT = 0, seen = null;
+function startLive() {
+  srvPill();
+  if (MODE !== 'server' || liveT) return;
+  seen = new Map(D.orders.map(o => [o.id, o.status]));
+  liveT = setInterval(async () => {
+    if (document.hidden) return;
+    try { await reload(); } catch { return; }
+    D.orders.forEach(o => {
+      const before = seen.get(o.id);
+      if (before === o.status) return;
+      if (o.payMode !== 'teste' && o.status === 'paid' && before !== 'paid') ping(`Pagamento aprovado: ${o.code}`, `${o.items.map(i => i.name).join(', ')} · ${BRL(o.total)}`);
+      if (o.status === 'delivered' && before && before !== 'delivered') ping(`Entregue no jogo: ${o.code}`, `ID ${o.gameId}${o.delivery?.player ? ' · ' + o.delivery.player : ''}`);
+      if (!before && o.status === 'pending') ping(`Novo pedido: ${o.code}`, `${o.items.map(i => i.name).join(', ')} · ${BRL(o.total)}`, true);
+      seen.set(o.id, o.status);
+    });
+    if (tab === 'dash' && !dirty && $('#mod').hidden && $('#cmdk').hidden) dash();
+  }, 20000);
+}
+function ping(title, body, quiet) {
+  toast(title + ' · ' + body, 'info');
+  if (!quiet && 'Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') new Notification(title, { body, icon: 'assets/emblema.png' });
+}
 
 $('#loginForm').onsubmit = async e => {
   e.preventDefault(); $('#loginErr').textContent = '';
@@ -151,13 +214,17 @@ $('#sideNav').onclick = e => {
   if (dirty && !confirmLeave()) return;
   tab = a.dataset.t; draft = null; dirty = false; render();
 };
+$('#burgerAdm').onclick = () => document.body.classList.toggle('nav-open');
+$('#scrimAdm').onclick = () => document.body.classList.remove('nav-open');
 function confirmLeave() { return window.confirm('Há alterações não publicadas. Descartar?'); }
 addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
 const TITLES = { dash: 'Visão geral', rules: 'Regras', store: 'Loja e pacotes', pages: 'Páginas do site', sales: 'Vendas', vips: 'VIPs', history: 'Versões', orders: 'Pedidos', fivem: 'Integração FiveM', catalog: 'Itens do jogo', settings: 'Configurações', team: 'Equipe e backup' };
 function render() {
   $$('#sideNav a').forEach(a => a.classList.toggle('on', a.dataset.t === tab));
-  $('#tabTitle').textContent = TITLES[tab];
+  $('#tabTitle').textContent = TITLES[tab]; $('#tabGroup').textContent = groupOf(tab); $('#tabSub').textContent = SUBS[tab] || '';
+  document.title = TITLES[tab] + ' · Painel COHAB 2';
+  document.body.classList.remove('nav-open'); scrollTo(0, 0);
   $('#tabActions').innerHTML = '';
   ({ dash, rules, store, pages, sales, vips, history, orders, fivem, catalog, settings, team })[tab]();
 }
@@ -180,6 +247,7 @@ function dash() {
       <div class="kpi"><small>Aguardando</small><b>${D.orders.filter(o => o.status === 'pending').length}</b><span>pagamentos pendentes</span></div>
       <div class="kpi"><small>Entregas</small><b>${D.orders.filter(o => o.status === 'paid').length}</b><span>${D.orders.filter(o => o.delivery?.status === 'error').length} com erro · ${D.orders.filter(o => o.delivery?.status === 'waiting').length} aguardando jogador</span></div>
     </div>
+    ${readiness()}
     <div class="two">
       <div class="panel"><h3>Servidor FiveM <span class="dotlive ${st.online ? 'on' : ''}"></span></h3>
         ${st.online ? `<p>Conectado · <b>${st.players}/${st.maxPlayers}</b> jogadores online.</p>` : `<p style="color:var(--muted)">O resource <b>cohab2_loja</b> ainda não se conectou${st.lastSeen ? ` (último sinal: ${dt(st.lastSeen)})` : ''}. Veja a aba <a style="color:var(--sodium);cursor:pointer" data-go="fivem">Integração FiveM</a>.</p>`}
@@ -201,9 +269,31 @@ function dashGh() {
       <div class="kpi"><small>Pacotes</small><b>${D.packages.length}</b><span>${D.packages.filter(p => p.available !== false && p.active !== false).length} à venda</span></div>
       <div class="kpi"><small>Última alteração nas regras</small><b style="font-size:24px">${s.rulesUpdatedAt ? dt(s.rulesUpdatedAt) : '-'}</b><span>${esc(s.rulesUpdatedBy || '')}</span></div>
     </div>
+    ${readiness()}
     <div class="panel"><h3>Atalhos</h3><div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn sm" data-go="rules">Editar regras</button><button class="btn ghost sm" data-go="store">Editar loja</button><button class="btn ghost sm" data-go="settings">Textos, logo e links</button><button class="btn ghost sm" data-go="fivem">Integração FiveM</button><a class="btn ghost sm" href="./" target="_blank">Abrir o site</a></div></div>
     <div class="panel"><h3>Como funciona aqui</h3><p class="help" style="margin:0">Tudo que você publica neste painel é salvo no repositório <b>${esc(GH.repo)}</b> e o GitHub Pages atualiza o site em cerca de 1 minuto. Vendas pelo site com Pix e entrega automática precisam do servidor do site rodando. Enquanto isso, a loja manda o jogador comprar pelo Discord.</p></div>`;
+}
+function readiness() {
+  const s = D.settings, st = D.status || {}, srv = MODE === 'server';
+  const selling = (D.packages || []).filter(p => p.active !== false && p.available !== false);
+  const noDel = selling.filter(p => !(p.actions || []).length);
+  const broken = (D.packages || []).filter(p => p.active !== false && pkMissing(p).length);
+  const nCat = ['items', 'vehicles', 'groups', 'commands'].reduce((n, k) => n + ((D.catalog || {})[k] || []).length, 0);
+  const wh = srv ? (s.deliveryWebhook || s.discordWebhook) : localStorage.getItem('c2_webhook');
+  const L = [
+    [!!s.framework, 'Base do servidor escolhida', s.framework ? BASES[s.framework] : 'Creative, vRPex, QBCore, ESX...', 'fivem'],
+    srv ? [!!st.online, 'Resource cohab2_loja conectado', st.online ? `${st.players}/${st.maxPlayers} jogadores agora` : 'Instale o resource e cole a chave da API', 'fivem']
+        : [!!s.fivemCode, 'Código do servidor (status ao vivo no site)', s.fivemCode ? 'cfx.re/join/' + s.fivemCode : 'Cole o código cfx.re/join', 'fivem'],
+    [nCat > 0, 'Itens do jogo cadastrados', nCat + ' nomes técnicos na lista', 'catalog'],
+    [!noDel.length, 'Todo pacote à venda tem entrega', noDel.length ? noDel.map(p => p.name).join(', ') + ' sem entrega' : 'Tudo certo', 'catalog'],
+    [!broken.length, 'Cards entregam o que prometem', broken.length ? broken.length + ' pacote(s) com aviso' : 'Nenhuma promessa sem entrega', 'catalog'],
+    [!!wh, 'Discord da cidade conectado', wh ? 'Avisos e entregas vão pro canal' : 'Cole o webhook em Configurações', 'settings'],
+  ];
+  if (srv) L.push([!!s.mpConfigured, 'Pix automático (Mercado Pago)', s.mpConfigured ? 'Pagamento aprovado sozinho' : 'Hoje a staff aprova na mão', 'settings'], [!!s.publicUrl, 'Endereço público do site', s.publicUrl || 'Necessário para links e imagens no Discord', 'settings']);
+  const ok = L.filter(x => x[0]).length, pct = Math.round(ok / L.length * 100);
+  return `<div class="panel"><div class="panel-h"><div style="display:flex;align-items:center;gap:16px"><div class="ring" style="--p:${pct}"><b>${pct}%</b></div><div><h3 style="margin:0">Prontidão da cidade</h3><p class="help" style="margin:4px 0 0">${ok} de ${L.length} itens prontos para vender e entregar sozinho.</p></div></div></div>
+    <div class="chk">${L.map(([v, t, d, go]) => `<div class="chk-it ${v ? 'ok' : 'no'}">${window.C2I.svg(v ? 'check' : 'alert')}<span>${esc(t)}<small>${esc(d)}</small></span>${v ? '' : `<button class="mini y" data-go="${go}">Resolver</button>`}</div>`).join('')}</div></div>`;
 }
 function topSellers(paid) {
   const m = {};
@@ -211,7 +301,7 @@ function topSellers(paid) {
   const l = Object.entries(m).sort((a, b) => b[1].v - a[1].v).slice(0, 6);
   return l.length ? `<table class="tbl"><tbody>${l.map(([n, x]) => `<tr><td>${esc(n)}</td><td class="mono">${x.q}×</td><td class="mono" style="text-align:right">${BRL(x.v)}</td></tr>`).join('')}</tbody></table>` : '<p style="color:var(--muted)">Sem vendas ainda.</p>';
 }
-document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) { tab = g.dataset.go; render(); } });
+document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) { if (dirty && !confirmLeave()) return; tab = g.dataset.go; draft = null; dirty = false; render(); } });
 
 /* ============================================================ regras */
 let secIdx = 0;
@@ -639,7 +729,39 @@ function settings() {
       ${s.mpConfigured ? `<label class="toggle full"><input type="checkbox" id="mpRemove"> Remover token (voltar ao modo manual)</label>` : ''}
       ${f('manualPixKey', 'Chave Pix (modo manual, sem token)')}${f('manualPixInstructions', 'Instrução do modo manual')}`}
     </div></div>
-    <button class="btn">Salvar configurações</button></form>`;
+    <div class="panel"><h3>Notificações de entrega</h3>
+      <p class="help">Quando o resource confirma que a compra caiu na conta, o site avisa no <b>Discord da cidade</b> e o jogador vê uma <b>tela exclusiva da COHAB 2</b> no jogo, com som e a lista do que recebeu.${MODE === 'github' ? ' As entregas automáticas começam quando o site estiver na VPS; o que você deixar pronto aqui já vai junto.' : ''}</p>
+      <div class="form-grid">
+        <label class="toggle"><input type="checkbox" name="notifyDiscord" ${s.notifyDiscord !== false ? 'checked' : ''}> Avisar no Discord a cada entrega</label>
+        <label class="toggle"><input type="checkbox" name="announceInGame" ${s.announceInGame !== false ? 'checked' : ''}> Anunciar no topo da tela de todos na cidade</label>
+        <label class="toggle"><input type="checkbox" name="discordShowPlayer" ${s.discordShowPlayer !== false ? 'checked' : ''}> Mostrar nome e ID do jogador no Discord</label>
+        <label class="toggle"><input type="checkbox" name="discordShowValue" ${s.discordShowValue ? 'checked' : ''}> Mostrar o valor pago no Discord</label>
+        ${MODE === 'server' ? `<div class="field full"><label>Webhook do canal de entregas (opcional: vazio usa o webhook de avisos acima)</label><input name="deliveryWebhook" value="${esc(s.deliveryWebhook || '')}" placeholder="https://discord.com/api/webhooks/..." autocomplete="off"></div>` : ''}
+        <div class="field"><label>Título no Discord</label><input name="deliveryTitle" value="${esc(s.deliveryTitle || '')}" placeholder="{pacote}"></div>
+        <div class="field"><label>Mensagem no Discord</label><input name="deliveryMessage" value="${esc(s.deliveryMessage || '')}" placeholder="**{jogador}** acabou de receber o pacote direto na conta. Valeu por fortalecer a {cidade}!"></div>
+        <p class="help full" style="margin:0">Use <b>{jogador}</b>, <b>{pacote}</b> e <b>{cidade}</b> nos textos.</p>
+      </div>
+      <div class="nprev" id="nprev"></div>
+      ${MODE === 'server' ? '<div style="margin-top:14px"><button type="button" class="btn ghost sm" id="ntTest">Enviar exemplo no Discord</button></div>' : ''}
+    </div>
+    <div class="dirty-bar"><span>Revise e salve. Atalho: Ctrl+S</span><button class="btn sm" type="submit">Salvar configurações</button></div></form>`;
+  const prevN = () => {
+    const g = n => $(`#sf [name=${n}]`), on = n => g(n)?.checked;
+    const pk = (D.packages || []).find(x => (x.actions || []).length) || { name: 'VIP Ouro', actions: [] };
+    const items = (pk.actions || []).map(x => x.type === 'money' ? 'R$ ' + Number(x.value).toLocaleString('pt-BR') + ' no banco' : ((D.catalog || {})[{ item: 'items', vehicle: 'vehicles', group: 'groups', command: 'commands' }[x.type]] || []).find(c => c.code === String(x.value))?.label || x.value);
+    const city = g('serverName').value || 'COHAB 2', player = 'Jogador Exemplo';
+    const fill = t => esc(t).replace(/\{jogador\}/g, player).replace(/\{pacote\}/g, esc(pk.name)).replace(/\{cidade\}/g, esc(city)).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+    $('#nprev').innerHTML = `<div><p class="help" style="margin:10px 0 8px">Prévia no Discord${on('notifyDiscord') ? '' : ' (desligado)'}</p><div class="dc" style="${on('notifyDiscord') ? '' : 'opacity:.4'}"><img src="${esc(g('emblem')?.value || 'assets/emblema.png')}" alt=""><div style="min-width:0;flex:1"><span class="dc-n">${esc(city)} · Loja oficial<em>APP</em></span>
+      <div class="dc-e"><img class="th" src="${esc(g('emblem')?.value || 'assets/emblema.png')}" alt=""><span class="a">ENTREGA CONFIRMADA NA CIDADE</span><span class="t">${fill(g('deliveryTitle').value || '{pacote}')}</span><span style="padding-right:62px">${fill(g('deliveryMessage').value || '**{jogador}** acabou de receber o pacote direto na conta. Valeu por fortalecer a {cidade}!')}</span>
+      <span class="f"><b>Recebeu na cidade</b>${items.map(i => '▸ ' + esc(i)).join('<br>') || '▸ itens do pacote'}</span>${on('discordShowPlayer') ? `<span class="f"><b>Jogador</b>${player} · ID 1</span>` : ''}<span class="f"><b>Pedido</b>C2-AB12</span>${on('discordShowValue') ? `<span class="f"><b>Valor</b>${BRL(pk.price)}</span>` : ''}<span class="ft">Entrega automática · loja oficial</span></div></div></div></div>
+      <div><p class="help" style="margin:10px 0 8px">Prévia no jogo</p><div class="gm">${on('announceInGame') ? `<div class="gm-ann"><b>Outro jogador</b> acabou de garantir <b>${esc(pk.name)}</b> na loja oficial</div>` : ''}<div class="gm-card"><small>LOJA OFICIAL · ${esc(city.toUpperCase())}</small><b>Entrega confirmada</b><p>${esc(pk.name)}</p><ul>${items.slice(0, 5).map(i => '<li>✔ ' + esc(i) + '</li>').join('')}</ul></div></div></div>`;
+  };
+  prevN(); $('#sf').addEventListener('input', prevN); $('#sf').addEventListener('change', prevN);
+  $('#ntTest')?.addEventListener('click', async () => {
+    const b = Object.fromEntries(new FormData($('#sf'))); ['notifyDiscord', 'discordShowPlayer', 'discordShowValue'].forEach(k => (b[k] = !!b[k]));
+    if (!b.deliveryWebhook && !b.discordWebhook) return toast('Cole um webhook do Discord primeiro', 1);
+    try { await api('/api/admin/test-notify', 'POST', { settings: { deliveryWebhook: b.deliveryWebhook, discordWebhook: b.discordWebhook, deliveryTitle: b.deliveryTitle, deliveryMessage: b.deliveryMessage, discordShowPlayer: b.discordShowPlayer, discordShowValue: b.discordShowValue, serverName: b.serverName } }); toast('Exemplo enviado no Discord'); } catch (err) { toast(err.message, 1); }
+  });
   $('#logoIn').onchange = async e => {
     const file = e.target.files[0]; if (!file) return;
     const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(file); });
@@ -669,6 +791,7 @@ function settings() {
     e.preventDefault();
     const b = Object.fromEntries(new FormData(e.target));
     b.storeOpen = !!b.storeOpen; b.heroStats = !!b.heroStats;
+    for (const k of ['notifyDiscord', 'announceInGame', 'discordShowPlayer', 'discordShowValue']) b[k] = !!b[k];
     if ('_webhook' in b) { localStorage.setItem('c2_webhook', b._webhook.trim()); delete b._webhook; }
     if (!b.mpAccessToken) delete b.mpAccessToken;
     if (b.fivemCode) b.fivemCode = b.fivemCode.replace(/^.*cfx\.re\/join\//, '').trim();
@@ -946,6 +1069,17 @@ async function history() {
 }
 
 /* ============================================================ modal */
+function pkMissing(p, c = D.catalog || {}) {
+  const T = { item: 'items', vehicle: 'vehicles', group: 'groups', command: 'commands' };
+  const acts = p.actions || [], has = t => acts.filter(a => a.type === t).length, txt = (p.perks || []).join(' | ').toLowerCase(), out = [];
+  if (!acts.length) out.push('nenhuma entrega configurada');
+  const cars = (txt.match(/(\d+)\s*carros?/) || [])[1];
+  if (/carro|helic[oó]ptero|moto|ve[ií]culo/.test(txt) && !/tudo do/.test(txt.split('|').find(l => /carro|helic|moto|ve[ií]culo/.test(l)) || '') && has('vehicle') < (Number(cars) || 1)) out.push(`promete ${cars ? cars + ' carro(s)' : /helic/.test(txt) ? 'helicóptero' : 'veículo'}, entrega ${has('vehicle')}`);
+  if (/casa|mans[aã]o|apartamento/.test(txt) && !has('item') && !has('command')) out.push('promete casa/mansão, mas nada é entregue para isso');
+  if (/\d+\s*dias/.test(txt) && !has('group')) out.push('promete dias de VIP, mas não dá nenhum grupo');
+  if (acts.some(a => T[a.type] && !(c[T[a.type]] || []).some(x => x.code === String(a.value)))) out.push('usa código fora da lista abaixo');
+  return out;
+}
 /* -------------------------------------------------------------- ITENS DO JOGO (catálogo para o programador) */
 const CAT = {
   items: { name: 'Itens do inventário', type: 'item', code: 'Nome do item (spawn)', ph: 'ex.: radio', extra: 'Qtd. padrão', help: 'O nome exato do item como está no inventário da base (Creative: config de itens; vRPex: itemlist; QBCore: shared/items.lua; ESX: tabela items).' },
@@ -985,16 +1119,7 @@ function catalog() {
   const chip = a => a.type === 'money' ? `R$ ${Number(a.value || 0).toLocaleString('pt-BR')} no banco`
     : a.type === 'item' ? `${a.amount || 1}× ${esc(nameOf(a))}` : a.type === 'group' ? `${esc(nameOf(a))} · ${+a.days ? a.days + ' dias' : 'permanente'}`
     : a.type === 'vehicle' ? `Carro: ${esc(nameOf(a))}` : `Comando: ${esc(nameOf(a))}`;
-  const missing = p => {
-    const acts = p.actions || [], has = t => acts.filter(a => a.type === t).length, txt = (p.perks || []).join(' | ').toLowerCase(), out = [];
-    if (!acts.length) out.push('nenhuma entrega configurada');
-    const cars = (txt.match(/(\d+)\s*carros?/) || [])[1];
-    if (/carro|helic[oó]ptero|moto|ve[ií]culo/.test(txt) && !/tudo do/.test(txt.split('|').find(l => /carro|helic|moto|ve[ií]culo/.test(l)) || '') && has('vehicle') < (Number(cars) || 1)) out.push(`promete ${cars ? cars + ' carro(s)' : /helic/.test(txt) ? 'helicóptero' : 'veículo'}, entrega ${has('vehicle')}`);
-    if (/casa|mans[aã]o|apartamento/.test(txt) && !has('item') && !has('command')) out.push('promete casa/mansão, mas nada é entregue para isso');
-    if (/\d+\s*dias/.test(txt) && !has('group')) out.push('promete dias de VIP, mas não dá nenhum grupo');
-    if (acts.some(a => T[a.type] && !(c[T[a.type]] || []).some(x => x.code === String(a.value)))) out.push('usa código fora da lista abaixo');
-    return out;
-  };
+  const missing = p => pkMissing(p, c);
   const pkPanel = () => {
     const pks = D.packages || [];
     return `<div class="panel"><h3>Entregas por pacote</h3>
@@ -1108,6 +1233,58 @@ function closeModal() { $('#mod').hidden = true; }
 document.addEventListener('click', e => { if (e.target.closest('[data-close]') || e.target.id === 'mod') closeModal(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 
+/* ============================================================ paleta de comandos (Ctrl K) */
+let cmdSel = 0, cmdItems = [];
+const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function cmdSource() {
+  const L = [];
+  navKeys().forEach(a => L.push({ sec: 'Ir para', ic: 'arrow', t: a.textContent.replace(/Alt \d/, '').trim(), s: groupOf(a.dataset.t), go: () => goTab(a.dataset.t) }));
+  L.push({ sec: 'Ações', ic: 'store', t: 'Criar pacote novo', s: 'Loja', go: () => { goTab('store'); setTimeout(() => $('#addPk')?.click(), 80); } });
+  L.push({ sec: 'Ações', ic: 'bag', t: 'Cadastrar item do jogo', s: 'Itens do jogo', go: () => { goTab('catalog'); setTimeout(() => $('[data-ca=items]')?.click(), 80); } });
+  L.push({ sec: 'Ações', ic: 'eye', t: 'Abrir o site', s: 'nova aba', go: () => open('./', '_blank') });
+  if ('Notification' in window && Notification.permission === 'default' && MODE === 'server') L.push({ sec: 'Ações', ic: 'bolt', t: 'Ativar alertas de pedidos no computador', s: 'notificações', go: () => Notification.requestPermission().then(p => toast(p === 'granted' ? 'Alertas ativados' : 'Alertas não autorizados', p !== 'granted')) });
+  (D.packages || []).forEach(p => L.push({ sec: 'Pacotes', ic: 'gem', t: p.name, s: BRL(p.price), go: () => { goTab('catalog'); setTimeout(() => $(`[data-pe="${p.id}"]`)?.click(), 80); } }));
+  (D.sections || []).forEach((sc, si) => sc.groups.forEach(g => g.rules.forEach(r => L.push({ sec: 'Regras', ic: 'book', t: r.title, s: sc.title, go: () => { goTab('rules'); setTimeout(() => { $$('.re-sec')[si]?.click(); }, 80); } }))));
+  (D.orders || []).slice(0, 300).forEach(o => L.push({ sec: 'Pedidos', ic: 'wallet', t: o.code + ' · ID ' + o.gameId, s: (STL[o.status] || o.status), k: [o.email, o.discord, o.name].join(' '), go: () => { goTab('orders'); setTimeout(() => { const i = $('#oq'); if (i) { i.value = o.code; i.dispatchEvent(new Event('input', { bubbles: true })); } }, 80); } }));
+  const c = D.catalog || {};
+  ['items', 'vehicles', 'groups', 'commands'].forEach(k => (c[k] || []).forEach(x => L.push({ sec: 'Itens do jogo', ic: 'bag', t: x.label || x.code, s: x.code, go: () => goTab('catalog') })));
+  return L;
+}
+function goTab(t) { if (tab === t) return; if (dirty && !confirmLeave()) return; tab = t; draft = null; dirty = false; render(); }
+function openCmd() { if (!D) return; $('#cmdk').hidden = false; $('#cmdkInput').value = ''; drawCmd(''); setTimeout(() => $('#cmdkInput').focus(), 10); }
+function closeCmd() { $('#cmdk').hidden = true; }
+function drawCmd(q) {
+  const all = cmdSource(), n = norm(q).trim().split(/\s+/).filter(Boolean);
+  cmdItems = (n.length ? all.filter(x => { const h = norm(x.t + ' ' + x.s + ' ' + (x.k || '')); return n.every(w => h.includes(w)); }) : all.filter(x => ['Ir para', 'Ações'].includes(x.sec))).slice(0, 60);
+  cmdSel = 0; let last = '';
+  $('#cmdkList').innerHTML = cmdItems.length ? cmdItems.map((x, i) => { const h = x.sec !== last ? `<div class="cmdk-sec">${esc(x.sec)}</div>` : ''; last = x.sec; return h + `<div class="cmdk-it ${i ? '' : 'on'}" data-ci="${i}">${window.C2I.svg(x.ic)}<b>${esc(x.t)}</b><small>${esc(x.s || '')}</small></div>`; }).join('') : '<div class="cmdk-empty">Nada encontrado.</div>';
+}
+function pickCmd(i) { const x = cmdItems[i]; if (!x) return; closeCmd(); x.go(); }
+$('#cmdkInput').addEventListener('input', e => drawCmd(e.target.value));
+$('#cmdkList').addEventListener('click', e => { const it = e.target.closest('[data-ci]'); if (it) pickCmd(+it.dataset.ci); });
+$('#cmdk').addEventListener('click', e => { if (e.target.id === 'cmdk') closeCmd(); });
+$('#cmdBtn').onclick = openCmd; $('#sideSearch').onclick = openCmd;
+document.addEventListener('keydown', e => {
+  if ($('#shell').hidden) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('#cmdk').hidden ? openCmd() : closeCmd(); return; }
+  if (!$('#cmdk').hidden) {
+    if (e.key === 'Escape') return closeCmd();
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault(); cmdSel = Math.max(0, Math.min(cmdItems.length - 1, cmdSel + (e.key === 'ArrowDown' ? 1 : -1)));
+      $$('.cmdk-it').forEach((el, i) => el.classList.toggle('on', i === cmdSel)); $$('.cmdk-it')[cmdSel]?.scrollIntoView({ block: 'nearest' });
+    }
+    if (e.key === 'Enter') { e.preventDefault(); pickCmd(cmdSel); }
+    return;
+  }
+  if (e.altKey && /^[1-9]$/.test(e.key)) { const a = navKeys()[+e.key - 1]; if (a) { e.preventDefault(); a.click(); } }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+    e.preventDefault();
+    const b = (!$('#mod').hidden && ($('#modBox .btn:not(.ghost)'))) || ($('#dirtyBar') && !$('#dirtyBar').hidden && $('#publish')) || ($('#catSave') && !$('#catSave').disabled && $('#catSave')) || $('#tab form .btn:not(.ghost)[type=submit], #tab form > .btn:not(.ghost)');
+    if (b) b.click(); else toast('Nada para salvar aqui', 'info');
+  }
+});
+
+buildNav();
 $$('[data-ic]').forEach(el => (el.innerHTML = window.C2I.svg(el.dataset.ic)));
 boot();
 })();

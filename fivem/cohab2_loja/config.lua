@@ -18,6 +18,15 @@ Config.Debug       = false  -- true mostra mais detalhes no console
 -- Mensagem que aparece pro jogador quando a compra cai
 Config.Message = 'Sua compra %s foi entregue! Obrigado por apoiar a COHAB 2.'
 
+-- Tela exclusiva da COHAB 2 quando a compra cai (cartão animado com som).
+-- false = usa o aviso padrão da sua base.
+Config.TelaExclusiva     = true
+-- Faixa no topo da tela de todos: "Fulano acabou de garantir VIP Ouro na loja oficial".
+-- Também dá pra desligar pelo painel do site (Configurações → Notificações de entrega).
+Config.AnunciarParaTodos = true
+-- Segundos que o cartão fica na tela
+Config.TempoNaTela       = 10
+
 ------------------------------------------------------------------------
 -- CREATIVE
 ------------------------------------------------------------------------
