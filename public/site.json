@@ -2335,7 +2335,7 @@
    "actions": [
     {
      "type": "vehicle",
-     "value": "dc_skullbike"
+     "value": "SULTAN"
     }
    ],
    "available": true,
