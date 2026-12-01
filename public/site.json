@@ -2373,7 +2373,7 @@
    "badge": "TESTE",
    "emblem": "TESTE",
    "image": "",
-   "active": false,
+   "active": true,
    "available": true,
    "stock": "",
    "description": "Pacote oculto para a staff testar se a entrega cai no jogo.",
