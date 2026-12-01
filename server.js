@@ -151,6 +151,22 @@ const money = n => Math.round(Number(n) * 100) / 100;
 const baseUrl = req => db.settings.publicUrl?.replace(/\/$/, '') || `https://${req.headers.host}`;
 
 /* ---------------------------------------------------------- dados públicos */
+/* o que o pacote entrega, com miniatura (para a vitrine da loja) */
+function packageGives(pk, catalog, S) {
+  const T = { item: 'items', vehicle: 'vehicles', group: 'groups', command: 'commands' }, seen = new Set(), out = [];
+  for (const a of pk.actions || []) {
+    const x = (catalog?.[T[a.type]] || []).find(c => c.code === String(a.value));
+    const name = x?.label || String(a.value);
+    const label = a.type === 'money' ? 'R$ ' + Number(a.value || 0).toLocaleString('pt-BR') + ' no banco'
+      : a.type === 'item' ? (Number(a.amount) || 1) + 'x ' + name : a.type === 'group' ? name + (Number(a.days) > 0 ? ' · ' + a.days + ' dias' : '') : a.type === 'vehicle' ? name : (x?.label || 'Bônus especial');
+    if (seen.has(label)) continue; seen.add(label);
+    let img = x?.image || '';
+    if (!img && a.type === 'vehicle') img = (S?.vehicleImageUrl ?? 'https://docs.fivem.net/vehicles/{model}.webp').replace(/\{model\}/g, String(a.value).toLowerCase());
+    if (!img && a.type === 'item' && S?.itemImageUrl) img = S.itemImageUrl.replace(/\{item\}/g, String(a.value));
+    out.push({ type: a.type, label, img });
+  }
+  return out;
+}
 function payMethods() {
   if (!db.settings.mpAccessToken) return ['manual'];
   const m = [];
@@ -384,7 +400,7 @@ async function route(req, res) {
     return send(res, 200, {
       settings: publicSettings(),
       sections: db.sections,
-      packages: db.packages.filter(x => x.active !== false).map(({ actions, ...rest }) => rest),
+      packages: db.packages.filter(x => x.active !== false).map(pk => { const { actions, ...rest } = pk; rest.gives = packageGives(pk, db.catalog, db.settings); return rest; }),
       categories: db.categories,
       content: db.content,
       status: serverStatus(),
@@ -559,7 +575,7 @@ async function route(req, res) {
     if (M === 'PUT' && p === '/api/admin/settings') {
       const b = await readBody(req);
       snapshot('Configurações', who);
-      const allowed = ['discordWebhook', 'serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'publicUrl', 'manualPixKey', 'manualPixInstructions', 'heroStats', 'fivemCode', 'storeUrl', 'framework', 'footerUrl', 'heroImage', 'deliveryWebhook', 'notifyDiscord', 'announceInGame', 'discordShowPlayer', 'discordShowValue', 'deliveryTitle', 'deliveryMessage', 'notifyPaid', 'payPix', 'payCheckout', 'siteUrl'];
+      const allowed = ['discordWebhook', 'serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'publicUrl', 'manualPixKey', 'manualPixInstructions', 'heroStats', 'fivemCode', 'storeUrl', 'framework', 'footerUrl', 'heroImage', 'deliveryWebhook', 'notifyDiscord', 'announceInGame', 'discordShowPlayer', 'discordShowValue', 'deliveryTitle', 'deliveryMessage', 'notifyPaid', 'vehicleImageUrl', 'itemImageUrl', 'payPix', 'payCheckout', 'siteUrl'];
       for (const k of allowed) if (k in b && !FINANCE_KEYS.includes(k)) db.settings[k] = b[k];
       if (b.regenFivemKey) db.settings.fivemApiKey = crypto.randomBytes(24).toString('hex');
       audit(who, 'Alterou configurações'); saveDb(); return send(res, 200, { ok: true, fivemApiKey: db.settings.fivemApiKey });
@@ -595,6 +611,7 @@ async function route(req, res) {
       const out = {};
       for (const k of CATALOG_KEYS) out[k] = (Array.isArray(b[k]) ? b[k] : []).slice(0, 2000).map(x => {
         const r = { code: clean(x.code, 200), label: clean(x.label, 80), note: clean(x.note, 160) };
+        if (/^(uploads\/[\w.-]+|https:\/\/\S+)$/.test(String(x.image || ''))) r.image = String(x.image);
         if (x.days !== undefined && x.days !== '') r.days = Math.max(0, Number(x.days) || 0);
         if (x.qty !== undefined && x.qty !== '') r.qty = Math.max(0, Number(x.qty) || 0);
         return r;

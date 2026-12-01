@@ -111,7 +111,7 @@ async function ghApi(url, method, body) {
   if (url === '/api/admin/catalog') { GH.site.catalog = body; await ghSave('Itens do jogo (entregas)'); return { ok: true }; }
   if (url === '/api/admin/store') { if (body.packages) GH.site.packages = body.packages; if (body.categories) GH.site.categories = body.categories; await ghSave('Loja atualizada'); return { ok: true }; }
   if (url === '/api/admin/settings') {
-    const keys = ['serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'footerUrl', 'heroImage', 'heroStats', 'fivemCode', 'storeUrl', 'framework', 'notifyDiscord', 'announceInGame', 'discordShowPlayer', 'discordShowValue', 'deliveryTitle', 'deliveryMessage', 'notifyPaid', 'apiUrl'];
+    const keys = ['serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'footerUrl', 'heroImage', 'heroStats', 'fivemCode', 'storeUrl', 'framework', 'notifyDiscord', 'announceInGame', 'discordShowPlayer', 'discordShowValue', 'deliveryTitle', 'deliveryMessage', 'notifyPaid', 'apiUrl', 'vehicleImageUrl', 'itemImageUrl'];
     for (const k of keys) if (k in body) S()[k] = body[k];
     await ghSave('Configurações do site'); return { ok: true };
   }
@@ -768,6 +768,8 @@ function settings() {
     <div class="panel" id="sStore"><h3>Loja</h3><div class="form-grid">
       <label class="toggle full"><input type="checkbox" name="storeOpen" ${s.storeOpen !== false ? 'checked' : ''}> Loja aberta</label>
       ${f('storeNotice', 'Texto do topo da loja', '', 1)}
+      <div class="field full"><label>Imagem automática dos veículos (use {model} no lugar do nome do carro)</label><input name="vehicleImageUrl" value="${esc(s.vehicleImageUrl ?? VEH_IMG)}" placeholder="${VEH_IMG}"><small>Padrão: imagens de referência do FiveM. Carro de mod (addon) não tem: envie a imagem em Itens do jogo.</small></div>
+      <div class="field full"><label>Imagem automática dos itens (opcional, use {item})</label><input name="itemImageUrl" value="${esc(s.itemImageUrl || '')}" placeholder="ex.: https://seu-cdn.com/inventario/{item}.png"><small>Se o inventário da sua base tem as imagens num endereço público, coloque aqui. Senão, envie a imagem de cada item.</small></div>
       ${MODE === 'github' ? `<div class="field full"><label>Servidor da loja (onde roda o pagamento do Mercado Pago e a entrega)</label><div class="keyline"><input name="apiUrl" value="${esc(s.apiUrl || '')}" placeholder="https://loja.seudominio.com.br" style="color:var(--txt);font-family:var(--body)"><button type="button" class="mini y" id="apiTest">Testar</button></div><small>O endereço do Worker da Cloudflare (ex.: https://cohab2-loja.SEU-NOME.workers.dev) ou da VPS. O site continua aqui no GitHub e as compras, o Mercado Pago e as entregas passam por esse servidor. Vazio = loja mostra "pagamento em manutenção".</small><div id="apiOut" class="help" style="margin:6px 0 0"></div></div>` : `<p class="help full" style="margin:0">Mercado Pago, formas de pagamento e Pix ficam na aba <b>Financeiro</b>, que só o dono acessa.</p>`}
 
     </div></div>
@@ -1285,6 +1287,24 @@ const CAT = {
   commands: { name: 'Comandos de console', short: 'Comandos', type: 'command', code: 'Comando', ph: 'ex.: addvip {id} ouro 30', extra: null, help: 'Qualquer comando que o console do servidor aceite. Use {id} para o ID do jogador e {source} para o número dele online.' },
 };
 let catQ = '', catT = 'all';
+const VEH_IMG = 'https://docs.fivem.net/vehicles/{model}.webp';
+/* imagem de um item do jogo: a enviada pela staff, ou a automática pelo nome do modelo */
+function giveImg(type, code, x, s = D.settings) {
+  if (x?.image) return x.image;
+  if (type === 'vehicle' && code) return (s.vehicleImageUrl ?? VEH_IMG).replace(/\{model\}/g, String(code).toLowerCase());
+  if (type === 'item' && code && s.itemImageUrl) return s.itemImageUrl.replace(/\{item\}/g, String(code));
+  return '';
+}
+/* envia imagem reduzida (mantém fundo transparente) */
+async function upImage(file, max = 512) {
+  const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(file); });
+  const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
+  const k = Math.min(1, max / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+  cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+  cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+  const data = cv.toDataURL(/png|webp|gif/.test(file.type) ? 'image/png' : 'image/jpeg', 0.88);
+  return (await api('/api/admin/upload', 'POST', { data })).url;
+}
 function catCount() { const c = D.catalog || {}; return Object.keys(CAT).reduce((n, k) => n + (c[k] || []).length, 0); }
 function catDatalists() {
   const c = D.catalog || {};
@@ -1303,7 +1323,9 @@ function catalog() {
   const usedIn = (type, code) => (D.packages || []).filter(p => (p.actions || []).some(a => a.type === type && String(a.value) === code)).map(p => p.name);
   const row = (k, x, i) => {
     const A = CAT[k], used = x.code ? usedIn(A.type, x.code) : [];
+    const im = giveImg(A.type, x.code, x);
     return `<tr data-k="${k}" data-i="${i}">
+      <td class="thumb-td"><label class="thumb ${im ? '' : 'empty'}" title="${x.image ? 'Trocar imagem' : 'Enviar imagem'}">${im ? `<img src="${esc(im)}" alt="" onerror="this.parentNode.classList.add('empty');this.remove()">` : ''}${window.C2I.svg(A.type === 'vehicle' ? 'car' : A.type === 'group' ? 'crown' : A.type === 'command' ? 'star' : 'bag')}<input type="file" accept="image/*" data-img="${k}:${i}" hidden></label>${x.image ? `<button type="button" class="thumb-x" data-imgx="${k}:${i}" title="Usar a imagem automática">×</button>` : ''}</td>
       <td><input class="cat-in mono" data-f="code" value="${esc(x.code || '')}" placeholder="${esc(A.ph)}"></td>
       <td><input class="cat-in" data-f="label" value="${esc(x.label || '')}" placeholder="Nome que a staff vê"></td>
       ${A.extra ? `<td style="width:110px"><input class="cat-in" data-f="${k === 'groups' ? 'days' : 'qty'}" type="number" min="0" value="${esc(x[k === 'groups' ? 'days' : 'qty'] ?? '')}" placeholder="${k === 'groups' ? '30' : '1'}"></td>` : ''}
@@ -1325,7 +1347,7 @@ function catalog() {
       ${pks.length ? `<div class="scroll-x"><table class="tbl tbl-cards"><thead><tr><th>Pacote</th><th>Promete no site</th><th>Entrega no jogo</th><th></th></tr></thead><tbody>${pks.map(p => { const miss = missing(p); return `<tr>
         <td data-l="Pacote"><b>${esc(p.name)}</b><br><small style="color:var(--dim)">${BRL(p.price)}${p.active === false ? ' · oculto' : p.available === false ? ' · indisponível' : ''}</small></td>
         <td data-l="Promete no site" style="max-width:260px"><small>${(p.perks || []).map(esc).join('<br>') || '-'}</small></td>
-        <td data-l="Entrega no jogo">${(p.actions || []).map(a => `<span class="st delivered" style="display:inline-block;margin:2px 4px 2px 0">${chip(a)}</span>`).join('') || ''}${miss.map(m => `<div class="cat-warn">${window.C2I.svg('alert')} ${esc(m)}</div>`).join('')}</td>
+        <td data-l="Entrega no jogo">${(p.actions || []).map(a => { const im = giveImg(a.type, a.value, (c[T[a.type]] || []).find(x => x.code === String(a.value))); return `<span class="st delivered give-chip">${im ? `<img src="${esc(im)}" alt="" onerror="this.remove()">` : ''}${chip(a)}</span>`; }).join('') || ''}${miss.map(m => `<div class="cat-warn">${window.C2I.svg('alert')} ${esc(m)}</div>`).join('')}</td>
         <td class="acts" style="text-align:right"><button type="button" class="mini y" data-pe="${esc(p.id)}">Configurar</button></td></tr>`; }).join('')}</tbody></table></div>` : '<p class="help">Nenhum pacote cadastrado. Crie em Loja e pacotes.</p>'}
     </div>`;
   };
@@ -1378,7 +1400,7 @@ function catalog() {
     <div class="panel"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">${A.name} <small style="color:var(--dim);font-weight:500">(${c[k].length})</small></h3>
       <span style="display:flex;gap:6px"><button type="button" class="mini" data-cp="${k}">Colar lista</button><button type="button" class="mini ok" data-cn="${k}">+ Cadastrar</button></span></div>
       <p class="help">${A.help}</p>
-      ${c[k].length ? `<div class="scroll-x"><table class="tbl cat-tbl"><thead><tr><th>${A.code}</th><th>Nome exibido</th>${A.extra ? `<th>${A.extra}</th>` : ''}<th>Observação</th><th></th></tr></thead><tbody>${c[k].map((x, i) => match(x) ? row(k, x, i) : '').join('') || `<tr><td colspan="6"><div class="empty-mini">Nada encontrado para "${esc(catQ)}".</div></td></tr>`}</tbody></table></div>` : '<p class="help" style="margin:0;color:var(--dim)">Nada cadastrado ainda.</p>'}
+      ${c[k].length ? `<div class="scroll-x"><table class="tbl cat-tbl"><thead><tr><th>Imagem</th><th>${A.code}</th><th>Nome exibido</th>${A.extra ? `<th>${A.extra}</th>` : ''}<th>Observação</th><th></th></tr></thead><tbody>${c[k].map((x, i) => match(x) ? row(k, x, i) : '').join('') || `<tr><td colspan="6"><div class="empty-mini">Nada encontrado para "${esc(catQ)}".</div></td></tr>`}</tbody></table></div>` : '<p class="help" style="margin:0;color:var(--dim)">Nada cadastrado ainda.</p>'}
     </div>`).join('')}
     <div class="panel"><h3>Dinheiro</h3><p class="help" style="margin:0">Não precisa cadastrar: no pacote, escolha <b>Dinheiro (banco)</b> e digite o valor. A conta que recebe (banco ou carteira) é definida no <b>config.lua</b> do resource.</p></div>`;
     $('#tabActions').innerHTML = `<button class="btn ghost sm" id="catNew2">+ Cadastrar item</button><button class="btn sm" id="catSave" ${changed ? '' : 'disabled'}>Salvar alterações</button>`;
@@ -1416,7 +1438,8 @@ function catalog() {
           ${k === 'items' ? `<div class="field"><label>Quantidade padrão</label><input name="qty" type="number" min="1" value="1"></div>` : ''}
           ${k === 'groups' ? `<div class="field"><label>Dias de duração</label><div class="days"><input name="days" type="number" min="0" value="30">${[7, 15, 30, 60, 0].map(d => `<button type="button" class="mini" data-dd="${d}">${d ? d + 'd' : 'Para sempre'}</button>`).join('')}</div></div>` : ''}
           <div class="field full"><p class="help" style="margin:0">${A.help}</p></div>
-          <div class="ni-prev full"><small>COMO VAI APARECER</small><span id="niPrev">-</span></div>
+          <div class="ni-prev full"><div class="ni-img" id="niImg"></div><div><small>COMO VAI APARECER NA LOJA</small><span id="niPrev">-</span></div>
+            <label class="upl" style="margin-left:auto"><input type="file" accept="image/*" id="niFile" hidden>${window.C2I.svg('camera')}<b>Enviar imagem</b><small>${k === 'vehicles' ? 'opcional: já busca pelo modelo' : 'PNG com fundo transparente'}</small></label></div>
           <div class="field full"><label>Colocar em um pacote agora (opcional)</label><select name="pk"><option value="">Só cadastrar, sem colocar em pacote</option>${pks.map(p => `<option value="${esc(p.id)}" ${opts.pk === p.id ? 'selected' : ''}>${esc(p.name)} · ${BRL(p.price)}</option>`).join('')}</select></div>
           ${live ? `<div class="field full"><label class="toggle"><input type="checkbox" name="test"> Testar no jogo depois de salvar</label><input name="gid" placeholder="Seu ID na cidade (/meuid)" value="${esc(gid)}" style="margin-top:8px"></div>` : ''}
           <div class="full" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm">Salvar item</button>${type ? '' : '<button type="button" class="btn ghost sm" id="niBack">Voltar</button>'}<button type="button" class="btn ghost sm" data-close>Cancelar</button></div>
@@ -1431,9 +1454,13 @@ function catalog() {
         if (k === 'commands' && code && !/\{(id|source)\}/.test(code)) w.push('Sem {id}: o comando não sabe para qual jogador vai.');
         if (k === 'vehicles' && code && code !== code.toLowerCase() && code !== code.toUpperCase()) w.push('Misturou maiúsculas e minúsculas: use igual à sua garagem.');
         $('#niWarn').textContent = w.join(' ');
+        const im = niImage || giveImg(A.type, code, null);
+        $('#niImg').innerHTML = im ? `<img src="${esc(im)}" alt="" onerror="this.parentNode.innerHTML=window.C2I.svg('${A.type === 'vehicle' ? 'car' : 'bag'}')+'<em>sem imagem</em>'">` : window.C2I.svg({ item: 'bag', vehicle: 'car', group: 'crown', command: 'star' }[A.type]);
         $('#niPrev').textContent = code ? (k === 'items' ? a.amount + 'x ' + label : k === 'groups' ? label + (a.days ? ' · ' + a.days + ' dias' : ' · permanente') : k === 'vehicles' ? 'Veículo: ' + label : label) : '-';
       };
+      let niImage = '';
       F.addEventListener('input', upd);
+      $('#niFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { e.target.closest('label').querySelector('small').textContent = 'Enviando...'; niImage = await upImage(f); e.target.closest('label').querySelector('small').textContent = f.name; upd(); } catch (err) { toast(err.message || 'Imagem inválida', 1); } };
       $$('#niF [data-dd]').forEach(b => b.onclick = () => { F.days.value = b.dataset.dd; upd(); });
       $('#niBack')?.addEventListener('click', step1);
       F.code.focus();
@@ -1441,7 +1468,7 @@ function catalog() {
         ev.preventDefault();
         const code = F.code.value.trim(); if (!code) return;
         const x = c[k].find(y => y.code === code) || (c[k].push({ code }), c[k][c[k].length - 1]);
-        x.label = F.label.value.trim() || x.label || ''; if (F.qty) x.qty = Number(F.qty.value) || 1; if (F.days) x.days = Number(F.days.value) || 0;
+        x.label = F.label.value.trim() || x.label || ''; if (niImage) x.image = niImage; if (F.qty) x.qty = Number(F.qty.value) || 1; if (F.days) x.days = Number(F.days.value) || 0;
         const btn = F.querySelector('.btn'); btn.disabled = true; btn.textContent = 'Salvando…';
         if (!(await save(true))) { btn.disabled = false; btn.textContent = 'Salvar item'; return; }
         const act = { type: A.type, value: code }; if (k === 'items') act.amount = x.qty || 1; if (k === 'groups') act.days = x.days || 0;
@@ -1461,7 +1488,13 @@ function catalog() {
     k ? step2() : step1();
   };
   const tab = $('#tab');
+  tab.onchange = async e => {
+    const f = e.target.dataset?.img; if (!f || !e.target.files[0]) return;
+    const [k, i] = f.split(':');
+    try { toast('Enviando imagem...', 'info'); c[k][+i].image = await upImage(e.target.files[0]); touch(); draw(); toast('Imagem pronta. Clique em Salvar alterações.'); } catch (err) { toast(err.message || 'Não deu pra ler essa imagem', 1); }
+  };
   tab.oninput = e => {
+    if (e.target.type === 'file') return;
     const tr = e.target.closest('tr[data-k]'); if (!tr) { if (e.target.id === 'catGid') sessionStorage.setItem('c2_tgid', e.target.value.trim()); return; }
     const f = e.target.dataset.f, x = c[tr.dataset.k][+tr.dataset.i];
     x[f] = (f === 'days' || f === 'qty') ? (e.target.value === '' ? '' : Number(e.target.value)) : e.target.value; touch();
@@ -1470,6 +1503,7 @@ function catalog() {
     const t = e.target.closest('button'); if (!t) return;
     if (t.dataset.pe) return editDelivery(t.dataset.pe);
     if (t.dataset.ct2) { catT = t.dataset.ct2; return draw(); }
+    if (t.dataset.imgx) { const [k, i] = t.dataset.imgx.split(':'); delete c[k][+i].image; touch(); return draw(); }
     if (t.dataset.cn) return newItem(t.dataset.cn);
     if (t.dataset.ca) { c[t.dataset.ca].push({ code: '', label: '' }); touch(); draw(); const ins = $$(`tr[data-k=${t.dataset.ca}] [data-f=code]`); ins.at(-1)?.focus(); }
     if (t.dataset.cr) { const [k, i] = t.dataset.cr.split(':'); c[k].splice(+i, 1); touch(); draw(); }

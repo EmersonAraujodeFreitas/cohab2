@@ -272,6 +272,24 @@ async function postWebhook(url, payload) {
   if (!r.ok) throw new Error('O Discord recusou (HTTP ' + r.status + ')');
 }
 
+
+/* o que o pacote entrega, com miniatura (para a vitrine da loja) */
+function packageGives(pk, catalog, S) {
+  const T = { item: 'items', vehicle: 'vehicles', group: 'groups', command: 'commands' }, seen = new Set(), out = [];
+  for (const a of pk.actions || []) {
+    const x = (catalog?.[T[a.type]] || []).find(c => c.code === String(a.value));
+    const name = x?.label || String(a.value);
+    const label = a.type === 'money' ? 'R$ ' + Number(a.value || 0).toLocaleString('pt-BR') + ' no banco'
+      : a.type === 'item' ? (Number(a.amount) || 1) + 'x ' + name : a.type === 'group' ? name + (Number(a.days) > 0 ? ' · ' + a.days + ' dias' : '') : a.type === 'vehicle' ? name : (x?.label || 'Bônus especial');
+    if (seen.has(label)) continue; seen.add(label);
+    let img = x?.image || '';
+    if (!img && a.type === 'vehicle') img = (S?.vehicleImageUrl ?? 'https://docs.fivem.net/vehicles/{model}.webp').replace(/\{model\}/g, String(a.value).toLowerCase());
+    if (!img && a.type === 'item' && S?.itemImageUrl) img = S.itemImageUrl.replace(/\{item\}/g, String(a.value));
+    out.push({ type: a.type, label, img });
+  }
+  return out;
+}
+
 /* ---------------------------------------------------------- rotas */
 async function handle(req, env, ctx) {
   const url = new URL(req.url), p = url.pathname, M = req.method, origin = url.origin;
@@ -289,7 +307,7 @@ async function handle(req, env, ctx) {
     return json({
       settings: { payMode: c.token ? 'pix' : 'manual', payMethods: payMethods(c), storeOpen: c.S.storeOpen !== false, framework: c.S.framework || '' },
       sections: c.site.sections || [], categories: c.site.categories || [], content: c.site.content || {},
-      packages: c.packages.filter(x => x.active !== false).map(({ actions, ...x }) => (x.stock !== '' && x.stock != null ? { ...x, stock: Math.max(0, Number(x.stock) - (sold[x.id] || 0)) } : x)),
+      packages: c.packages.filter(x => x.active !== false).map(pk => { const { actions, ...x } = pk; x.gives = packageGives(pk, c.catalog, c.S); return x.stock !== '' && x.stock != null ? { ...x, stock: Math.max(0, Number(x.stock) - (sold[x.id] || 0)) } : x; }),
       status: await status(st),
     });
   }

@@ -22,6 +22,22 @@ let cart = store.get('c2_cart', []);
 
 /* -------------------------------------------------------------- dados */
 let PREVIEW = false;
+/* o que o pacote entrega, com miniatura (para a vitrine da loja) */
+function packageGives(pk, catalog, S) {
+  const T = { item: 'items', vehicle: 'vehicles', group: 'groups', command: 'commands' }, seen = new Set(), out = [];
+  for (const a of pk.actions || []) {
+    const x = (catalog?.[T[a.type]] || []).find(c => c.code === String(a.value));
+    const name = x?.label || String(a.value);
+    const label = a.type === 'money' ? 'R$ ' + Number(a.value || 0).toLocaleString('pt-BR') + ' no banco'
+      : a.type === 'item' ? (Number(a.amount) || 1) + 'x ' + name : a.type === 'group' ? name + (Number(a.days) > 0 ? ' · ' + a.days + ' dias' : '') : a.type === 'vehicle' ? name : (x?.label || 'Bônus especial');
+    if (seen.has(label)) continue; seen.add(label);
+    let img = x?.image || '';
+    if (!img && a.type === 'vehicle') img = (S?.vehicleImageUrl ?? 'https://docs.fivem.net/vehicles/{model}.webp').replace(/\{model\}/g, String(a.value).toLowerCase());
+    if (!img && a.type === 'item' && S?.itemImageUrl) img = S.itemImageUrl.replace(/\{item\}/g, String(a.value));
+    out.push({ type: a.type, label, img });
+  }
+  return out;
+}
 async function load() {
   if (new URLSearchParams(location.search).get('preview') === '1') {
     try { const pv = JSON.parse(localStorage.getItem('c2_preview') || 'null'); if (pv) { D = pv; PREVIEW = true; DEMO = !!pv._static; } } catch {}
@@ -50,12 +66,13 @@ async function load() {
     }
     if (live) {
       API = apiUrl; D = live;
+      D.packages = (D.packages || []).map(p => p.gives ? p : { ...p, gives: packageGives((site.packages || []).find(x => x.id === p.id) || {}, site.catalog, site.settings) });
       D.settings = { ...site.settings, ...live.settings }; // textos do painel + pagamento do servidor
     } else {
       DEMO = true; D = site;
       D.status = { online: false, players: 0, maxPlayers: 0 };
       D.settings.payOffline = !!apiUrl;
-      D.packages = (D.packages || []).filter(p => p.active !== false).map(({ actions, ...p }) => p); // ocultos não aparecem
+      D.packages = (D.packages || []).filter(p => p.active !== false).map(pk => { const { actions, ...p } = pk; p.gives = packageGives(pk, site.catalog, site.settings); return p; }); // ocultos não aparecem
       document.body.classList.add('static');
     }
   }
@@ -584,6 +601,7 @@ function viewStore(app) {
             <h3>${esc(p.name)}</h3>
             <p>${esc(p.description)}</p>
             <ul>${(p.perks || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+            ${(p.gives || []).length ? `<div class="pk-gives"><small>Você recebe no jogo</small><div class="gv">${p.gives.map(g => `<span class="gv-it t-${esc(g.type)}" title="${esc(g.label)}">${g.img ? `<img src="${esc(g.img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}${ic({ money: 'money', vehicle: 'car', group: 'crown', item: 'bag', command: 'star' }[g.type] || 'bag')}<b>${esc(g.label)}</b></span>`).join('')}</div></div>` : ''}
             <div class="pk-foot">
               <div class="price">${p.oldPrice ? `<small>${BRL(p.oldPrice)}</small>` : ''}<b>${BRL(p.price).replace('R$', '<sup>R$</sup>')}</b></div>
               ${off ? `<button class="add" disabled>${p.available === false ? 'Indisponível' : 'Esgotado'}</button>` : DEMO ? `<button class="add" disabled>${ic('clock')}Em breve</button>` : `<button class="add" data-add="${esc(p.id)}">${ic('cart')}Comprar</button>`}
