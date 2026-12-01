@@ -2322,11 +2322,11 @@
    "name": "Carro Exclusivo",
    "tier": "car",
    "price": 1,
-   "oldPrice": null,
+   "oldPrice": 10,
    "badge": "",
    "image": "",
    "active": true,
-   "stock": "",
+   "stock": 10,
    "description": "Veículo exclusivo entregue na sua garagem.",
    "perks": [
     "Modelo exclusivo",
@@ -2335,7 +2335,7 @@
    "actions": [
     {
      "type": "vehicle",
-     "value": "sultanrs"
+     "value": "dc_skullbike"
     }
    ],
    "available": true,
