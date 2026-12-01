@@ -21,7 +21,14 @@
   "emblem": "assets/emblema.png",
   "framework": "creative",
   "storeUrl": "",
-  "footerUrl": "https://delmondesstore.squareweb.app/"
+  "footerUrl": "https://delmondesstore.squareweb.app/",
+  "heroImage": "",
+  "notifyDiscord": true,
+  "announceInGame": true,
+  "discordShowPlayer": true,
+  "discordShowValue": false,
+  "deliveryTitle": "",
+  "deliveryMessage": ""
  },
  "sections": [
   {
