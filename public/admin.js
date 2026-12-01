@@ -920,7 +920,7 @@ async function finance() {
       <form class="panel" id="payF"><h3>Formas de pagamento</h3>
         <label class="pay-row"><input type="checkbox" name="payPix" ${F.payPix ? 'checked' : ''}><span>${window.C2I.svg('pix')}<b>Pix no site</b><small>QR Code e copia e cola na tela do pedido. Aprova em segundos.</small></span></label>
         <label class="pay-row"><input type="checkbox" name="payCheckout" ${F.payCheckout ? 'checked' : ''}><span>${window.C2I.svg('wallet')}<b>Cartão, boleto e saldo</b><small>O jogador paga na página segura do Mercado Pago e volta pro site.</small></span></label>
-        <div class="field" style="margin-top:12px"><label>Endereço do site para voltar depois de pagar</label><input name="siteUrl" value="${esc(F.siteUrl)}" placeholder="https://emersonaraujodefreitas.github.io/cohab2/"></div>
+        <div class="field" style="margin-top:12px"><label>Endereço do site para voltar depois de pagar</label><input name="siteUrl" value="${esc(F.siteUrl)}" placeholder="https://emersonaraujodefreitas.github.io/cohab2/public/"></div>
         <details class="fin-more"><summary>Pix manual (quando o Mercado Pago não estiver conectado)</summary>
           <div class="form-grid" style="margin-top:10px"><div class="field"><label>Chave Pix</label><input name="manualPixKey" value="${esc(F.manualPixKey)}"></div><div class="field"><label>Instrução para o jogador</label><input name="manualPixInstructions" value="${esc(F.manualPixInstructions)}"></div></div></details>
         <button class="btn sm" style="margin-top:14px">Salvar formas de pagamento</button>

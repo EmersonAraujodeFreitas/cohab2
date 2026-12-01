@@ -6,7 +6,7 @@ compatibility_date = "2024-11-01"
 workers_dev = true
 
 [vars]
-SITE_URL = "https://emersonaraujodefreitas.github.io/cohab2/"
+SITE_URL = "https://emersonaraujodefreitas.github.io/cohab2/public/"
 
 # Banco de dados: criado sozinho na primeira publicação
 [[d1_databases]]

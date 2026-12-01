@@ -92,7 +92,9 @@ async function loadSite(env, priv) {
   const base = String(priv.siteUrl || env.SITE_URL || '').replace(/[#?].*$/, '').replace(/\/?$/, '/');
   if (siteCache.data && siteCache.url === base && Date.now() - siteCache.at < 60e3) return siteCache.data;
   try {
-    const r = await fetch(base + 'site.json?t=' + Math.floor(Date.now() / 60e3), { cf: { cacheTtl: 30 } });
+    const t = '?t=' + Math.floor(Date.now() / 60e3);
+    let r = await fetch(base + 'site.json' + t, { cf: { cacheTtl: 30 } });
+    if (r.status === 404) r = await fetch(base + 'public/site.json' + t, { cf: { cacheTtl: 30 } }); // site do GitHub fica em /public/
     if (!r.ok) throw new Error('HTTP ' + r.status);
     siteCache = { at: Date.now(), data: await r.json(), url: base };
   } catch (e) {

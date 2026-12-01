@@ -77,7 +77,7 @@ Daqui pra frente, sempre que o código da loja mudar no GitHub, ele republica so
 1. Aba **Financeiro** → **Entrar no servidor da loja** com usuário `admin` e a senha `ADMIN_PASSWORD`.
 2. Cole o Access Token → **Testar** (mostra o nome da sua conta do Mercado Pago) → **Salvar token**.
 3. Em **Formas de pagamento**: deixe **Pix no site** e **Cartão, boleto e saldo** como preferir.
-4. **Endereço do site para voltar depois de pagar**: `https://emersonaraujodefreitas.github.io/cohab2/` → **Salvar**.
+4. **Endereço do site para voltar depois de pagar**: `https://emersonaraujodefreitas.github.io/cohab2/public/` → **Salvar**.
 
 Não precisa cadastrar webhook no Mercado Pago: o servidor manda o endereço em cada cobrança.
 
