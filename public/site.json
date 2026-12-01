@@ -25,10 +25,11 @@
   "heroImage": "",
   "notifyDiscord": true,
   "announceInGame": true,
-  "discordShowPlayer": true,
+  "discordShowPlayer": false,
   "discordShowValue": false,
   "deliveryTitle": "",
-  "deliveryMessage": ""
+  "deliveryMessage": "",
+  "apiUrl": ""
  },
  "sections": [
   {
