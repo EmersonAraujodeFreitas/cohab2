@@ -102,7 +102,7 @@ async function ghApi(url, method, body) {
   if (url === '/api/admin/catalog') { GH.site.catalog = body; await ghSave('Itens do jogo (entregas)'); return { ok: true }; }
   if (url === '/api/admin/store') { if (body.packages) GH.site.packages = body.packages; if (body.categories) GH.site.categories = body.categories; await ghSave('Loja atualizada'); return { ok: true }; }
   if (url === '/api/admin/settings') {
-    const keys = ['serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'footerUrl', 'heroImage', 'heroStats', 'fivemCode', 'storeUrl', 'framework', 'notifyDiscord', 'announceInGame', 'discordShowPlayer', 'discordShowValue', 'deliveryTitle', 'deliveryMessage'];
+    const keys = ['serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'footerUrl', 'heroImage', 'heroStats', 'fivemCode', 'storeUrl', 'framework', 'notifyDiscord', 'announceInGame', 'discordShowPlayer', 'discordShowValue', 'deliveryTitle', 'deliveryMessage', 'apiUrl'];
     for (const k of keys) if (k in body) S()[k] = body[k];
     await ghSave('Configurações do site'); return { ok: true };
   }
@@ -288,9 +288,10 @@ function readiness() {
     [nCat > 0, 'Itens do jogo cadastrados', nCat + ' nomes técnicos na lista', 'catalog'],
     [!noDel.length, 'Todo pacote à venda tem entrega', noDel.length ? noDel.map(p => p.name).join(', ') + ' sem entrega' : 'Tudo certo', 'catalog'],
     [!broken.length, 'Cards entregam o que prometem', broken.length ? broken.length + ' pacote(s) com aviso' : 'Nenhuma promessa sem entrega', 'catalog'],
+    ...(srv ? [] : [[!!s.apiUrl, 'Compra pelo site com Mercado Pago', s.apiUrl ? 'Servidor da loja: ' + s.apiUrl : 'Informe o servidor da loja em Configurações', 'settings']]),
     [!!wh, 'Discord da cidade conectado', wh ? 'Avisos e entregas vão pro canal' : 'Cole o webhook em Configurações', 'settings'],
   ];
-  if (srv) L.push([!!s.mpConfigured, 'Pix automático (Mercado Pago)', s.mpConfigured ? 'Pagamento aprovado sozinho' : 'Hoje a staff aprova na mão', 'settings'], [!!s.publicUrl, 'Endereço público do site', s.publicUrl || 'Necessário para links e imagens no Discord', 'settings']);
+  if (srv) L.push([!!s.mpConfigured, 'Mercado Pago configurado', s.mpConfigured ? 'Pagou, aprovou e liberou sozinho' : 'Cole o Access Token em Configurações', 'settings'], [!!s.siteUrl, 'Volta pro site depois de pagar', s.siteUrl || 'Informe o endereço do site em Configurações', 'settings'], [!!s.publicUrl, 'Endereço público do site', s.publicUrl || 'Necessário para links e imagens no Discord', 'settings']);
   const ok = L.filter(x => x[0]).length, pct = Math.round(ok / L.length * 100);
   return `<div class="panel"><div class="panel-h"><div style="display:flex;align-items:center;gap:16px"><div class="ring" style="--p:${pct}"><b>${pct}%</b></div><div><h3 style="margin:0">Prontidão da cidade</h3><p class="help" style="margin:4px 0 0">${ok} de ${L.length} itens prontos para vender e entregar sozinho.</p></div></div></div>
     <div class="chk">${L.map(([v, t, d, go]) => `<div class="chk-it ${v ? 'ok' : 'no'}">${window.C2I.svg(v ? 'check' : 'alert')}<span>${esc(t)}<small>${esc(d)}</small></span>${v ? '' : `<button class="mini y" data-go="${go}">Resolver</button>`}</div>`).join('')}</div></div>`;
@@ -724,7 +725,10 @@ function settings() {
     <div class="panel"><h3>Loja e pagamento</h3><div class="form-grid">
       <label class="toggle full"><input type="checkbox" name="storeOpen" ${s.storeOpen !== false ? 'checked' : ''}> Loja aberta</label>
       ${f('storeNotice', 'Texto do topo da loja', '', 1)}
-      ${f('storeUrl', 'Link do canal de compras/ticket no Discord (o botão "Comprar no Discord" abre aqui)', 'https://discord.com/channels/ID_DO_SERVIDOR/ID_DO_CANAL', 1)}
+      ${MODE === 'github' ? `<div class="field full"><label>Servidor da loja (onde roda o pagamento do Mercado Pago e a entrega)</label><div class="keyline"><input name="apiUrl" value="${esc(s.apiUrl || '')}" placeholder="https://loja.seudominio.com.br" style="color:var(--txt);font-family:var(--body)"><button type="button" class="mini y" id="apiTest">Testar</button></div><small>O site continua aqui no GitHub e as compras passam por esse servidor (o mesmo da VPS, com o Access Token do Mercado Pago configurado lá). Vazio = loja mostra "pagamento em manutenção".</small><div id="apiOut" class="help" style="margin:6px 0 0"></div></div>`
+        : `${f('siteUrl', 'Endereço do site para o jogador voltar depois de pagar (ex.: o link do GitHub Pages)', 'https://emersonaraujodefreitas.github.io/cohab2/', 1)}
+      <label class="toggle"><input type="checkbox" name="payPix" ${s.payPix !== false ? 'checked' : ''}> Pix com QR Code no site</label>
+      <label class="toggle"><input type="checkbox" name="payCheckout" ${s.payCheckout !== false ? 'checked' : ''}> Cartão, boleto e saldo (página do Mercado Pago)</label>`}
       ${MODE === 'github' ? '' : `<div class="field full"><label>Access Token do Mercado Pago (produção) ${s.mpConfigured ? '· <span style="color:var(--ok)">configurado</span>' : ''}</label><input name="mpAccessToken" type="password" placeholder="${s.mpConfigured ? '•••••••• (deixe vazio para manter)' : 'APP_USR-...'}" autocomplete="off"><small style="color:var(--dim)">Mercado Pago → Suas integrações → Credenciais de produção. Com o token, o Pix é gerado e aprovado automaticamente.</small></div>
       ${s.mpConfigured ? `<label class="toggle full"><input type="checkbox" id="mpRemove"> Remover token (voltar ao modo manual)</label>` : ''}
       ${f('manualPixKey', 'Chave Pix (modo manual, sem token)')}${f('manualPixInstructions', 'Instrução do modo manual')}`}
@@ -745,6 +749,16 @@ function settings() {
       ${MODE === 'server' ? '<div style="margin-top:14px"><button type="button" class="btn ghost sm" id="ntTest">Enviar exemplo no Discord</button></div>' : ''}
     </div>
     <div class="dirty-bar"><span>Revise e salve. Atalho: Ctrl+S</span><button class="btn sm" type="submit">Salvar configurações</button></div></form>`;
+  $('#apiTest')?.addEventListener('click', async () => {
+    const u = $('#sf [name=apiUrl]').value.trim().replace(/\/+$/, ''), out = $('#apiOut');
+    if (!/^https:\/\//.test(u)) { out.innerHTML = '<span style="color:#ff7070">Use um endereço com https:// (o GitHub Pages bloqueia http).</span>'; return; }
+    out.textContent = 'Testando...';
+    try {
+      const j = await (await fetch(u + '/api/public', { cache: 'no-store' })).json();
+      const m = j.settings?.payMethods || [];
+      out.innerHTML = m.includes('manual') || !m.length ? '<span style="color:var(--sodium)">Servidor respondeu, mas o Mercado Pago ainda não foi configurado nele (Access Token).</span>' : `<span style="color:var(--ok)">Conectado! Pagamentos ativos: ${m.map(x => x === 'pix' ? 'Pix' : 'Cartão/boleto').join(' e ')}. ${j.packages?.length || 0} pacotes no servidor.</span>`;
+    } catch { out.innerHTML = '<span style="color:#ff7070">Não respondeu. Confira se o site está rodando na VPS com HTTPS e se o endereço está certo.</span>'; }
+  });
   const prevN = () => {
     const g = n => $(`#sf [name=${n}]`), on = n => g(n)?.checked;
     const pk = (D.packages || []).find(x => (x.actions || []).length) || { name: 'VIP Ouro', actions: [] };
@@ -791,6 +805,8 @@ function settings() {
     e.preventDefault();
     const b = Object.fromEntries(new FormData(e.target));
     b.storeOpen = !!b.storeOpen; b.heroStats = !!b.heroStats;
+    if (MODE === 'server') { b.payPix = !!b.payPix; b.payCheckout = !!b.payCheckout; }
+    if ('apiUrl' in b) b.apiUrl = b.apiUrl.trim().replace(/\/+$/, '');
     for (const k of ['notifyDiscord', 'announceInGame', 'discordShowPlayer', 'discordShowValue']) b[k] = !!b[k];
     if ('_webhook' in b) { localStorage.setItem('c2_webhook', b._webhook.trim()); delete b._webhook; }
     if (!b.mpAccessToken) delete b.mpAccessToken;

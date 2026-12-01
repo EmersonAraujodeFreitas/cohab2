@@ -15,6 +15,7 @@ const LINE_COLORS = ['#0455A1', '#00A88E', '#EE372F', '#FFD400', '#9B3894', '#CA
 
 let D = null;          // dados públicos
 let DEMO = false;      // sem backend (pré-visualização)
+let API = '';          // servidor da loja (vazio = mesmo endereço do site)
 let INDEX = [];        // índice de busca
 const read = new Set(store.get('c2_read', []));
 let cart = store.get('c2_cart', []);
@@ -35,12 +36,28 @@ async function load() {
     if (!r.ok) throw 0;
     D = await r.json();
   } catch {
-    DEMO = true; // GitHub Pages: dados vêm do site.json, editado pelo painel
+    // GitHub Pages: textos vêm do site.json; a loja (pedidos e Mercado Pago) vem do servidor configurado no painel
     const r = await fetch('site.json', { cache: 'no-store' });
-    D = await r.json();
-    D.status = { online: false, players: 0, maxPlayers: 0 };
-    D.packages = (D.packages || []).filter(p => p.active !== false).map(({ actions, ...p }) => p); // ocultos não aparecem
-    document.body.classList.add('static');
+    const site = await r.json();
+    const apiUrl = String(site.settings?.apiUrl || '').trim().replace(/\/+$/, '');
+    let live = null;
+    if (/^https?:\/\//.test(apiUrl)) {
+      try {
+        const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 7000);
+        const rr = await fetch(apiUrl + '/api/public', { cache: 'no-store', signal: ctl.signal }); clearTimeout(to);
+        if (rr.ok) live = await rr.json();
+      } catch {}
+    }
+    if (live) {
+      API = apiUrl; D = live;
+      D.settings = { ...site.settings, ...live.settings }; // textos do painel + pagamento do servidor
+    } else {
+      DEMO = true; D = site;
+      D.status = { online: false, players: 0, maxPlayers: 0 };
+      D.settings.payOffline = !!apiUrl;
+      D.packages = (D.packages || []).filter(p => p.active !== false).map(({ actions, ...p }) => p); // ocultos não aparecem
+      document.body.classList.add('static');
+    }
   }
   const s = D.settings;
   if (s.accent) document.documentElement.style.setProperty('--siren', s.accent);
@@ -212,7 +229,7 @@ function viewHome(app) {
   <section class="sect" style="padding-top:0"><div class="wrap">
     <div class="pillars">
       <div class="pillar spot reveal"><span class="num">01</span><div class="ico">${ic('book')}</div><h3>Leia antes de colar</h3><p>"Não sabia da regra" não anula punição. Busca instantânea em todas as ${total} regras com Ctrl+K.</p><a href="#/regras">Abrir regras ${ic('arrow')}</a></div>
-      <div class="pillar spot reveal"><span class="num">02</span><div class="ico">${ic('bolt')}</div><h3>${DEMO ? 'Loja VIP' : 'Entrega automática'}</h3><p>${DEMO ? 'Veja os pacotes da cidade e garanta o seu direto com a staff no Discord.' : 'Pagou no Pix, o servidor entrega na sua conta pelo ID do passaporte. Sem ticket e sem esperar staff.'}</p><a href="#/loja">Ver pacotes ${ic('arrow')}</a></div>
+      <div class="pillar spot reveal"><span class="num">02</span><div class="ico">${ic('bolt')}</div><h3>Entrega automática</h3><p>Pagou pelo Mercado Pago, no Pix ou no cartão, o servidor libera na sua conta pelo ID do passaporte. Sem ticket e sem esperar staff.</p><a href="#/loja">Ver pacotes ${ic('arrow')}</a></div>
       <div class="pillar spot reveal"><span class="num">03</span><div class="ico">${ic('headset')}</div><h3>Denúncia com prova</h3><p>Ticket no Discord com vídeo completo e áudio. Sem prova, sem análise. Staff imparcial.</p>${s.discordUrl ? `<a href="${esc(s.discordUrl)}" target="_blank" rel="noopener">Ir para o Discord ${ic('arrow')}</a>` : ''}</div>
     </div>
   </div></section>
@@ -540,13 +557,14 @@ function viewStore(app) {
   const cats = [{ id: 'all', name: 'Tudo' }, ...(D.categories || []).filter(c => D.packages.some(p => p.category === c.id))];
   app.innerHTML = `
   <section class="page-head"><div class="wrap">
-    <div class="eyebrow">${DEMO ? 'Loja oficial' : 'Loja oficial · Entrega automática'}</div>
+    <div class="eyebrow">Loja oficial · Entrega automática</div>
     <h1 class="h2">Loja da<br><span class="out">Cohab</span></h1>
     <p class="lead">${esc(s.storeNotice || '')}</p>
   </div></section>
   <div class="wrap">
     ${s.storeOpen === false ? `<div class="empty" style="margin-bottom:100px"><b>Loja fechada</b>Volte em breve.</div>` : `
-    <div class="store-trust">${(DEMO ? [['discord', 'Compra pelo Discord', 'Abra um ticket com a staff'], ['pad', 'Entregue na cidade', 'Direto no seu passaporte'], ['shieldok', 'VIP sem imunidade', 'As regras valem pra todos']] : [['pix', 'Pix na hora', 'Aprovação automática'], ['pad', 'Cai direto na conta', 'Pelo ID do seu passaporte'], ['shieldok', 'Acompanhe o pedido', 'Status em tempo real']]).map(([i, b, t]) => `<div class="trust spot"><span class="i">${ic(i)}</span><div><b>${b}</b><small>${t}</small></div></div>`).join('')}</div>
+    <div class="store-trust">${[['pix', 'Pix ou cartão', 'Pagamento pelo Mercado Pago'], ['pad', 'Liberado na hora', 'Aprovou, caiu na sua conta'], ['shieldok', 'Acompanhe o pedido', 'Status em tempo real']].map(([i, b, t]) => `<div class="trust spot"><span class="i">${ic(i)}</span><div><b>${b}</b><small>${t}</small></div></div>`).join('')}</div>
+    ${DEMO ? `<div class="pay-off">${ic('alert')}<div><b>Pagamento pelo site em manutenção</b><span>${D.settings.payOffline ? 'O servidor de pagamentos não respondeu agora. Tente de novo em alguns minutos.' : 'As compras com Mercado Pago voltam em breve.'}</span></div></div>` : ''}
     <div class="store-tabs" id="tabs">${cats.map(c => `<button data-c="${c.id}" class="${storeCat === c.id ? 'on' : ''}">${esc(c.name)}</button>`).join('')}</div>
     <div class="grid-pk" id="pkGrid"></div>`}
   </div>`;
@@ -568,7 +586,7 @@ function viewStore(app) {
             <ul>${(p.perks || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
             <div class="pk-foot">
               <div class="price">${p.oldPrice ? `<small>${BRL(p.oldPrice)}</small>` : ''}<b>${BRL(p.price).replace('R$', '<sup>R$</sup>')}</b></div>
-              ${off ? `<button class="add" disabled>${p.available === false ? 'Indisponível' : 'Esgotado'}</button>` : DEMO ? `<a class="add" href="${esc(D.settings.storeUrl || D.settings.discordUrl || '#')}" target="_blank" rel="noopener">${ic('discord')}Comprar no Discord</a>` : `<button class="add" data-add="${esc(p.id)}">${ic('cart')}Comprar</button>`}
+              ${off ? `<button class="add" disabled>${p.available === false ? 'Indisponível' : 'Esgotado'}</button>` : DEMO ? `<button class="add" disabled>${ic('clock')}Em breve</button>` : `<button class="add" data-add="${esc(p.id)}">${ic('cart')}Comprar</button>`}
             </div>
           </div>
         </div>
@@ -620,7 +638,7 @@ function drawCart() {
     <div class="sum-row"><span>Subtotal</span><span>${BRL(sub)}</span></div>
     ${disc ? `<div class="sum-row" style="color:var(--ok)"><span>Cupom ${esc(coupon.code)} (−${coupon.percent}%)</span><span>−${BRL(disc)}</span></div>` : ''}
     <div class="sum-row total"><span>Total</span><b>${BRL(total)}</b></div>
-    <button class="btn block" id="goCheckout">Finalizar com Pix</button>` : `<a class="btn ghost block" href="#/loja" data-close-drawer>Ir para a loja</a>`;
+    <button class="btn block" id="goCheckout">Finalizar compra</button>` : `<a class="btn ghost block" href="#/loja" data-close-drawer>Ir para a loja</a>`;
 }
 function openDrawer() { $('#drawer').classList.add('on'); $('#scrim').classList.add('on'); $('#drawer').setAttribute('aria-hidden', 'false'); }
 function closeDrawer() { $('#drawer').classList.remove('on'); $('#scrim').classList.remove('on'); $('#drawer').setAttribute('aria-hidden', 'true'); }
@@ -649,7 +667,8 @@ function openCheckout() {
       <label class="check"><input type="checkbox" name="accept" required> <span>Confirmo que o ID está correto, li as <a href="#/regras" style="color:var(--sodium)" data-close-modal>regras da cidade</a> e entendo que VIP não dá imunidade e que não há reembolso por punições.</span></label>
       <div class="err" id="ckErr"></div>
       <div class="sum-row total"><span>Total</span><b id="ckTotal">${BRL(total)}</b></div>
-      <button class="btn block" id="ckBtn">Gerar Pix</button>
+      ${payChoice()}
+      <button class="btn block" id="ckBtn">${payLabel()}</button>
     </form>`;
   $('#cpBtn').onclick = applyCoupon;
   $('#ckForm').onsubmit = async e => {
@@ -657,16 +676,26 @@ function openCheckout() {
     const f = Object.fromEntries(new FormData(e.target));
     f.accept = !!f.accept;
     store.set('c2_buyer', { gameId: f.gameId, name: f.name, email: f.email, discord: f.discord });
-    const btn = $('#ckBtn'); btn.disabled = true; btn.textContent = 'Gerando Pix…'; $('#ckErr').textContent = '';
+    const btn = $('#ckBtn'); btn.disabled = true; btn.textContent = f.method === 'checkout' ? 'Abrindo o Mercado Pago…' : 'Gerando Pix…'; $('#ckErr').textContent = '';
     try {
-      const body = { ...f, items: cart, coupon: coupon?.code };
-      const o = DEMO ? demoOrder(body) : await api('/api/orders', body);
+      if (DEMO) throw new Error('Pagamento pelo site em manutenção. Tente de novo em alguns minutos.');
+      const body = { ...f, items: cart, coupon: coupon?.code, returnUrl: location.origin + location.pathname };
+      const o = await api('/api/orders', body);
       saveOrderRef(o.code);
       cart = []; coupon = null; saveCart();
+      if (o.checkoutUrl) { location.href = o.checkoutUrl; return; }
       showPayment(o);
-    } catch (err) { $('#ckErr').textContent = err.message; btn.disabled = false; btn.textContent = 'Gerar Pix'; }
+    } catch (err) { $('#ckErr').textContent = err.message; btn.disabled = false; btn.textContent = payLabel(f.method); }
   };
 }
+function payMethods() { const m = D.settings.payMethods || [D.settings.payMode || 'manual']; return m.length ? m : ['manual']; }
+function payLabel(m = payMethods()[0]) { return m === 'checkout' ? 'Pagar no Mercado Pago' : m === 'pix' ? 'Gerar Pix' : 'Finalizar pedido'; }
+function payChoice() {
+  const m = payMethods();
+  if (m.length < 2) return m[0] === 'checkout' ? '<p class="pay-note">Você vai para a página segura do Mercado Pago (cartão, Pix, boleto ou saldo) e volta pra cá depois.</p>' : '';
+  return `<div class="pay-pick">${m.map((k, i) => `<label class="pay-opt"><input type="radio" name="method" value="${k}" ${i ? '' : 'checked'}><span>${k === 'pix' ? ic('pix') : ic('wallet')}<b>${k === 'pix' ? 'Pix na hora' : 'Cartão, boleto ou saldo'}</b><small>${k === 'pix' ? 'QR Code aqui no site · aprova em segundos' : 'Página segura do Mercado Pago'}</small></span></label>`).join('')}</div>`;
+}
+document.addEventListener('change', e => { if (e.target.name === 'method' && $('#ckBtn')) $('#ckBtn').textContent = payLabel(e.target.value); });
 async function applyCoupon() {
   const code = $('#cpIn').value.trim();
   if (!code) { coupon = null; drawCart(); $('#ckTotal').textContent = BRL(cartTotals().total); return; }
@@ -679,6 +708,16 @@ function showPayment(o) {
   const box = $('#checkoutBox');
   if (o.status !== 'pending') return showDelivery(o);
   const pix = o.payMode === 'pix' && o.qr;
+  if (o.payMode === 'checkout') {
+    box.innerHTML = `<div class="mh"><h3>Pagamento</h3><button class="x" data-close-modal>×</button></div>${steps(2)}
+      <div class="mb"><div class="pix"><span class="chip">Pedido <b>${esc(o.code)}</b> · ${BRL(o.total)}</span>
+        <p style="margin:0;color:var(--muted)">Termine o pagamento na página do Mercado Pago. Assim que aprovar, a entrega na cidade é automática.</p>
+        ${o.checkoutUrl ? `<a class="btn block" href="${esc(o.checkoutUrl)}">Pagar no Mercado Pago</a>` : ''}
+        <div class="chip"><i class="dot" style="width:8px;height:8px;border-radius:50%;background:var(--sodium);animation:pulse 1.4s infinite"></i> Aguardando pagamento…</div></div></div>`;
+    clearInterval(poll);
+    poll = setInterval(async () => { const u = await api('/api/orders/' + o.id).catch(() => null); if (u && u.status !== 'pending') { clearInterval(poll); showDelivery(u); } }, 4000);
+    return;
+  }
   box.innerHTML = `
     <div class="mh"><h3>Pagamento</h3><button class="x" data-close-modal>×</button></div>${steps(2)}
     <div class="mb">
@@ -770,7 +809,7 @@ function viewOrder(app, code) {
       ${o.discount ? `<div style="color:var(--ok)"><span>Cupom ${esc(o.coupon)}</span><span>−${BRL(o.discount)}</span></div>` : ''}
       <div style="border-top:1px solid var(--line2);padding-top:8px"><span>Total</span><b>${BRL(o.total)}</b></div></div>
       <div style="margin-top:18px">${timeline(o)}</div>
-      ${o.status === 'pending' ? `<button class="btn block" id="payNow">Ver Pix para pagar</button>` : ''}
+      ${o.status === 'pending' ? `<button class="btn block" id="payNow">${o.payMode === 'checkout' ? 'Pagar no Mercado Pago' : 'Ver Pix para pagar'}</button>` : ''}
     </div>`;
     $('#payNow')?.addEventListener('click', () => { $('#checkout').hidden = false; showPayment(o); });
     return ['delivered', 'cancelled'].includes(o.status);
@@ -806,7 +845,7 @@ function demoQr() {
 
 /* -------------------------------------------------------------- utilidades */
 async function api(url, body) {
-  const r = await fetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+  const r = await fetch(API + url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || 'Erro de conexão');
   return j;
@@ -865,5 +904,5 @@ $('#burger').onclick = () => document.body.classList.toggle('menu-open');
 
 load().then(() => { cart = cart.filter(c => D.packages.some(p => p.id === c.id && p.available !== false)); store.set('c2_cart', cart); drawCart(); router(); setTimeout(() => $('#boot').classList.add('off'), 350); }).catch(err => { $('#boot').classList.add('off'); $('#app').innerHTML = `<div class="wrap page-head"><div class="empty"><b>Erro ao carregar</b>${esc(err.message)}</div></div>`; });
 // atualiza status do servidor a cada minuto
-setInterval(async () => { if (DEMO) return; try { D.status = await (await fetch('/api/status')).json(); } catch {} }, 60e3);
+setInterval(async () => { if (DEMO) return; try { D.status = await (await fetch(API + '/api/status')).json(); } catch {} }, 60e3);
 })();

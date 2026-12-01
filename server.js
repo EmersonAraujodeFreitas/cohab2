@@ -134,6 +134,13 @@ const money = n => Math.round(Number(n) * 100) / 100;
 const baseUrl = req => db.settings.publicUrl?.replace(/\/$/, '') || `https://${req.headers.host}`;
 
 /* ---------------------------------------------------------- dados públicos */
+function payMethods() {
+  if (!db.settings.mpAccessToken) return ['manual'];
+  const m = [];
+  if (db.settings.payPix !== false) m.push('pix');
+  if (db.settings.payCheckout !== false) m.push('checkout');
+  return m.length ? m : ['pix'];
+}
 function publicSettings() {
   const s = db.settings;
   return {
@@ -141,7 +148,7 @@ function publicSettings() {
     connectUrl: s.connectUrl, instagramUrl: s.instagramUrl, tiktokUrl: s.tiktokUrl, youtubeUrl: s.youtubeUrl,
     announcement: s.announcement, accent: s.accent, logo: s.logo, emblem: s.emblem, storeOpen: s.storeOpen !== false,
     storeNotice: s.storeNotice, rulesUpdatedAt: s.rulesUpdatedAt, rulesUpdatedBy: s.rulesUpdatedBy,
-    footer: s.footer, footerUrl: s.footerUrl, heroImage: s.heroImage, fivemCode: s.fivemCode, storeUrl: s.storeUrl, framework: s.framework || '', payMode: s.mpAccessToken ? 'pix' : 'manual', heroStats: s.heroStats,
+    footer: s.footer, footerUrl: s.footerUrl, heroImage: s.heroImage, fivemCode: s.fivemCode, storeUrl: s.storeUrl, framework: s.framework || '', payMode: s.mpAccessToken ? 'pix' : 'manual', payMethods: payMethods(), heroStats: s.heroStats,
   };
 }
 /* -------- notificações de entrega */
@@ -223,16 +230,54 @@ async function mpCreatePix(order, req) {
   const td = j.point_of_interaction?.transaction_data || {};
   return { paymentId: String(j.id), qr: td.qr_code, qrBase64: td.qr_code_base64, ticketUrl: td.ticket_url };
 }
+/* Checkout do Mercado Pago (cartão, boleto, saldo MP, Pix): o comprador paga na página do MP e volta pro site */
+async function mpCreateCheckout(order, req, back) {
+  const r = await fetch('https://api.mercadopago.com/checkout/preferences', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + db.settings.mpAccessToken, 'Content-Type': 'application/json', 'X-Idempotency-Key': 'pref-' + order.id },
+    body: JSON.stringify({
+      items: order.discount
+        ? [{ id: order.code, title: `${db.settings.serverName} - Pedido ${order.code}`, quantity: 1, unit_price: order.total, currency_id: 'BRL' }]
+        : order.items.map(i => ({ id: i.id, title: `${db.settings.serverName} - ${i.name}`, quantity: i.qty, unit_price: i.price, currency_id: 'BRL' })),
+      external_reference: order.id,
+      statement_descriptor: String(db.settings.serverName || 'COHAB2').replace(/[^\w ]/g, '').slice(0, 13),
+      notification_url: baseUrl(req) + '/api/webhooks/mercadopago',
+      payer: { email: order.email, name: order.name || 'Jogador' },
+      back_urls: { success: back, pending: back, failure: back }, auto_return: 'approved',
+      expires: true, expiration_date_to: new Date(Date.now() + 24 * 3600e3).toISOString(),
+    }),
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.message || 'Falha ao abrir o checkout');
+  return { prefId: j.id, checkoutUrl: j.init_point };
+}
+async function mpFindPayment(order) {
+  const r = await fetch('https://api.mercadopago.com/v1/payments/search?sort=date_created&criteria=desc&external_reference=' + encodeURIComponent(order.id), {
+    headers: { Authorization: 'Bearer ' + db.settings.mpAccessToken },
+  });
+  if (!r.ok) return null;
+  const list = (await r.json()).results || [];
+  return list.find(x => x.status === 'approved') || list[0] || null;
+}
 async function mpCheck(order) {
-  if (!order.paymentId || !db.settings.mpAccessToken) return;
+  if (!db.settings.mpAccessToken) return;
+  if (!order.paymentId) {
+    const found = await mpFindPayment(order);
+    if (!found) return;
+    order.paymentId = String(found.id);
+  }
   const r = await fetch('https://api.mercadopago.com/v1/payments/' + order.paymentId, {
     headers: { Authorization: 'Bearer ' + db.settings.mpAccessToken },
   });
   if (!r.ok) return;
-  const p = await r.json();
+  let p = await r.json();
+  if (p.status !== 'approved' && order.payMode === 'checkout') { // no checkout o comprador pode tentar de novo com outro cartão
+    const best = await mpFindPayment(order);
+    if (best && best.status === 'approved') { order.paymentId = String(best.id); p = best; }
+  }
   if (p.external_reference !== order.id) return;
   if (p.status === 'approved' && order.status === 'pending') markPaid(order, 'mercadopago');
-  else if (['cancelled', 'rejected', 'expired'].includes(p.status) && order.status === 'pending') {
+  else if (['cancelled', 'expired'].includes(p.status) && order.status === 'pending' && order.payMode !== 'checkout') {
     order.status = 'cancelled'; order.history.push({ at: Date.now(), msg: 'Pagamento ' + p.status });
   }
   saveDb();
@@ -277,6 +322,14 @@ async function route(req, res) {
   const M = req.method;
 
   if (!p.startsWith('/api/')) return serveStatic(req, res, p);
+  // rotas públicas liberadas para o site no GitHub Pages (ou outro domínio) usar este servidor como loja
+  if (/^\/api\/(public|status|coupon|orders)(\/|$)/.test(p)) {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Max-Age', '86400');
+    if (M === 'OPTIONS') { res.writeHead(204); return res.end(); }
+  }
   if (!rateLimit('all:' + ip(req), 600, 60e3)) return send(res, 429, { error: 'Muitas requisições' });
 
   /* -------- público */
@@ -333,9 +386,15 @@ async function route(req, res) {
       name: clean(b.name, 60), discord: clean(b.discord, 60),
       items, subtotal, discount, coupon, total, history: [{ at: Date.now(), msg: 'Pedido criado' }],
     };
-    if (db.settings.mpAccessToken) {
+    const methods = payMethods();
+    const method = methods.includes(b.method) ? b.method : methods[0];
+    if (method === 'pix') {
       try { Object.assign(order, await mpCreatePix(order, req)); order.payMode = 'pix'; }
       catch (e) { return send(res, 502, { error: 'Não foi possível gerar o Pix agora: ' + e.message }); }
+    } else if (method === 'checkout') {
+      const site = /^https?:\/\/[\w.-]+(:\d+)?(\/[\w./-]*)?$/.test(String(b.returnUrl || '')) ? String(b.returnUrl).replace(/[#?].*$/, '') : (db.settings.siteUrl || baseUrl(req) + '/');
+      try { Object.assign(order, await mpCreateCheckout(order, req, site.replace(/\/?$/, '/') + '#/pedido/' + order.code)); order.payMode = 'checkout'; }
+      catch (e) { return send(res, 502, { error: 'Não foi possível abrir o Mercado Pago agora: ' + e.message }); }
     } else order.payMode = 'manual';
     db.orders.unshift(order); saveDb();
     return send(res, 201, orderView(order));
@@ -352,7 +411,15 @@ async function route(req, res) {
   if (p === '/api/webhooks/mercadopago') {
     const b = await readBody(req).catch(() => ({}));
     const pid = String(b?.data?.id || url.searchParams.get('data.id') || url.searchParams.get('id') || '');
-    const o = db.orders.find(o => o.paymentId && o.paymentId === pid);
+    let o = db.orders.find(o => o.paymentId && o.paymentId === pid);
+    if (!o && pid && /^\d+$/.test(pid) && db.settings.mpAccessToken) { // pagamento do checkout: descobre o pedido pela referência
+      try {
+        const r = await fetch('https://api.mercadopago.com/v1/payments/' + pid, { headers: { Authorization: 'Bearer ' + db.settings.mpAccessToken } });
+        const pay = r.ok ? await r.json() : null;
+        o = pay && db.orders.find(x => x.id === pay.external_reference);
+        if (o && (!o.paymentId || pay.status === 'approved')) o.paymentId = pid;
+      } catch {}
+    }
     if (o) await mpCheck(o).catch(() => {}); // sempre confirma direto na API do MP
     return send(res, 200, { ok: true });
   }
@@ -432,7 +499,7 @@ async function route(req, res) {
     if (M === 'PUT' && p === '/api/admin/settings') {
       const b = await readBody(req);
       snapshot('Configurações', who);
-      const allowed = ['discordWebhook', 'serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'publicUrl', 'manualPixKey', 'manualPixInstructions', 'heroStats', 'fivemCode', 'storeUrl', 'framework', 'footerUrl', 'heroImage', 'deliveryWebhook', 'notifyDiscord', 'announceInGame', 'discordShowPlayer', 'discordShowValue', 'deliveryTitle', 'deliveryMessage'];
+      const allowed = ['discordWebhook', 'serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'publicUrl', 'manualPixKey', 'manualPixInstructions', 'heroStats', 'fivemCode', 'storeUrl', 'framework', 'footerUrl', 'heroImage', 'deliveryWebhook', 'notifyDiscord', 'announceInGame', 'discordShowPlayer', 'discordShowValue', 'deliveryTitle', 'deliveryMessage', 'payPix', 'payCheckout', 'siteUrl'];
       for (const k of allowed) if (k in b) db.settings[k] = b[k];
       if (b.mpAccessToken) db.settings.mpAccessToken = String(b.mpAccessToken).trim();
       if (b.mpAccessToken === null) db.settings.mpAccessToken = '';
@@ -578,7 +645,7 @@ function orderView(o) {
   return {
     id: o.id, code: o.code, status: o.status, createdAt: o.createdAt, paidAt: o.paidAt,
     gameId: o.gameId, items: o.items, subtotal: o.subtotal, discount: o.discount, total: o.total, coupon: o.coupon,
-    payMode: o.payMode, qr: o.status === 'pending' ? o.qr : undefined, qrBase64: o.status === 'pending' ? o.qrBase64 : undefined,
+    payMode: o.payMode, checkoutUrl: o.status === 'pending' ? o.checkoutUrl : undefined, qr: o.status === 'pending' ? o.qr : undefined, qrBase64: o.status === 'pending' ? o.qrBase64 : undefined,
     manualPixKey: o.payMode === 'manual' ? db.settings.manualPixKey : undefined,
     manualPixInstructions: o.payMode === 'manual' ? db.settings.manualPixInstructions : undefined,
     delivery: o.delivery ? { status: o.delivery.status, at: o.delivery.at } : null,

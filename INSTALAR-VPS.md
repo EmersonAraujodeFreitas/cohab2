@@ -26,15 +26,18 @@ sudo bash instalar.sh loja.seudominio.com.br
 
 ## 2. Configurar no painel (`/admin`)
 1. **Integração FiveM → Base do servidor**: escolha a sua base. Enquanto não escolher, as entregas ficam pausadas.
-2. **Configurações**: confira textos, links e cole o Access Token do Mercado Pago (Pix automático). Sem token, a staff aprova os pedidos na mão em **Pedidos**.
-3. **Integração FiveM**: copie a **chave da API**.
-4. **Configurações → Link do canal de compras**: cole o link do canal de ticket/loja do Discord (clique com o botão direito no canal → Copiar link). Sem ele, o botão abre o convite, que cai no canal padrão (ex.: rules).
+2. **Configurações → Loja e pagamento**: cole o **Access Token de produção do Mercado Pago** (Mercado Pago → Suas integrações → Credenciais de produção). Escolha as formas de pagamento: **Pix com QR Code no site** e/ou **Cartão, boleto e saldo** (página segura do Mercado Pago). Pagou e aprovou, o pedido vira Pago e a entrega cai sozinha.
+3. **Configurações → Endereço do site para voltar depois de pagar**: o link do site (ex.: `https://emersonaraujodefreitas.github.io/cohab2/`).
+4. **Integração FiveM**: copie a **chave da API**.
 5. **Loja e pacotes**: em cada pacote, abra **Editar → Entrega automática** e coloque o que ele entrega:
    - Dinheiro (banco): valor, ex. `500000`
    - Item: nome do item igual ao da sua base + quantidade
    - Veículo: nome de spawn do carro
    - Grupo / VIP: nome da permissão da Creative (ex. `Ouro`) + dias
    - Comando: qualquer comando de console, `{id}` vira o passaporte
+
+### Site no GitHub Pages + loja na VPS
+O site pode continuar no GitHub Pages. No painel do GitHub, em **Configurações → Servidor da loja**, coloque o endereço HTTPS da VPS (ex.: `https://loja.seudominio.com.br`) e clique em **Testar**. A loja do site passa a criar os pedidos e cobrar pelo Mercado Pago nesse servidor. Se a VPS cair, a loja mostra "pagamento em manutenção" e nada é cobrado.
 
 ## 3. Instalar no servidor FiveM
 1. Copie a pasta `fivem/cohab2_loja` para `resources/`.
