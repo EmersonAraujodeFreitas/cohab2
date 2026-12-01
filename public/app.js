@@ -180,7 +180,7 @@ function viewHome(app) {
       <span class="kicker" data-live><i class="dot ${st.online ? 'live' : ''}"></i>${st.online ? `${st.players}/${st.maxPlayers || '?'} jogando agora` : esc(s.tagline)}</span>
       <p class="hero-sub">${esc(s.subtitle)}</p>
       <div class="hero-cta">
-        <a class="btn" href="#/regras">Ler o código da quebrada</a>
+        <a class="btn" href="#/regras">Ler regras</a>
         ${s.connectUrl ? `<a class="btn red" href="${esc(connectHref(s.connectUrl))}">Entrar na cidade</a>` : ''}
         <a class="btn ghost" href="#/loja">Loja VIP</a>
       </div>
