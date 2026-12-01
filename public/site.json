@@ -2336,6 +2336,10 @@
     {
      "type": "vehicle",
      "value": "SULTAN"
+    },
+    {
+     "type": "vehicle",
+     "value": "sultanrs"
     }
    ],
    "available": true,
