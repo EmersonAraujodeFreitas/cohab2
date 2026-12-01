@@ -11,7 +11,7 @@
   "announcement": "Leitura obrigatória: não saber a regra não livra ninguém da punição.",
   "accent": "#ff2a2a",
   "logo": "assets/logo-cohab2.png",
-  "storeOpen": false,
+  "storeOpen": true,
   "storeNotice": "Compras são contribuições voluntárias para manter o servidor. VIP não dá imunidade às regras.",
   "rulesUpdatedAt": 1786583520000,
   "rulesUpdatedBy": "Emerson Analista",
@@ -30,7 +30,9 @@
   "deliveryTitle": "",
   "deliveryMessage": "",
   "apiUrl": "https://cohab2.skylleres12.workers.dev",
-  "notifyPaid": true
+  "notifyPaid": true,
+  "vehicleImageUrl": "https://docs.fivem.net/vehicles/{model}.webp",
+  "itemImageUrl": ""
  },
  "sections": [
   {
