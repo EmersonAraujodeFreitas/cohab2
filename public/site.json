@@ -2474,14 +2474,9 @@
   ],
   "vehicles": [
    {
-    "code": "sultanrs",
-    "label": "Sultan RS",
-    "note": ""
-   },
-   {
     "code": "SULTAN",
-    "label": "",
-    "note": "veio do pacote Carro Exclusivo"
+    "label": "Sultan",
+    "note": ""
    },
    {
     "code": "bati",
