@@ -80,6 +80,49 @@ local function idFor(raw)
   return tostring(raw)
 end
 
+
+-- placa no padrão Mercosul (ABC1D23), sem repetir nenhuma que já exista na tabela
+local function mercosulPlate()
+  local L, p = 'ABCDEFGHJKLMNPQRSTUVWXYZ', ''
+  local function l() local n = math.random(1, #L) return L:sub(n, n) end
+  return l() .. l() .. l() .. math.random(0, 9) .. l() .. math.random(0, 9) .. math.random(0, 9)
+end
+local function q(query, params, kind)
+  if GetResourceState('oxmysql') ~= 'started' then return nil, 'oxmysql não iniciado' end
+  local ok, res = pcall(function() return exports.oxmysql[kind or 'scalar_async'](exports.oxmysql, query, params) end)
+  if not ok then return nil, tostring(res) end
+  return res
+end
+-- Creative: grava a linha completa na tabela de veículos (colunas em Config.Creative.vehicleColumns)
+local function creativeVehicle(passport, model)
+  local C = Config.Creative
+  local tbl = C.vehicleTable or 'vehicles'
+  local colP, colV, colPlate = C.colPassport or 'Passport', C.colVehicle or 'Vehicle', C.colPlate or 'Plate'
+  if C.vehicleUppercase then model = string.upper(model) end
+  -- já tem esse carro? não duplica (a garagem da Creative costuma aceitar 1 de cada modelo)
+  local has = q(('SELECT COUNT(*) FROM `%s` WHERE `%s` = ? AND `%s` = ?'):format(tbl, colP, colV), { passport, model })
+  if has and tonumber(has) > 0 then return false, 'o jogador já tem o veículo ' .. model end
+  local plate
+  local okGen, gen = pcall(function() return vRP.GeneratePlate and vRP.GeneratePlate() end)
+  if okGen and type(gen) == 'string' and gen ~= '' then plate = gen end
+  for _ = 1, 20 do
+    if plate then
+      local used = q(('SELECT COUNT(*) FROM `%s` WHERE `%s` = ?'):format(tbl, colPlate), { plate })
+      if not used or tonumber(used) == 0 then break end
+    end
+    plate = mercosulPlate()
+  end
+  local cols, marks, vals = {}, {}, {}
+  for col, v in pairs(C.vehicleColumns or {}) do
+    if v == '{passport}' then v = passport elseif v == '{model}' then v = model elseif v == '{plate}' then v = plate elseif v == '{time}' then v = os.time() end
+    cols[#cols + 1] = '`' .. col .. '`'; marks[#marks + 1] = '?'; vals[#vals + 1] = v
+  end
+  local res, err = q(('INSERT INTO `%s` (%s) VALUES (%s)'):format(tbl, table.concat(cols, ', '), table.concat(marks, ', ')), vals, 'insert_async')
+  if res == nil then return false, 'erro ao gravar o veículo: ' .. tostring(err) end
+  log(('Veículo %s (placa %s) gravado para o passaporte %s'):format(model, plate, tostring(passport)))
+  return true
+end
+
 -- ------------------------------------------------------------ funções de cada base
 local F = {}
 
@@ -89,12 +132,7 @@ F.creative = {
   money     = function(id, src, v) vRP.GiveBank(id, v) return true end,
   item      = function(id, src, item, n) vRP.GenerateItem(id, item, n, true) return true end,
   vehicle   = function(id, src, model)
-    local C = Config.Creative
-    local okPlate, gen = pcall(function() return vRP.GeneratePlate() end)
-    local plate = (okPlate and gen) or randomPlate()
-    local ok = pcall(function() vRP.Query(C.vehicleQuery, { Passport = id, vehicle = model, plate = plate, work = 'false', tax = os.time() }) end)
-    if ok then return true end
-    return sql(C.vehicleSql, { id, model, plate, 'false', os.time() })
+    return creativeVehicle(id, model)
   end,
   group     = function(id, src, g) vRP.SetPermission(id, g, Config.Creative.groupLevel or 1) return true end,
   ungroup   = function(id, g) vRP.RemovePermission(id, g) return true end,

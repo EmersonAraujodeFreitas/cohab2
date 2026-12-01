@@ -32,9 +32,19 @@ Config.TempoNaTela       = 10
 ------------------------------------------------------------------------
 Config.Creative = {
   groupLevel   = 1, -- nível da permissão dada nos VIPs: vRP.SetPermission(Passaporte, Grupo, Nivel)
-  -- Carro: tenta a query pronta da base; se não existir, usa o SQL (oxmysql)
-  vehicleQuery = 'vehicles/addVehicles',
-  vehicleSql   = 'INSERT IGNORE INTO vehicles (Passport, vehicle, plate, work, tax) VALUES (?, ?, ?, ?, ?)',
+  -- Carro: a linha completa gravada na tabela de veículos da Creative.
+  -- Nomes das colunas iguais aos da sua tabela. Ajuste os valores se quiser
+  -- (ex.: Fuel 100 = tanque cheio, Engine/Body/Health 1000 = carro novo).
+  vehicleTable     = 'vehicles',
+  colPassport      = 'Passport', colVehicle = 'Vehicle', colPlate = 'Plate',
+  vehicleUppercase = false, -- true se na sua tabela o modelo fica em MAIÚSCULAS (ex.: SULTAN)
+  vehicleColumns   = {
+    Passport = '{passport}', Vehicle = '{model}', Plate = '{plate}', Tax = '{time}',
+    Weight = 0, Save = 1, Rental = 0, Arrest = 0, Block = 0,
+    Engine = 1000, Body = 1000, Health = 1000, Fuel = 100,
+    Nitro = 0, Work = 0, Seatbelt = 0, Drift = 0,
+    -- Doors, Windows e Tyres ficam vazios (NULL), igual a um carro novo
+  },
   -- Aviso na tela. A ordem muda entre versões:
   --   v5: TriggerClientEvent('Notify', src, 'verde', msg, 10000)
   --   v6: TriggerClientEvent('Notify', src, 'Loja', msg, 'verde', 10000)
