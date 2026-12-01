@@ -132,8 +132,9 @@ async function api(url, method = 'GET', body) {
   if (MODE === 'github' && remote() && REMOTE_RE.test(url)) return rapi(url, method, body);
   if (MODE === 'github' && remote() && url === '/api/admin/settings' && body && ('regenFivemKey' in body || 'deliveryWebhook' in body)) {
     const { regenFivemKey, deliveryWebhook, discordWebhook, ...rest } = body;
-    const r = await rapi(url, 'PUT', { ...(regenFivemKey ? { regenFivemKey } : {}), ...('deliveryWebhook' in body ? { deliveryWebhook, discordWebhook: discordWebhook ?? D.remote?.discordWebhook ?? '' } : {}) });
-    if (Object.keys(rest).length) await ghApi(url, method, rest);
+    const { clear, ...rest2 } = rest;
+    const r = await rapi(url, 'PUT', { ...(regenFivemKey ? { regenFivemKey } : {}), ...('deliveryWebhook' in body ? { deliveryWebhook, discordWebhook: discordWebhook ?? D.remote?.discordWebhook ?? '', clear } : {}) });
+    if (Object.keys(rest2).length) await ghApi(url, method, rest2);
     return r;
   }
   if (MODE === 'github' && remote() && url === '/api/admin/store' && Array.isArray(body?.coupons)) await rapi(url, 'PUT', { coupons: body.coupons });
@@ -298,6 +299,13 @@ function dashGh() {
     <div class="panel"><h3>Atalhos</h3><div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn sm" data-go="rules">Editar regras</button><button class="btn ghost sm" data-go="store">Editar loja</button><button class="btn ghost sm" data-go="settings">Textos, logo e links</button><button class="btn ghost sm" data-go="fivem">Integração FiveM</button><a class="btn ghost sm" href="./" target="_blank">Abrir o site</a></div></div>
     <div class="panel"><h3>Como funciona aqui</h3><p class="help" style="margin:0">Tudo que você publica neste painel é salvo no repositório <b>${esc(GH.repo)}</b> e o GitHub Pages atualiza o site em cerca de 1 minuto. Vendas pelo site com Pix e entrega automática precisam do servidor do site rodando. Enquanto isso, a loja manda o jogador comprar pelo Discord.</p></div>`;
+}
+function whStatus() {
+  if (MODE === 'github' && !remote()) return `<div class="wh-st bad full">${window.C2I.svg('alert')}<span><b>O servidor da loja não está conectado neste navegador.</b> Os avisos de compra no Discord saem do servidor da loja: entre em <a data-go="finance">Financeiro</a> com o usuário do servidor, volte aqui, cole o webhook e salve.</span></div>`;
+  const R = MODE === 'github' ? (D.remote || {}) : D.settings, hook = R.discordWebhook || R.deliveryWebhook, ln = R.lastNotify;
+  return `<div class="wh-st ${hook ? (ln && !ln.ok ? 'warn' : 'ok') : 'bad'} full">${window.C2I.svg(hook ? (ln && !ln.ok ? 'alert' : 'check') : 'alert')}<span>${hook ? `<b>Webhook gravado no servidor da loja</b> (termina em …${esc(hook.slice(-6))}).` : '<b>Nenhum webhook gravado no servidor da loja:</b> as compras NÃO são avisadas no Discord.'}
+    ${ln ? `<br>Último aviso (${dt(ln.at)}, ${esc(ln.what)}): ${ln.ok ? '<b style="color:var(--ok)">enviado</b>' : `<b style="color:#ff7070">falhou</b>: ${esc(ln.msg)}`}` : ''}</span>
+    ${hook ? '<button type="button" class="mini y" id="whPaidTest">Enviar aviso de compra de teste</button>' : ''}</div>`;
 }
 function readiness() {
   const s = { ...D.settings, ...(D.remote || {}) }, st = D.status || {}, srv = MODE === 'server' || !!remote();
@@ -560,9 +568,9 @@ function bindOrderActions() {
 async function orderAct(b) {
   {
     const [id, act] = b.dataset.oa.split(':');
-    const msg = { approve: 'Aprovar este pagamento manualmente? A entrega será enviada ao servidor.', cancel: 'Cancelar este pedido?', redeliver: 'Enviar a entrega de novo para o servidor? (o jogador recebe tudo outra vez)', delivered: 'Marcar como entregue sem passar pelo servidor?' }[act];
+    const msg = { notify: 'Enviar de novo o aviso deste pedido no Discord?', approve: 'Aprovar este pagamento manualmente? A entrega será enviada ao servidor.', cancel: 'Cancelar este pedido?', redeliver: 'Enviar a entrega de novo para o servidor? (o jogador recebe tudo outra vez)', delivered: 'Marcar como entregue sem passar pelo servidor?' }[act];
     if (!confirm(msg)) return;
-    try { await api(`/api/admin/orders/${id}/${act}`, 'POST'); closeModal(); await reload(); render(); toast('Pedido atualizado'); } catch (err) { toast(err.message, 1); }
+    try { await api(`/api/admin/orders/${id}/${act}`, 'POST'); closeModal(); await reload(); render(); toast(act === 'notify' ? 'Aviso enviado no Discord' : 'Pedido atualizado'); } catch (err) { toast(err.message, 1); }
   }
 }
 document.addEventListener('click', e => { const b = e.target.closest('#modBox [data-oa]'); if (b) orderAct(b); });
@@ -605,6 +613,7 @@ function orderDetail(o) {
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         ${o.status === 'pending' && can('orders') ? `<button class="btn sm" data-oa="${o.id}:approve">Aprovar pagamento</button><button class="btn ghost sm" data-oa="${o.id}:cancel">Cancelar</button>` : ''}
         ${['paid', 'delivered'].includes(o.status) && can('orders') ? `<button class="btn ghost sm" data-oa="${o.id}:redeliver">Reenviar para o jogo</button>` : ''}
+        ${['paid', 'delivered'].includes(o.status) && (MODE === 'server' || remote()) && can('orders') ? `<button class="btn ghost sm" type="button" data-oa="${o.id}:notify">Reenviar aviso no Discord</button>` : ''}
         <button class="btn ghost sm" type="button" onclick="navigator.clipboard.writeText('${esc(o.code)}')">Copiar código</button>
       </div>
     </div>`);
@@ -762,7 +771,8 @@ function settings() {
     </div></div>
     <div class="panel" id="sLinks"><h3>Links e redes</h3><div class="form-grid">
       ${f('connectUrl', 'Endereço de conexão (cfx.re/join/xxxx ou IP:porta)', 'cfx.re/join/abc123')}${f('discordUrl', 'Discord', 'https://discord.gg/...')}
-      <div class="field full"><label>Webhook do Discord (avisos e compras) ${MODE === 'github' ? (remote() ? '· vai também para o servidor da loja' : '· fica salvo só neste navegador até conectar o servidor da loja') : ''}</label><input name="${MODE === 'github' ? '_webhook' : 'discordWebhook'}" value="${esc(MODE === 'github' ? (localStorage.getItem('c2_webhook') || '') : (s.discordWebhook || ''))}" placeholder="https://discord.com/api/webhooks/..." autocomplete="off"><small style="color:var(--dim)">No Discord: Configurações do canal → Integrações → Webhooks → Novo webhook → Copiar URL. <a href="#" id="whTest" style="color:var(--sodium)">Testar</a></small></div>
+      ${whStatus()}
+      <div class="field full"><label>Webhook do Discord (avisos e compras) ${MODE === 'github' ? (remote() ? '· vai também para o servidor da loja' : '· fica salvo só neste navegador até conectar o servidor da loja') : ''}</label><input name="${MODE === 'github' ? '_webhook' : 'discordWebhook'}" value="${esc(MODE === 'github' ? (remote() ? (D.remote?.discordWebhook || localStorage.getItem('c2_webhook') || '') : (localStorage.getItem('c2_webhook') || '')) : (s.discordWebhook || ''))}" placeholder="https://discord.com/api/webhooks/..." autocomplete="off"><small style="color:var(--dim)">No Discord: Configurações do canal → Integrações → Webhooks → Novo webhook → Copiar URL. <a href="#" id="whTest" style="color:var(--sodium)">Testar</a></small></div>
       ${f('instagramUrl', 'Instagram')}${f('tiktokUrl', 'TikTok')}${f('youtubeUrl', 'YouTube')}${MODE === 'github' ? f('fivemCode', 'Código do servidor FiveM (cfx.re/join/...)', 'abc123') : f('publicUrl', 'Endereço público do site', 'https://seusite.com')}
     </div></div>
     <div class="panel" id="sStore"><h3>Loja</h3><div class="form-grid">
@@ -803,6 +813,9 @@ function settings() {
       const m = j.settings?.payMethods || [];
       out.innerHTML = m.includes('manual') || !m.length ? '<span style="color:var(--sodium)">Servidor respondeu, mas o Mercado Pago ainda não foi configurado nele (Access Token).</span>' : `<span style="color:var(--ok)">Conectado! Pagamentos ativos: ${m.map(x => x === 'pix' ? 'Pix' : 'Cartão/boleto').join(' e ')}. ${j.packages?.length || 0} pacotes no servidor.</span>`;
     } catch { out.innerHTML = '<span style="color:#ff7070">Não respondeu. Confira o endereço (ex.: https://cohab2.SEU-NOME.workers.dev) e se a publicação na Cloudflare terminou.</span>'; }
+  });
+  $('#whPaidTest')?.addEventListener('click', async () => {
+    try { await api('/api/admin/test-notify', 'POST', { kind: 'paid', settings: {} }); toast('Aviso de compra de teste enviado. Confira o canal.'); await reload(); settings(); } catch (err) { toast(err.message, 1); }
   });
   const prevN = () => {
     const g = n => $(`#sf [name=${n}]`), on = n => g(n)?.checked;
@@ -860,7 +873,17 @@ function settings() {
     b.storeOpen = !!b.storeOpen; b.heroStats = !!b.heroStats;
     if ('apiUrl' in b) b.apiUrl = b.apiUrl.trim().replace(/\/+$/, '');
     for (const k of ['notifyDiscord', 'notifyPaid', 'announceInGame', 'discordShowPlayer', 'discordShowValue']) b[k] = !!b[k];
-    if ('_webhook' in b) { localStorage.setItem('c2_webhook', b._webhook.trim()); if (remote()) { b.discordWebhook = b._webhook.trim(); b.deliveryWebhook ??= D.remote?.deliveryWebhook || ''; } delete b._webhook; }
+    if ('_webhook' in b) {
+      const v = b._webhook.trim(); localStorage.setItem('c2_webhook', v);
+      if (remote()) {
+        b.discordWebhook = v; b.deliveryWebhook ??= D.remote?.deliveryWebhook || '';
+        const clear = [];
+        if (!v && D.remote?.discordWebhook) { if (confirm('O campo do webhook está vazio. Quer APAGAR o webhook gravado no servidor da loja? (as compras deixam de ser avisadas)')) clear.push('discordWebhook'); }
+        if (!b.deliveryWebhook && D.remote?.deliveryWebhook && confirm('Apagar também o webhook do canal de entregas?')) clear.push('deliveryWebhook');
+        if (clear.length) b.clear = clear;
+      } else if (v) toast('Webhook salvo só neste navegador: conecte o servidor da loja (Financeiro) para os avisos de compra funcionarem.', 1);
+      delete b._webhook;
+    }
     if (b.fivemCode) b.fivemCode = b.fivemCode.replace(/^.*cfx\.re\/join\//, '').trim();
     try { await api('/api/admin/settings', 'PUT', b); await reload(); settings(); toast('Configurações salvas'); } catch (err) { toast(err.message, 1); }
   };

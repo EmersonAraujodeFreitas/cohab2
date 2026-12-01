@@ -493,3 +493,11 @@ button.thumb{padding:0}
 .rv-box.fail .rv-fail{display:block}
 .rv-box.light.fail .rv-fail{color:#333}
 .rv-box img{width:100%;height:100%;max-width:none;max-height:none;padding:14px;box-sizing:border-box;object-fit:contain}
+
+.wh-st{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:12px;font-size:13.5px;line-height:1.5}
+.wh-st>.ic{width:20px;height:20px;flex:none}
+.wh-st span{flex:1;min-width:220px}
+.wh-st a{color:var(--sodium);cursor:pointer;font-weight:700}
+.wh-st.ok{background:#27d17f10;border:1px solid #27d17f44}.wh-st.ok>.ic{color:var(--ok)}
+.wh-st.warn{background:#ffae2b10;border:1px solid #ffae2b55}.wh-st.warn>.ic{color:var(--sodium)}
+.wh-st.bad{background:#ff4d4d10;border:1px solid #ff4d4d55}.wh-st.bad>.ic{color:#ff7070}

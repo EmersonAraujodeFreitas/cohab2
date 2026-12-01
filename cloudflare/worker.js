@@ -157,7 +157,10 @@ async function markPaid(c, o, by) {
   if (o.coupon) { const cs = await c.st.get('coupons', []); const cp = cs.find(x => x.code === o.coupon); if (cp) { cp.uses = (cp.uses || 0) + 1; await c.st.put('coupons', cs); } }
   const sold = await c.st.get('sold', {}); for (const it of o.items) sold[it.id] = (sold[it.id] || 0) + it.qty; await c.st.put('sold', sold);
   const hook = c.priv.discordWebhook || c.priv.deliveryWebhook;
-  if (o.payMode !== 'teste' && hook && c.S.notifyPaid !== false && c.ctx) c.ctx.waitUntil(postWebhook(hook, paidEmbed(c, o)).catch(e => console.log('discord compra', e.message)));
+  if (o.payMode !== 'teste' && c.S.notifyPaid !== false && c.ctx) {
+    if (!hook) c.ctx.waitUntil(c.st.put('lastNotify', { at: Date.now(), ok: false, what: 'compra ' + o.code, msg: 'Nenhum webhook do Discord gravado no servidor da loja' }));
+    else c.ctx.waitUntil(postWebhook(hook, paidEmbed(c, o), c.st, 'compra ' + o.code).catch(e => console.log('discord compra', e.message)));
+  }
 }
 function paidEmbed(c, o) {
   const S = c.S, base = S.siteUrl.replace(/\/$/, ''), city = S.serverName || 'COHAB 2', icon = base + '/assets/emblema.png';
@@ -266,10 +269,14 @@ function deliveryEmbed(c, o, S = c.S) {
     }],
   };
 }
-async function postWebhook(url, payload) {
-  if (!/^https:\/\/(\w+\.)?discord(app)?\.com\/api\/webhooks\//.test(url || '')) throw new Error('Webhook do Discord inválido');
-  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-  if (!r.ok) throw new Error('O Discord recusou (HTTP ' + r.status + ')');
+async function postWebhook(url, payload, st, what) {
+  const log = async (ok, msg) => { if (st) await st.put('lastNotify', { at: Date.now(), ok, what: what || 'aviso', msg }).catch(() => {}); };
+  try {
+    if (!/^https:\/\/(\w+\.)?discord(app)?\.com\/api\/webhooks\//.test(url || '')) throw new Error('Webhook do Discord inválido');
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    if (!r.ok) { const t = (await r.text().catch(() => '')).slice(0, 300); throw new Error('O Discord recusou (HTTP ' + r.status + ')' + (t ? ': ' + t : '')); }
+    await log(true, 'Enviado');
+  } catch (e) { await log(false, e.message); throw e; }
 }
 
 
@@ -404,7 +411,7 @@ async function handle(req, env, ctx) {
         if (b.player) o.delivery.player = clean(b.player, 60);
         o.history.push({ at: Date.now(), msg: 'Entregue na conta ID ' + o.gameId + (o.delivery.player ? ' (' + o.delivery.player + ')' : '') });
         const hook = c.priv.deliveryWebhook || c.priv.discordWebhook;
-        if (first && hook && c.S.notifyDiscord !== false) ctx.waitUntil(postWebhook(hook, deliveryEmbed(c, o)).catch(e => console.log('discord', e.message)));
+        if (first && hook && c.S.notifyDiscord !== false) ctx.waitUntil(postWebhook(hook, deliveryEmbed(c, o), st, 'entrega ' + o.code).catch(e => console.log('discord', e.message)));
       } else if (b.status === 'waiting') {
         if (o.delivery.status !== 'waiting') o.history.push({ at: Date.now(), msg: 'Aguardando o jogador entrar na cidade' });
         o.delivery.status = 'waiting';
@@ -450,7 +457,7 @@ async function handle(req, env, ctx) {
     const orders = (await st.orders(500)).map(({ qrBase64, qr, ...o }) => moneyOk ? o : { ...o, total: undefined, subtotal: undefined, discount: undefined, items: o.items.map(({ price, ...i }) => i) });
     const s = { mpConfigured: !!c.token, workerUrl: origin, siteUrl: c.S.siteUrl };
     if (can('fivem')) s.fivemApiKey = c.priv.fivemApiKey;
-    if (can('settings')) { s.discordWebhook = c.priv.discordWebhook || ''; s.deliveryWebhook = c.priv.deliveryWebhook || ''; }
+    if (can('settings')) { s.discordWebhook = c.priv.discordWebhook || ''; s.deliveryWebhook = c.priv.deliveryWebhook || ''; s.lastNotify = await st.get('lastNotify', null); }
     return json({
       me: { user: me.user, name: me.name, role: me.role }, perms: ROLE_PERMS[me.role] || ROLE_PERMS.staff, settings: s,
       orders, coupons: can('store') ? await st.get('coupons', []) : [],
@@ -460,7 +467,12 @@ async function handle(req, env, ctx) {
   }
   if (M === 'PUT' && p === '/api/admin/settings') {
     const b = await body(req);
-    for (const k of ['discordWebhook', 'deliveryWebhook']) if (k in b) c.priv[k] = /^https:\/\//.test(String(b[k] || '')) ? String(b[k]).trim() : '';
+    for (const k of ['discordWebhook', 'deliveryWebhook']) {
+      if (!(k in b)) continue;
+      const v = String(b[k] || '').trim();
+      if (/^https:\/\//.test(v)) c.priv[k] = v;
+      else if (b.clear?.includes?.(k)) c.priv[k] = '';
+    }
     if (b.regenFivemKey) c.priv.fivemApiKey = hex(24);
     await st.put('settings', c.priv); await st.audit(who, 'Alterou configurações do servidor');
     return json({ ok: true, fivemApiKey: c.priv.fivemApiKey });
@@ -469,6 +481,16 @@ async function handle(req, env, ctx) {
     const b = await body(req);
     if (Array.isArray(b.coupons)) await st.put('coupons', b.coupons.slice(0, 200).map(x => ({ code: clean(x.code, 30).toUpperCase(), percent: Math.max(1, Math.min(90, Number(x.percent) || 0)), maxUses: Number(x.maxUses) || 0, uses: Number(x.uses) || 0, active: !!x.active })).filter(x => x.code));
     await st.audit(who, 'Atualizou os cupons'); return json({ ok: true });
+  }
+  if (M === 'POST' && (m = /^\/api\/admin\/orders\/([\w-]+)\/notify$/.exec(p))) {
+    const o = await st.order(m[1]);
+    if (!o) return json({ error: 'Pedido não encontrado' }, 404);
+    const hook = c.priv.discordWebhook || c.priv.deliveryWebhook;
+    if (!hook) return json({ error: 'Nenhum webhook do Discord gravado no servidor da loja. Cole em Configurações e salve com a loja conectada.' }, 400);
+    if (!['paid', 'delivered'].includes(o.status)) return json({ error: 'Esse pedido ainda não foi pago.' }, 400);
+    try { await postWebhook(hook, o.status === 'delivered' ? deliveryEmbed(c, o) : paidEmbed(c, o), st, 'reenvio ' + o.code); } catch (e) { return json({ error: e.message }, 400); }
+    await st.audit(who, `Reenviou o aviso do pedido ${o.code} no Discord`);
+    return json({ ok: true });
   }
   if (M === 'POST' && (m = /^\/api\/admin\/orders\/([\w-]+)\/(approve|redeliver|cancel|delivered)$/.exec(p))) {
     const o = await st.order(m[1]);
@@ -501,7 +523,7 @@ async function handle(req, env, ctx) {
     if (!hook) return json({ error: 'Cole o webhook do Discord antes de testar.' }, 400);
     const pk = c.packages.find(x => (x.actions || []).length) || { id: 'x', name: 'Pacote de exemplo', actions: [{ type: 'money', value: 1000 }] };
     const fake = { code: 'TESTE-0000', gameId: '1', name: who, payMode: 'teste', total: pk.price || 0, items: [{ id: pk.id, name: pk.name, qty: 1, price: pk.price || 0 }], delivery: { player: 'Jogador Exemplo' } };
-    try { await postWebhook(hook, deliveryEmbed(c, fake, S)); } catch (e) { return json({ error: e.message }, 400); }
+    try { await postWebhook(hook, b.kind === 'paid' ? paidEmbed(c, { ...fake, payMode: 'pix', name: 'Jogador Exemplo' }) : deliveryEmbed(c, fake, S), st, 'teste'); } catch (e) { return json({ error: e.message }, 400); }
     return json({ ok: true });
   }
   if (M === 'GET' && p === '/api/admin/finance') {
