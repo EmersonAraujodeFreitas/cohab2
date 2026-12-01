@@ -399,7 +399,7 @@ mark{background:#ffae2b55;color:#fff;border-radius:3px;padding:0 2px}
 ::-webkit-scrollbar-thumb:hover{background:var(--sodium)}
 .hero-in::before{content:"";position:absolute;width:min(760px,90vw);height:min(760px,90vw);left:50%;top:44%;transform:translate(-50%,-50%);z-index:-1;border-radius:50%;
   background:radial-gradient(closest-side,#07080bd9,#07080b80 60%,transparent);pointer-events:none}
-.hud{position:absolute;inset:86px clamp(14px,2.5vw,32px) 22px;pointer-events:none;z-index:0}
+.hud{position:absolute;inset:86px clamp(14px,2.5vw,32px) 58px;pointer-events:none;z-index:0}
 .hud i{position:absolute;width:26px;height:26px;border:2px solid #ffffff30}
 .hud i:nth-child(1){top:0;left:0;border-right:0;border-bottom:0}
 .hud i:nth-child(2){top:0;right:0;border-left:0;border-bottom:0}
@@ -827,3 +827,8 @@ a.add .ic{width:18px;height:18px}
 
 /* pausa animações fora da tela */
 .hero.paused .siren,.led.paused .led-track{animation-play-state:paused}
+
+/* acesso discreto ao painel */
+.adm-lock{position:fixed;right:14px;bottom:14px;z-index:60;width:32px;height:32px;display:grid;place-items:center;border-radius:50%;color:var(--dim,#8a8f99);background:#0b0c10b3;border:1px solid #ffffff14;opacity:.35;transition:opacity .2s,color .2s,border-color .2s}
+.adm-lock:hover,.adm-lock:focus-visible{opacity:1;color:var(--sodium);border-color:#ffae2b55}
+.pv-bar~.adm-lock{bottom:58px}

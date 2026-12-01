@@ -149,3 +149,7 @@ body.adm{background:var(--night)}
 .pg-list .re-rule .t b{font-weight:700}
 #pgTabs small{opacity:.6;margin-left:4px}
 .side nav{overflow:auto}
+
+.cat-tbl td{padding:6px 6px}.cat-in{width:100%;min-width:90px;height:38px;padding:0 10px;border-radius:8px;background:var(--asphalt);border:1px solid var(--line2);color:var(--txt)}
+.cat-in:focus{border-color:var(--sodium);outline:none}
+#catPaste{padding:10px;border-radius:10px;background:var(--asphalt);border:1px solid var(--line2);color:var(--txt);font-family:var(--mono)}

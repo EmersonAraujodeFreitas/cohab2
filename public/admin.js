@@ -69,10 +69,11 @@ async function ghApi(url, method, body) {
   if (url === '/api/admin/data') {
     await ghLoad();
     const st = await ghStatus(S().fivemCode || (S().connectUrl || '').match(/cfx\.re\/join\/(\w+)/)?.[1]);
-    return { me: { user: GH.user, name: GH.user, role: 'owner' }, settings: { ...S(), mpConfigured: false }, sections: GH.site.sections, packages: GH.site.packages, categories: GH.site.categories || [], content: GH.site.content || {}, history: [], coupons: [], orders: [], users: [], log: [], status: { ...st, lastSeen: null } };
+    return { me: { user: GH.user, name: GH.user, role: 'owner' }, settings: { ...S(), mpConfigured: false }, sections: GH.site.sections, packages: GH.site.packages, categories: GH.site.categories || [], content: GH.site.content || {}, catalog: GH.site.catalog || {}, history: [], coupons: [], orders: [], users: [], log: [], status: { ...st, lastSeen: null } };
   }
   if (url === '/api/admin/content') { GH.site.content ||= {}; GH.site.content[body.key] = body.items; await ghSave('Página: ' + (PAGES[body.key]?.name || body.key)); return { ok: true }; }
   if (url === '/api/admin/sections') { GH.site.content ||= {}; if (body.changeEntry?.changes?.length) { GH.site.content.changelog = [{ at: Date.now(), by: GH.user, note: body.note || '', changes: body.changeEntry.changes }].concat(GH.site.content.changelog || []).slice(0, 60); } GH.site.sections = body.sections; S().rulesUpdatedAt = Date.now(); S().rulesUpdatedBy = GH.user + (body.note ? ' · ' + body.note : ''); await ghSave('Regras: ' + (body.note || 'atualização')); return { ok: true }; }
+  if (url === '/api/admin/catalog') { GH.site.catalog = body; await ghSave('Itens do jogo (entregas)'); return { ok: true }; }
   if (url === '/api/admin/store') { if (body.packages) GH.site.packages = body.packages; if (body.categories) GH.site.categories = body.categories; await ghSave('Loja atualizada'); return { ok: true }; }
   if (url === '/api/admin/settings') {
     const keys = ['serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'footerUrl', 'heroImage', 'heroStats', 'fivemCode', 'storeUrl', 'framework'];
@@ -153,12 +154,12 @@ $('#sideNav').onclick = e => {
 function confirmLeave() { return window.confirm('Há alterações não publicadas. Descartar?'); }
 addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
-const TITLES = { dash: 'Visão geral', rules: 'Regras', store: 'Loja e pacotes', pages: 'Páginas do site', sales: 'Vendas', vips: 'VIPs', history: 'Versões', orders: 'Pedidos', fivem: 'Integração FiveM', settings: 'Configurações', team: 'Equipe e backup' };
+const TITLES = { dash: 'Visão geral', rules: 'Regras', store: 'Loja e pacotes', pages: 'Páginas do site', sales: 'Vendas', vips: 'VIPs', history: 'Versões', orders: 'Pedidos', fivem: 'Integração FiveM', catalog: 'Itens do jogo', settings: 'Configurações', team: 'Equipe e backup' };
 function render() {
   $$('#sideNav a').forEach(a => a.classList.toggle('on', a.dataset.t === tab));
   $('#tabTitle').textContent = TITLES[tab];
   $('#tabActions').innerHTML = '';
-  ({ dash, rules, store, pages, sales, vips, history, orders, fivem, settings, team })[tab]();
+  ({ dash, rules, store, pages, sales, vips, history, orders, fivem, catalog, settings, team })[tab]();
 }
 function setDirty(v = true) {
   dirty = v;
@@ -345,7 +346,7 @@ function store() {
   };
 }
 function editPk(p, isNew) {
-  const actRow = (a = { type: 'money', value: '' }) => `<div class="act-row"><select data-a="type">${Object.entries(ACTIONS).map(([k, v]) => `<option value="${k}" ${a.type === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select><input data-a="value" value="${esc(a.value)}" placeholder="${esc(ACTIONS[a.type]?.v || '')}"><input data-a="extra" value="${esc(a.amount ?? a.days ?? '')}" placeholder="${esc(ACTIONS[a.type]?.extra || '-')}" ${ACTIONS[a.type]?.extra ? '' : 'disabled'}><button type="button" class="mini bad" data-arm>×</button></div>`;
+  const actRow = (a = { type: 'money', value: '' }) => `<div class="act-row"><select data-a="type">${Object.entries(ACTIONS).map(([k, v]) => `<option value="${k}" ${a.type === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select><input data-a="value" value="${esc(a.value)}" placeholder="${esc(ACTIONS[a.type]?.v || '')}" list="dl-${a.type}" autocomplete="off"><input data-a="extra" value="${esc(a.amount ?? a.days ?? '')}" placeholder="${esc(ACTIONS[a.type]?.extra || '-')}" ${ACTIONS[a.type]?.extra ? '' : 'disabled'}><button type="button" class="mini bad" data-arm>×</button></div>`;
   openModal(`
     <div class="mh"><h3>${isNew ? 'Novo pacote' : 'Editar pacote'}</h3><button class="x" data-close>×</button></div>
     <form class="mb" id="pf">
@@ -367,6 +368,7 @@ function editPk(p, isNew) {
       </div>
       <div class="panel" style="margin:6px 0 0"><h3>Entrega automática no servidor</h3>
         <p class="help">O que o resource <b>cohab2_loja</b> executa na conta do jogador quando o pagamento é aprovado (só funciona com o servidor do site). Use {id} nos comandos para o ID do jogador.</p>
+        ${catDatalists()}<p class="help" style="margin:-4px 0 10px">${catCount() ? 'Comece a digitar para escolher da lista de <b>Itens do jogo</b>.' : 'Dica: peça ao programador para cadastrar os itens em <b>Itens do jogo</b>; aí é só escolher da lista aqui.'}</p>
         <div id="acts">${(p.actions || []).map(actRow).join('')}</div>
         <button type="button" class="mini ok" id="addAct">+ Adicionar entrega</button>
       </div>
@@ -375,7 +377,12 @@ function editPk(p, isNew) {
   const acts = $('#acts');
   $('#addAct').onclick = () => acts.insertAdjacentHTML('beforeend', actRow());
   acts.onclick = e => { if (e.target.closest('[data-arm]')) e.target.closest('.act-row').remove(); };
-  acts.onchange = e => { if (e.target.dataset.a === 'type') { const row = e.target.closest('.act-row'); const A = ACTIONS[e.target.value]; row.querySelector('[data-a=value]').placeholder = A.v; const ex = row.querySelector('[data-a=extra]'); ex.placeholder = A.extra || '-'; ex.disabled = !A.extra; } };
+  acts.addEventListener('input', e => {
+    if (e.target.dataset.a !== 'value') return; const row = e.target.closest('.act-row'); if ($('[data-a=type]', row).value !== 'group') return;
+    const g = (D.catalog?.groups || []).find(x => x.code === e.target.value.trim()); const ex = $('[data-a=extra]', row);
+    if (g && g.days !== '' && g.days != null && !ex.value) ex.value = g.days;
+  });
+  acts.onchange = e => { if (e.target.dataset.a === 'type') { const row = e.target.closest('.act-row'); const A = ACTIONS[e.target.value]; row.querySelector('[data-a=value]').placeholder = A.v; row.querySelector('[data-a=value]').setAttribute('list', 'dl-' + e.target.value); const ex = row.querySelector('[data-a=extra]'); ex.placeholder = A.extra || '-'; ex.disabled = !A.extra; } };
   $('#pkImg').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
@@ -939,6 +946,97 @@ async function history() {
 }
 
 /* ============================================================ modal */
+/* -------------------------------------------------------------- ITENS DO JOGO (catálogo para o programador) */
+const CAT = {
+  items: { name: 'Itens do inventário', type: 'item', code: 'Nome do item (spawn)', ph: 'ex.: radio', extra: 'Qtd. padrão', help: 'O nome exato do item como está no inventário da base (Creative: config de itens; vRPex: itemlist; QBCore: shared/items.lua; ESX: tabela items).' },
+  vehicles: { name: 'Veículos', type: 'vehicle', code: 'Modelo (spawn)', ph: 'ex.: sultanrs', extra: null, help: 'O nome de spawn do carro, o mesmo usado no /car ou na lista de veículos da garagem.' },
+  groups: { name: 'Grupos / VIP', type: 'group', code: 'Nome do grupo', ph: 'ex.: Ouro', extra: 'Dias padrão', help: 'O grupo ou permissão que o jogador recebe (Creative/vRPex: groups.lua; QBCore/ESX: job ou grupo). Dias padrão = 0 para permanente.' },
+  commands: { name: 'Comandos de console', type: 'command', code: 'Comando', ph: 'ex.: addvip {id} ouro 30', extra: null, help: 'Qualquer comando que o console do servidor aceite. Use {id} para o ID do jogador e {source} para o número dele online.' },
+};
+function catCount() { const c = D.catalog || {}; return Object.keys(CAT).reduce((n, k) => n + (c[k] || []).length, 0); }
+function catDatalists() {
+  const c = D.catalog || {};
+  return Object.entries(CAT).map(([k, v]) => `<datalist id="dl-${v.type}">${(c[k] || []).map(x => `<option value="${esc(x.code)}">${esc(x.label || x.code)}</option>`).join('')}</datalist>`).join('');
+}
+function catalog() {
+  const c = JSON.parse(JSON.stringify(D.catalog || {}));
+  for (const k of Object.keys(CAT)) c[k] ||= [];
+  let changed = false;
+  const usedIn = (type, code) => (D.packages || []).filter(p => (p.actions || []).some(a => a.type === type && String(a.value) === code)).map(p => p.name);
+  const row = (k, x, i) => {
+    const A = CAT[k], used = x.code ? usedIn(A.type, x.code) : [];
+    return `<tr data-k="${k}" data-i="${i}">
+      <td><input class="cat-in mono" data-f="code" value="${esc(x.code || '')}" placeholder="${esc(A.ph)}"></td>
+      <td><input class="cat-in" data-f="label" value="${esc(x.label || '')}" placeholder="Nome que a staff vê"></td>
+      ${A.extra ? `<td style="width:110px"><input class="cat-in" data-f="${k === 'groups' ? 'days' : 'qty'}" type="number" min="0" value="${esc(x[k === 'groups' ? 'days' : 'qty'] ?? '')}" placeholder="${k === 'groups' ? '30' : '1'}"></td>` : ''}
+      <td><input class="cat-in" data-f="note" value="${esc(x.note || '')}" placeholder="Observação (opcional)"></td>
+      <td style="white-space:nowrap;text-align:right">${used.length ? `<span class="st delivered" title="${esc(used.join(', '))}">${used.length} pacote${used.length > 1 ? 's' : ''}</span> ` : ''}<button type="button" class="mini" data-ct="${k}:${i}" title="Testar no jogo">Testar</button> <button type="button" class="mini bad" data-cr="${k}:${i}" title="Remover">×</button></td>
+    </tr>`;
+  };
+  const draw = () => {
+    $('#tab').innerHTML = `
+    <div class="panel"><h3>Para o programador da cidade</h3>
+      <p class="help" style="margin:0">Cadastre aqui os nomes <b>técnicos</b> do que a loja pode entregar no jogo: itens, carros, grupos/VIP e comandos. Depois, em <b>Loja e pacotes → Entrega automática</b>, a staff só escolhe da lista, sem precisar saber o nome de spawn. Quem executa a entrega é o resource <b>cohab2_loja</b> (base: <b>${esc(BASES[D.settings.framework] || 'não escolhida')}</b>, troque em Integração FiveM).</p>
+      <div class="form-grid" style="margin-top:14px"><div class="field"><label>ID do jogador para os testes (veja com /meuid)</label><input id="catGid" placeholder="ex.: 1" value="${esc(sessionStorage.getItem('c2_tgid') || '')}"></div>
+      <div class="field"><label>&nbsp;</label><span class="help" style="margin:0">${MODE === 'server' ? 'O botão <b>Testar</b> manda a entrega de verdade para esse ID (ele precisa estar na cidade).' : 'No modo GitHub o botão <b>Testar</b> copia o comando para colar no console do servidor (F8 do txAdmin).'}</span></div></div>
+    </div>
+    ${Object.entries(CAT).map(([k, A]) => `
+    <div class="panel"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">${A.name} <small style="color:var(--dim);font-weight:500">(${c[k].length})</small></h3>
+      <span style="display:flex;gap:6px"><button type="button" class="mini" data-cp="${k}">Colar lista</button><button type="button" class="mini ok" data-ca="${k}">+ Adicionar</button></span></div>
+      <p class="help">${A.help}</p>
+      ${c[k].length ? `<div class="scroll-x"><table class="tbl cat-tbl"><thead><tr><th>${A.code}</th><th>Nome exibido</th>${A.extra ? `<th>${A.extra}</th>` : ''}<th>Observação</th><th></th></tr></thead><tbody>${c[k].map((x, i) => row(k, x, i)).join('')}</tbody></table></div>` : '<p class="help" style="margin:0;color:var(--dim)">Nada cadastrado ainda.</p>'}
+    </div>`).join('')}
+    <div class="panel"><h3>Dinheiro</h3><p class="help" style="margin:0">Não precisa cadastrar: no pacote, escolha <b>Dinheiro (banco)</b> e digite o valor. A conta que recebe (banco ou carteira) é definida no <b>config.lua</b> do resource.</p></div>`;
+    $('#tabActions').innerHTML = `<button class="btn sm" id="catSave" ${changed ? '' : 'disabled'}>Salvar itens</button>`;
+    $('#catSave').onclick = save;
+  };
+  const touch = () => { changed = true; const b = $('#catSave'); if (b) b.disabled = false; };
+  const save = async () => {
+    const out = {};
+    for (const k of Object.keys(CAT)) {
+      const seen = new Set();
+      out[k] = c[k].map(x => ({ ...x, code: String(x.code || '').trim(), label: String(x.label || '').trim(), note: String(x.note || '').trim() }))
+        .filter(x => x.code && !seen.has(x.code) && seen.add(x.code));
+    }
+    try { await api('/api/admin/catalog', 'PUT', out); await reload(); changed = false; toast(MODE === 'github' ? 'Itens salvos. O site atualiza em cerca de 1 minuto.' : 'Itens salvos.'); catalog(); } catch (err) { toast(err.message, 1); }
+  };
+  const tab = $('#tab');
+  tab.oninput = e => {
+    const tr = e.target.closest('tr[data-k]'); if (!tr) { if (e.target.id === 'catGid') sessionStorage.setItem('c2_tgid', e.target.value.trim()); return; }
+    const f = e.target.dataset.f, x = c[tr.dataset.k][+tr.dataset.i];
+    x[f] = (f === 'days' || f === 'qty') ? (e.target.value === '' ? '' : Number(e.target.value)) : e.target.value; touch();
+  };
+  tab.onclick = async e => {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.ca) { c[t.dataset.ca].push({ code: '', label: '' }); touch(); draw(); const ins = $$(`tr[data-k=${t.dataset.ca}] [data-f=code]`); ins.at(-1)?.focus(); }
+    if (t.dataset.cr) { const [k, i] = t.dataset.cr.split(':'); c[k].splice(+i, 1); touch(); draw(); }
+    if (t.dataset.cp) {
+      const k = t.dataset.cp, A = CAT[k];
+      openModal(`<h3>Colar lista: ${A.name}</h3><p class="help">Uma por linha: <b>código;nome exibido${A.extra ? ';' + A.extra.toLowerCase() : ''}</b>. O nome é opcional. Ex.:<br><code class="mono">${k === 'groups' ? 'Ouro;VIP Ouro;30' : k === 'items' ? 'radio;Rádio;1' : k === 'vehicles' ? 'sultanrs;Sultan RS' : 'addvip {id} ouro;VIP Ouro por comando'}</code></p>
+        <textarea id="catPaste" rows="10" style="width:100%" placeholder="cole aqui"></textarea><div style="display:flex;gap:8px;margin-top:12px"><button class="btn sm" id="catPasteOk">Adicionar</button><button class="btn ghost sm" type="button" onclick="document.getElementById('mod').hidden=true">Cancelar</button></div>`);
+      $('#catPasteOk').onclick = () => {
+        let n = 0;
+        $('#catPaste').value.split('\n').map(l => l.trim()).filter(Boolean).forEach(l => {
+          const [code, label = '', ex = ''] = l.split(/[;\t]/).map(s => s.trim()); if (!code || c[k].some(x => x.code === code)) return;
+          const x = { code, label }; if (A.extra && ex !== '') x[k === 'groups' ? 'days' : 'qty'] = Number(ex) || 0; c[k].push(x); n++;
+        });
+        closeModal(); if (n) touch(); draw(); toast(n ? `${n} adicionado(s). Clique em Salvar itens.` : 'Nada novo para adicionar.');
+      };
+    }
+    if (t.dataset.ct) {
+      const [k, i] = t.dataset.ct.split(':'), x = c[k][+i], A = CAT[k], gid = $('#catGid').value.trim();
+      if (!x.code) return toast('Preencha o código antes de testar', 1);
+      const act = { type: A.type, value: x.code }; if (k === 'items') act.amount = Number(x.qty) || 1; if (k === 'groups') act.days = Number(x.days) || 0;
+      if (MODE !== 'server') {
+        const cmd = `cohab2_teste ${gid || '<ID>'} ${A.type} ${A.type === 'command' ? '"' + x.code + '"' : x.code}${k === 'items' ? ' ' + act.amount : k === 'groups' ? ' ' + act.days : ''}`;
+        navigator.clipboard?.writeText(cmd); return toast('Comando copiado: ' + cmd);
+      }
+      if (!gid) { $('#catGid').focus(); return toast('Informe o ID do jogador para o teste', 1); }
+      try { const r = await api('/api/admin/test-order', 'POST', { gameId: gid, actions: [act], label: (x.label || x.code) }); toast(`Teste ${r.code} na fila. Veja o resultado em Pedidos.`); } catch (err) { toast(err.message, 1); }
+    }
+  };
+  draw();
+}
 function openModal(html) { $('#modBox').innerHTML = html; $('#mod').hidden = false; }
 function closeModal() { $('#mod').hidden = true; }
 document.addEventListener('click', e => { if (e.target.closest('[data-close]') || e.target.id === 'mod') closeModal(); });

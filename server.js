@@ -17,6 +17,7 @@ const SEED_FILE = path.join(DATA_DIR, 'seed.json');
 const UPLOADS = path.join(PUBLIC, 'uploads');
 
 /* ---------------------------------------------------------- banco JSON */
+const CATALOG_KEYS = ['items', 'vehicles', 'groups', 'commands'];
 const CONTENT_KEYS = ['news', 'factions', 'events', 'gallery', 'streamers', 'howto'];
 const SECRET_SETTINGS = ['mpAccessToken', 'fivemApiKey', 'discordWebhook'];
 let db;
@@ -30,6 +31,7 @@ function loadDb() {
       Object.assign(seed.settings, site.settings || {});
       for (const k of ['sections', 'packages', 'categories']) if (Array.isArray(site[k])) seed[k] = site[k];
       if (site.content) seed.content = site.content;
+      if (site.catalog) seed.catalog = site.catalog;
     }
     fs.writeFileSync(DB_FILE, JSON.stringify(seed, null, 1));
     console.log('[db] banco criado com as regras e a loja do site.json');
@@ -37,6 +39,8 @@ function loadDb() {
   db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
   db.orders ||= []; db.users ||= []; db.coupons ||= []; db.log ||= []; db.history ||= [];
   db.content ||= {};
+  db.catalog ||= {};
+  for (const k of CATALOG_KEYS) if (!Array.isArray(db.catalog[k])) db.catalog[k] = [];
   for (const k of CONTENT_KEYS.concat('changelog')) db.content[k] ||= [];
   db.settings.fivemApiKey ||= crypto.randomBytes(24).toString('hex');
   if (!db.users.length) {
@@ -62,7 +66,7 @@ function saveDb() {
 function snapshot(label, who) {
   const settings = { ...db.settings }; for (const k of SECRET_SETTINGS) delete settings[k];
   db.history.unshift({ id: crypto.randomBytes(5).toString('hex'), at: Date.now(), who, label,
-    data: JSON.parse(JSON.stringify({ settings, sections: db.sections, packages: db.packages, categories: db.categories, content: db.content })) });
+    data: JSON.parse(JSON.stringify({ settings, sections: db.sections, packages: db.packages, categories: db.categories, content: db.content, catalog: db.catalog })) });
   db.history = db.history.slice(0, 25);
 }
 function audit(who, what) {
@@ -318,7 +322,7 @@ async function route(req, res) {
     if (M === 'GET' && p === '/api/fivem/pending') {
       const list = db.orders.filter(o => o.status === 'paid' && o.delivery && ['queued', 'waiting'].includes(o.delivery.status)).slice(0, 25).map(o => ({
         orderId: o.id, code: o.code, gameId: o.gameId, nonce: o.delivery.nonce || 'x',
-        actions: o.items.flatMap(it => {
+        actions: o.testActions || o.items.flatMap(it => {
           const pk = db.packages.find(x => x.id === it.id);
           return Array.from({ length: it.qty }, () => (pk?.actions || [])).flat();
         }),
@@ -368,7 +372,7 @@ async function route(req, res) {
       return send(res, 200, {
         me: { user: me.user, name: me.name, role: me.role },
         settings: { ...settings, mpConfigured: !!mpAccessToken },
-        sections: db.sections, packages: db.packages, categories: db.categories, coupons: db.coupons, content: db.content,
+        sections: db.sections, packages: db.packages, categories: db.categories, coupons: db.coupons, content: db.content, catalog: db.catalog,
         history: db.history.map(({ data, ...h }) => h),
         orders: db.orders.slice(0, 500).map(({ qrBase64, ...o }) => o),
         users: db.users.map(u => ({ user: u.user, name: u.name, role: u.role })),
@@ -396,6 +400,19 @@ async function route(req, res) {
       }
       db.settings.rulesUpdatedAt = Date.now(); db.settings.rulesUpdatedBy = who + (b.note ? ' · ' + clean(b.note, 120) : '');
       audit(who, 'Atualizou regras' + (b.note ? ': ' + clean(b.note, 120) : '')); saveDb(); return send(res, 200, { ok: true });
+    }
+    if (M === 'PUT' && p === '/api/admin/catalog') {
+      const b = await readBody(req);
+      snapshot('Itens do jogo', who);
+      const out = {};
+      for (const k of CATALOG_KEYS) out[k] = (Array.isArray(b[k]) ? b[k] : []).slice(0, 2000).map(x => {
+        const r = { code: clean(x.code, 200), label: clean(x.label, 80), note: clean(x.note, 160) };
+        if (x.days !== undefined && x.days !== '') r.days = Math.max(0, Number(x.days) || 0);
+        if (x.qty !== undefined && x.qty !== '') r.qty = Math.max(0, Number(x.qty) || 0);
+        return r;
+      }).filter(x => x.code);
+      db.catalog = out;
+      audit(who, 'Atualizou os itens do jogo'); saveDb(); return send(res, 200, { ok: true });
     }
     if (M === 'PUT' && p === '/api/admin/store') {
       const b = await readBody(req);
@@ -428,13 +445,15 @@ async function route(req, res) {
       snapshot('Antes de restaurar ' + dtBR(h.at), who);
       const keep = {}; for (const k of SECRET_SETTINGS) keep[k] = db.settings[k];
       db.settings = { ...data.settings, ...keep };
-      for (const k of ['sections', 'packages', 'categories', 'content']) if (data[k]) db[k] = data[k];
+      for (const k of ['sections', 'packages', 'categories', 'content', 'catalog']) if (data[k]) db[k] = data[k];
       audit(who, 'Restaurou a versão de ' + dtBR(h.at)); saveDb(); return send(res, 200, { ok: true });
     }
     if (M === 'POST' && p === '/api/admin/test-order') {
       const b = await readBody(req);
       const gameId = clean(b.gameId, 60);
-      const pk = db.packages.find(x => x.id === b.packageId);
+      const TYPES = ['money', 'item', 'vehicle', 'group', 'command'];
+      const raw = Array.isArray(b.actions) ? b.actions.slice(0, 10).filter(x => x && TYPES.includes(x.type)).map(x => ({ type: x.type, value: x.type === 'money' ? Number(x.value) || 0 : clean(x.value, 200), amount: Number(x.amount) || 1, days: Number(x.days) || 0 })) : null;
+      const pk = raw ? { id: 'teste-item', name: 'Teste: ' + clean(b.label || raw[0]?.value, 60), actions: raw } : db.packages.find(x => x.id === b.packageId);
       if (!/^[\w:.\-]{1,60}$/.test(gameId)) return send(res, 400, { error: 'Informe o ID / código do jogador (veja com /meuid).' });
       if (!pk) return send(res, 400, { error: 'Pacote não encontrado.' });
       if (!(pk.actions || []).length) return send(res, 400, { error: 'Esse pacote não tem nenhuma entrega configurada.' });
@@ -442,7 +461,7 @@ async function route(req, res) {
         id: crypto.randomUUID(), code: 'TESTE-' + crypto.randomBytes(2).toString('hex').toUpperCase(),
         createdAt: Date.now(), status: 'pending', gameId, email: 'teste@staff', name: 'Teste da staff', discord: '',
         items: [{ id: pk.id, name: pk.name, price: 0, qty: 1 }], subtotal: 0, discount: 0, coupon: null, total: 0,
-        payMode: 'teste', history: [{ at: Date.now(), msg: 'Entrega de teste criada por ' + who }],
+        payMode: 'teste', ...(raw ? { testActions: raw } : {}), history: [{ at: Date.now(), msg: 'Entrega de teste criada por ' + who }],
       };
       markPaid(order, 'teste da staff');
       db.orders.unshift(order); audit(who, `Entrega de teste ${order.code} para o ID ${gameId}`); saveDb();
