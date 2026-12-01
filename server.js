@@ -160,9 +160,7 @@ function packageGives(pk, catalog, S) {
     const label = a.type === 'money' ? 'R$ ' + Number(a.value || 0).toLocaleString('pt-BR') + ' no banco'
       : a.type === 'item' ? (Number(a.amount) || 1) + 'x ' + name : a.type === 'group' ? name + (Number(a.days) > 0 ? ' · ' + a.days + ' dias' : '') : a.type === 'vehicle' ? name : (x?.label || 'Bônus especial');
     if (seen.has(label)) continue; seen.add(label);
-    let img = x?.image || '';
-    if (!img && a.type === 'vehicle') img = (S?.vehicleImageUrl ?? 'https://docs.fivem.net/vehicles/{model}.webp').replace(/\{model\}/g, String(a.value).toLowerCase());
-    if (!img && a.type === 'item' && S?.itemImageUrl) img = S.itemImageUrl.replace(/\{item\}/g, String(a.value));
+    const img = x?.image || ''; // só a imagem conferida e aprovada no painel
     out.push({ type: a.type, label, img });
   }
   return out;

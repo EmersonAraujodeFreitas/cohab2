@@ -480,3 +480,16 @@ input[type=file]::file-selector-button:hover{border-color:var(--sodium);color:va
 .lib-it b{font-size:13.5px}
 .lib-it small{color:var(--dim);font-size:12px}
 .lib-code{height:30px;padding:0 8px;border-radius:8px;background:#0b0c10;border:1px solid var(--line2);font-size:12.5px;width:100%;min-width:0}
+
+/* conferir imagem */
+button.thumb{padding:0}
+.rv-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:8px}
+.rv-row small{display:block;margin-bottom:6px;font:700 10px var(--mono);letter-spacing:.14em;color:var(--dim)}
+.rv-box{position:relative;display:grid;place-items:center;height:180px;border-radius:14px;overflow:hidden;border:1px solid var(--line2)}
+.rv-box.dark{background:radial-gradient(circle at 50% 60%,#ffffff18,transparent 70%),#0b0c10}
+.rv-box.light{background:repeating-conic-gradient(#e9ecf1 0 25%,#fff 0 50%) 0 0/20px 20px}
+.rv-box img{max-width:92%;max-height:88%;object-fit:contain;filter:drop-shadow(0 10px 12px #0008)}
+.rv-fail{display:none;padding:12px;text-align:center;color:var(--muted);font-size:13px}
+.rv-box.fail .rv-fail{display:block}
+.rv-box.light.fail .rv-fail{color:#333}
+.rv-box img{width:100%;height:100%;max-width:none;max-height:none;padding:14px;box-sizing:border-box;object-fit:contain}

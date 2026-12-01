@@ -768,8 +768,8 @@ function settings() {
     <div class="panel" id="sStore"><h3>Loja</h3><div class="form-grid">
       <label class="toggle full"><input type="checkbox" name="storeOpen" ${s.storeOpen !== false ? 'checked' : ''}> Loja aberta</label>
       ${f('storeNotice', 'Texto do topo da loja', '', 1)}
-      <div class="field full"><label>Imagem automática dos veículos (use {model} no lugar do nome do carro)</label><input name="vehicleImageUrl" value="${esc(s.vehicleImageUrl ?? VEH_IMG)}" placeholder="${VEH_IMG}"><small>Padrão: imagens de referência do FiveM. Carro de mod (addon) não tem: envie a imagem em Itens do jogo.</small></div>
-      <div class="field full"><label>Imagem automática dos itens (opcional, use {item})</label><input name="itemImageUrl" value="${esc(s.itemImageUrl || '')}" placeholder="ex.: https://seu-cdn.com/inventario/{item}.png"><small>Se o inventário da sua base tem as imagens num endereço público, coloque aqui. Senão, envie a imagem de cada item.</small></div>
+      <div class="field full"><label>Onde buscar sugestões de imagem dos veículos (use {model})</label><input name="vehicleImageUrl" value="${esc(s.vehicleImageUrl ?? VEH_IMG)}" placeholder="${VEH_IMG}"><small>Só sugere: nada vai para a loja sem você conferir em Itens do jogo. Carro de mod (addon) não tem sugestão: envie a imagem.</small></div>
+      <div class="field full"><label>Onde buscar sugestões de imagem dos itens (opcional, use {item})</label><input name="itemImageUrl" value="${esc(s.itemImageUrl || '')}" placeholder="ex.: https://seu-cdn.com/inventario/{item}.png"><small>Se o inventário da sua base tem as imagens num endereço público, coloque aqui. Senão, envie a imagem de cada item.</small></div>
       ${MODE === 'github' ? `<div class="field full"><label>Servidor da loja (onde roda o pagamento do Mercado Pago e a entrega)</label><div class="keyline"><input name="apiUrl" value="${esc(s.apiUrl || '')}" placeholder="https://loja.seudominio.com.br" style="color:var(--txt);font-family:var(--body)"><button type="button" class="mini y" id="apiTest">Testar</button></div><small>O endereço do Worker da Cloudflare (ex.: https://cohab2-loja.SEU-NOME.workers.dev) ou da VPS. O site continua aqui no GitHub e as compras, o Mercado Pago e as entregas passam por esse servidor. Vazio = loja mostra "pagamento em manutenção".</small><div id="apiOut" class="help" style="margin:6px 0 0"></div></div>` : `<p class="help full" style="margin:0">Mercado Pago, formas de pagamento e Pix ficam na aba <b>Financeiro</b>, que só o dono acessa.</p>`}
 
     </div></div>
@@ -1295,12 +1295,38 @@ const CAR_LIB = {
 };
 let catQ = '', catT = 'all';
 const VEH_IMG = 'https://docs.fivem.net/vehicles/{model}.webp';
-/* imagem de um item do jogo: a enviada pela staff, ou a automática pelo nome do modelo */
-function giveImg(type, code, x, s = D.settings) {
-  if (x?.image) return x.image;
+/* imagem aprovada de um item do jogo (só aparece na loja depois de conferida) */
+function giveImg(type, code, x) { return x?.image || ''; }
+/* sugestão de imagem: nunca é usada sozinha, a staff confere antes */
+function suggestImg(type, code, s = D.settings) {
   if (type === 'vehicle' && code) return (s.vehicleImageUrl ?? VEH_IMG).replace(/\{model\}/g, String(code).toLowerCase());
   if (type === 'item' && code && s.itemImageUrl) return s.itemImageUrl.replace(/\{item\}/g, String(code));
   return '';
+}
+/* janela para conferir a imagem antes de usar */
+function reviewImage({ name, code, type, current, onUse }) {
+  const sug = suggestImg(type, code);
+  const box = (src, cls) => `<div class="rv-box ${cls}"><img src="${esc(src)}" alt="" onerror="this.parentNode.classList.add('fail');this.remove()"><span class="rv-fail">Não encontramos imagem para <b class="mono">${esc(code)}</b></span></div>`;
+  openModal(`<h3>${window.C2I.svg('eye')} Conferir imagem</h3>
+    <p class="help"><b>${esc(name || code)}</b> <span class="mono">(${esc(code)})</span>. Confira se é o modelo certo antes de usar. Nada vai para a loja sem você aprovar.</p>
+    ${current ? `<div class="rv-row"><div><small>IMAGEM ATUAL</small>${box(current, 'dark')}</div></div>` : ''}
+    ${sug ? `<div class="rv-row"><div><small>SUGESTÃO NO FUNDO ESCURO (como na loja)</small>${box(sug, 'dark')}</div><div><small>NO FUNDO CLARO (para ver recortes)</small>${box(sug, 'light')}</div></div>
+      <p class="help" style="margin:8px 0 0">Fonte da sugestão: <span class="mono">${esc(sug.replace(/^https?:\/\//, '').slice(0, 70))}</span>. Carro de mod normalmente não tem: envie a sua.</p>`
+      : '<div class="empty-mini">Sem sugestão automática para este tipo. Envie a imagem (PNG com fundo transparente fica melhor).</div>'}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+      ${sug ? '<button class="btn sm" id="rvUse" disabled>Usar esta imagem</button>' : ''}
+      <label class="btn ghost sm" style="cursor:pointer">Enviar outra imagem<input type="file" accept="image/*" id="rvFile" hidden data-pretty="1"></label>
+      ${current ? '<button type="button" class="btn ghost sm" id="rvDel" style="color:#ff7070">Tirar imagem</button>' : ''}
+      <button type="button" class="btn ghost sm" data-close>Cancelar</button></div>`);
+  const im = $('#modBox .rv-box img');
+  if (sug && $('#rvUse')) {
+    const sImg = $$('#modBox .rv-box img').at(-1);
+    const ok = () => { $('#rvUse').disabled = false; };
+    if (sImg?.complete && sImg.naturalWidth) ok(); else sImg?.addEventListener('load', ok);
+    $('#rvUse').onclick = () => { closeModal(); onUse(sug); };
+  }
+  $('#rvFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { toast('Enviando imagem...', 'info'); const url = await upImage(f); closeModal(); onUse(url); } catch (err) { toast(err.message || 'Imagem inválida', 1); } };
+  $('#rvDel')?.addEventListener('click', () => { closeModal(); onUse(''); });
 }
 /* envia imagem reduzida (mantém fundo transparente) */
 async function upImage(file, max = 512) {
@@ -1332,7 +1358,7 @@ function catalog() {
     const A = CAT[k], used = x.code ? usedIn(A.type, x.code) : [];
     const im = giveImg(A.type, x.code, x);
     return `<tr data-k="${k}" data-i="${i}">
-      <td class="thumb-td"><label class="thumb ${im ? '' : 'empty'}" title="${x.image ? 'Trocar imagem' : 'Enviar imagem'}">${im ? `<img src="${esc(im)}" alt="" onerror="this.parentNode.classList.add('empty');this.remove()">` : ''}${window.C2I.svg(A.type === 'vehicle' ? 'car' : A.type === 'group' ? 'crown' : A.type === 'command' ? 'star' : 'bag')}<input type="file" accept="image/*" data-img="${k}:${i}" hidden></label>${x.image ? `<button type="button" class="thumb-x" data-imgx="${k}:${i}" title="Usar a imagem automática">×</button>` : ''}</td>
+      <td class="thumb-td"><button type="button" class="thumb ${im ? '' : 'empty'}" data-rv="${k}:${i}" title="${im ? 'Conferir ou trocar a imagem' : 'Escolher imagem'}">${im ? `<img src="${esc(im)}" alt="" onerror="this.parentNode.classList.add('empty');this.remove()">` : ''}${window.C2I.svg(A.type === 'vehicle' ? 'car' : A.type === 'group' ? 'crown' : A.type === 'command' ? 'star' : 'bag')}</button></td>
       <td><input class="cat-in mono" data-f="code" value="${esc(x.code || '')}" placeholder="${esc(A.ph)}"></td>
       <td><input class="cat-in" data-f="label" value="${esc(x.label || '')}" placeholder="Nome que a staff vê"></td>
       ${A.extra ? `<td style="width:110px"><input class="cat-in" data-f="${k === 'groups' ? 'days' : 'qty'}" type="number" min="0" value="${esc(x[k === 'groups' ? 'days' : 'qty'] ?? '')}" placeholder="${k === 'groups' ? '30' : '1'}"></td>` : ''}
@@ -1453,7 +1479,7 @@ function catalog() {
   const TIPOS = { items: ['bag', 'Item do inventário', 'Rádio, lockpick, identidade...'], vehicles: ['car', 'Veículo', 'Carro, moto, helicóptero'], groups: ['crown', 'VIP / grupo', 'VIP Ouro, permissão, cargo'], commands: ['star', 'Comando', 'Casa, mansão, qualquer comando do console'] };
   const EX = { items: ['radio', 'Rádio'], vehicles: ['sultan', 'Sultan RS'], groups: ['VipOuro', 'VIP Ouro'], commands: ['addhouse {id} mansao', 'Mansão VIP'] };
   const newItem = (type, opts = {}) => {
-    let k = type || null;
+    let k = type || null, niImg0 = '';
     const pks = D.packages || [];
     const step1 = () => openModal(`<h3>Cadastrar item do jogo</h3><p class="help">O que esse item é no jogo?</p>
       <div class="type-pick">${Object.entries(TIPOS).map(([t, [ic, n, d]]) => `<button type="button" data-tp="${t}">${window.C2I.svg(ic)}<b>${n}</b><small>${d}</small></button>`).join('')}</div>
@@ -1470,7 +1496,7 @@ function catalog() {
           ${k === 'groups' ? `<div class="field"><label>Dias de duração</label><div class="days"><input name="days" type="number" min="0" value="30">${[7, 15, 30, 60, 0].map(d => `<button type="button" class="mini" data-dd="${d}">${d ? d + 'd' : 'Para sempre'}</button>`).join('')}</div></div>` : ''}
           <div class="field full"><p class="help" style="margin:0">${A.help}</p></div>
           <div class="ni-prev full"><div class="ni-img" id="niImg"></div><div><small>COMO VAI APARECER NA LOJA</small><span id="niPrev">-</span></div>
-            <label class="upl" style="margin-left:auto"><input type="file" accept="image/*" id="niFile" hidden>${window.C2I.svg('camera')}<b>Enviar imagem</b><small>${k === 'vehicles' ? 'opcional: já busca pelo modelo' : 'PNG com fundo transparente'}</small></label></div>
+            <span style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="mini y" id="niSug" hidden>Ver imagem sugerida</button><label class="upl"><input type="file" accept="image/*" id="niFile" hidden>${window.C2I.svg('camera')}<b>Enviar imagem</b><small>PNG com fundo transparente</small></label></span></div>
           <div class="field full"><label>Colocar em um pacote agora (opcional)</label><select name="pk"><option value="">Só cadastrar, sem colocar em pacote</option>${pks.map(p => `<option value="${esc(p.id)}" ${opts.pk === p.id ? 'selected' : ''}>${esc(p.name)} · ${BRL(p.price)}</option>`).join('')}</select></div>
           ${live ? `<div class="field full"><label class="toggle"><input type="checkbox" name="test"> Testar no jogo depois de salvar</label><input name="gid" placeholder="Seu ID na cidade (/meuid)" value="${esc(gid)}" style="margin-top:8px"></div>` : ''}
           <div class="full" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm">Salvar item</button>${type ? '' : '<button type="button" class="btn ghost sm" id="niBack">Voltar</button>'}<button type="button" class="btn ghost sm" data-close>Cancelar</button></div>
@@ -1485,12 +1511,18 @@ function catalog() {
         if (k === 'commands' && code && !/\{(id|source)\}/.test(code)) w.push('Sem {id}: o comando não sabe para qual jogador vai.');
         if (k === 'vehicles' && code && code !== code.toLowerCase() && code !== code.toUpperCase()) w.push('Misturou maiúsculas e minúsculas: use igual à sua garagem.');
         $('#niWarn').textContent = w.join(' ');
-        const im = niImage || giveImg(A.type, code, null);
-        $('#niImg').innerHTML = im ? `<img src="${esc(im)}" alt="" onerror="this.parentNode.innerHTML=window.C2I.svg('${A.type === 'vehicle' ? 'car' : 'bag'}')+'<em>sem imagem</em>'">` : window.C2I.svg({ item: 'bag', vehicle: 'car', group: 'crown', command: 'star' }[A.type]);
+        $('#niImg').innerHTML = niImage ? `<img src="${esc(niImage)}" alt="">` : window.C2I.svg({ item: 'bag', vehicle: 'car', group: 'crown', command: 'star' }[A.type]) + '<em>sem imagem</em>';
+        const sb = $('#niSug'); if (sb) sb.hidden = !code || !suggestImg(A.type, code) || !!niImage;
         $('#niPrev').textContent = code ? (k === 'items' ? a.amount + 'x ' + label : k === 'groups' ? label + (a.days ? ' · ' + a.days + ' dias' : ' · permanente') : k === 'vehicles' ? 'Veículo: ' + label : label) : '-';
       };
-      let niImage = '';
+      let niImage = niImg0; niImg0 = '';
       F.addEventListener('input', upd);
+      const keep = () => ({ code: F.code.value, label: F.label.value, qty: F.qty?.value, days: F.days?.value, pk: F.pk.value, gid: F.gid?.value, test: F.test?.checked });
+      $('#niSug').onclick = () => {
+        const v = keep();
+        reviewImage({ name: v.label, code: v.code.trim(), type: A.type, onUse: url => { reopen(v, url); } });
+      };
+      const reopen = (v, url) => { niImg0 = url || ''; step2(); const G = $('#niF'); G.code.value = v.code; G.label.value = v.label; if (G.qty) G.qty.value = v.qty; if (G.days) G.days.value = v.days; G.pk.value = v.pk; if (G.gid) G.gid.value = v.gid; if (G.test) G.test.checked = v.test; G.dispatchEvent(new Event('input')); };
       $('#niFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { e.target.closest('label').querySelector('small').textContent = 'Enviando...'; niImage = await upImage(f); e.target.closest('label').querySelector('small').textContent = f.name; upd(); } catch (err) { toast(err.message || 'Imagem inválida', 1); } };
       $$('#niF [data-dd]').forEach(b => b.onclick = () => { F.days.value = b.dataset.dd; upd(); });
       $('#niBack')?.addEventListener('click', step1);
@@ -1534,7 +1566,11 @@ function catalog() {
     const t = e.target.closest('button'); if (!t) return;
     if (t.dataset.pe) return editDelivery(t.dataset.pe);
     if (t.dataset.ct2) { catT = t.dataset.ct2; return draw(); }
-    if (t.dataset.imgx) { const [k, i] = t.dataset.imgx.split(':'); delete c[k][+i].image; touch(); return draw(); }
+    if (t.dataset.rv) {
+      const [k, i] = t.dataset.rv.split(':'), x = c[k][+i];
+      if (!x.code) return toast('Preencha o nome técnico antes', 1);
+      return reviewImage({ name: x.label, code: x.code, type: CAT[k].type, current: x.image, onUse: async url => { if (url) x.image = url; else delete x.image; if (await save(true)) toast(url ? 'Imagem aprovada e salva' : 'Imagem removida'); } });
+    }
     if (t.dataset.cn) return newItem(t.dataset.cn);
     if (t.id === 'carLib') return carLibrary();
     if (t.dataset.ca) { c[t.dataset.ca].push({ code: '', label: '' }); touch(); draw(); const ins = $$(`tr[data-k=${t.dataset.ca}] [data-f=code]`); ins.at(-1)?.focus(); }
