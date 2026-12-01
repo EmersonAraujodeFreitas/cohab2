@@ -276,7 +276,7 @@ function dash() {
     <div class="two">
       <div class="panel"><h3>Servidor FiveM <span class="dotlive ${st.online ? 'on' : ''}"></span></h3>
         ${st.online ? `<p>Conectado · <b>${st.players}/${st.maxPlayers}</b> jogadores online.</p>` : `<p style="color:var(--muted)">O resource <b>cohab2_loja</b> ainda não se conectou${st.lastSeen ? ` (último sinal: ${dt(st.lastSeen)})` : ''}. Veja a aba <a style="color:var(--sodium);cursor:pointer" data-go="fivem">Integração FiveM</a>.</p>`}
-        <p style="color:var(--muted);margin:0">Pix automático: <b style="color:${D.settings.mpConfigured ? 'var(--ok)' : 'var(--sodium)'}">${D.settings.mpConfigured ? 'Mercado Pago ativo' : 'não configurado (modo manual)'}</b></p>
+        <p style="color:var(--muted);margin:0">Pix automático: <b style="color:${D.settings.mpConfigured ? 'var(--ok)' : 'var(--sodium)'}">${D.settings.mpConfigured ? 'Mercado Pago conectado' : 'Mercado Pago não conectado (Pix manual)'}</b> · <a data-go="finance" style="color:var(--sodium);cursor:pointer">Financeiro</a></p>
       </div>
       <div class="panel"><h3>Mais vendidos</h3>${topSellers(paid)}</div>
     </div>
@@ -307,16 +307,18 @@ function readiness() {
   const nCat = ['items', 'vehicles', 'groups', 'commands'].reduce((n, k) => n + ((D.catalog || {})[k] || []).length, 0);
   const wh = srv ? (s.deliveryWebhook || s.discordWebhook) : localStorage.getItem('c2_webhook');
   const L = [
+    [s.storeOpen !== false, 'Loja aberta para compras', s.storeOpen !== false ? 'Jogadores podem comprar pelo site' : 'A loja está FECHADA: ninguém consegue comprar', 'settings'],
     [!!s.framework, 'Base do servidor escolhida', s.framework ? BASES[s.framework] : 'Creative, vRPex, QBCore, ESX...', 'fivem'],
     srv ? [!!st.online, 'Resource cohab2_loja conectado', st.online ? `${st.players}/${st.maxPlayers} jogadores agora` : 'Instale o resource e cole a chave da API', 'fivem']
         : [!!s.fivemCode, 'Código do servidor (status ao vivo no site)', s.fivemCode ? 'cfx.re/join/' + s.fivemCode : 'Cole o código cfx.re/join', 'fivem'],
     [nCat > 0, 'Itens do jogo cadastrados', nCat + ' nomes técnicos na lista', 'catalog'],
     [!noDel.length, 'Todo pacote à venda tem entrega', noDel.length ? noDel.map(p => p.name).join(', ') + ' sem entrega' : 'Tudo certo', 'catalog'],
     [!broken.length, 'Cards entregam o que prometem', broken.length ? broken.length + ' pacote(s) com aviso' : 'Nenhuma promessa sem entrega', 'catalog'],
-    ...(srv ? [] : [[!!s.apiUrl, 'Compra pelo site com Mercado Pago', s.apiUrl ? 'Servidor da loja: ' + s.apiUrl : 'Informe o servidor da loja em Configurações', 'settings']]),
+    ...(MODE === 'github' ? [[!!remote(), 'Loja conectada ao servidor (Cloudflare)', remote() ? remote().url.replace(/^https?:\/\//, '') : (s.apiUrl ? 'Entre em Financeiro para conectar' : 'Informe o servidor da loja em Configurações'), s.apiUrl ? 'finance' : 'settings']] : []),
     [!!wh, 'Discord da cidade conectado', wh ? 'Avisos e entregas vão pro canal' : 'Cole o webhook em Configurações', 'settings'],
   ];
-  if (srv) L.push([!!s.mpConfigured, 'Mercado Pago configurado', s.mpConfigured ? 'Pagou, aprovou e liberou sozinho' : 'Cole o Access Token em Configurações', 'settings'], [!!s.siteUrl, 'Volta pro site depois de pagar', s.siteUrl || 'Informe o endereço do site em Configurações', 'settings'], [!!s.publicUrl, 'Endereço público do site', s.publicUrl || 'Necessário para links e imagens no Discord', 'settings']);
+  if (srv) L.push([!!s.mpConfigured, 'Mercado Pago conectado', s.mpConfigured ? 'Pagou, aprovou e liberou sozinho' : 'Cole o Access Token na aba Financeiro', 'finance'], [!!s.siteUrl, 'Volta pro site depois de pagar', s.siteUrl || 'Informe o endereço do site em Financeiro', 'finance']);
+  if (MODE === 'server') L.push([!!s.publicUrl, 'Endereço público do site', s.publicUrl || 'Necessário para links e imagens no Discord', 'settings']);
   const ok = L.filter(x => x[0]).length, pct = Math.round(ok / L.length * 100);
   return `<div class="panel"><div class="panel-h"><div style="display:flex;align-items:center;gap:16px"><div class="ring" style="--p:${pct}"><b>${pct}%</b></div><div><h3 style="margin:0">Prontidão da cidade</h3><p class="help" style="margin:4px 0 0">${ok} de ${L.length} itens prontos para vender e entregar sozinho.</p></div></div></div>
     <div class="chk">${L.map(([v, t, d, go]) => `<div class="chk-it ${v ? 'ok' : 'no'}">${window.C2I.svg(v ? 'check' : 'alert')}<span>${esc(t)}<small>${esc(d)}</small></span>${v ? '' : `<button class="mini y" data-go="${go}">Resolver</button>`}</div>`).join('')}</div></div>`;
@@ -429,6 +431,7 @@ function store() {
         ${draft.categories.map((c, i) => `<div class="keyline" style="margin-bottom:8px"><input value="${esc(c.name)}" data-cn="${i}" style="color:var(--txt);font-family:var(--body)"><input value="${esc(c.id)}" data-ci="${i}" style="max-width:120px" title="ID"><button class="mini bad" data-cd="${i}">×</button></div>`).join('')}</div>
       <div class="panel" ${MODE === 'github' && !remote() ? 'hidden' : ''}><h3>Cupons <button class="mini ok" id="addCp">+ Cupom</button></h3>
         <table class="tbl"><thead><tr><th>Código</th><th>%</th><th>Limite</th><th>Usos</th><th>Ativo</th><th></th></tr></thead><tbody>
+        ${draft.coupons.length ? '' : '<tr><td colspan="6"><div class="empty-mini">Nenhum cupom ainda. Crie um para campanhas, sorteios ou parceiros (ex.: <b>COHAB10</b> = 10% de desconto).</div></td></tr>'}
         ${draft.coupons.map((c, i) => `<tr><td><input value="${esc(c.code)}" data-kc="${i}" style="width:110px;height:34px;padding:0 8px;border-radius:8px;background:var(--asphalt);border:1px solid var(--line2);text-transform:uppercase"></td><td><input type="number" value="${c.percent}" data-kp="${i}" min="1" max="100" style="width:64px;height:34px;padding:0 8px;border-radius:8px;background:var(--asphalt);border:1px solid var(--line2)"></td><td><input type="number" value="${c.maxUses || ''}" data-km="${i}" placeholder="∞" style="width:70px;height:34px;padding:0 8px;border-radius:8px;background:var(--asphalt);border:1px solid var(--line2)"></td><td class="mono">${c.uses || 0}</td><td><label class="toggle"><input type="checkbox" data-ka="${i}" ${c.active ? 'checked' : ''}></label></td><td><button class="mini bad" data-kd="${i}">×</button></td></tr>`).join('')}
         </tbody></table></div>
     </div>
@@ -534,13 +537,13 @@ let ordF = { q: '', s: 'all' };
 const STL = { pending: 'Aguardando Pix', paid: 'Pago · entregando', delivered: 'Entregue', cancelled: 'Cancelado' };
 function orderTable(list) {
   if (!list.length) return '<p style="color:var(--muted)">Nenhum pedido.</p>';
-  return `<div class="scroll-x"><table class="tbl"><thead><tr><th>Código</th><th>Data</th><th>ID jogo</th><th>Itens</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>
+  return `<div class="scroll-x"><table class="tbl tbl-cards"><thead><tr><th>Código</th><th>Data</th><th>ID jogo</th><th>Itens</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>
   ${list.map(o => {
     const err = o.delivery?.status === 'error', wait = o.delivery?.status === 'waiting';
-    return `<tr><td class="mono"><a style="cursor:pointer;color:var(--sodium)" data-od="${o.id}">${esc(o.code)}</a></td><td class="mono">${dt(o.createdAt)}</td><td class="mono">${esc(o.gameId)}</td>
-      <td>${o.items.map(i => `${i.qty}× ${esc(i.name)}`).join(', ')}</td><td class="mono">${BRL(o.total)}</td>
-      <td><span class="st ${err ? 'error' : o.status}">${err ? 'Erro na entrega' : wait ? 'Aguardando jogador' : STL[o.status]}</span></td>
-      <td style="text-align:right;white-space:nowrap">
+    return `<tr><td class="mono" data-l="Pedido"><a style="cursor:pointer;color:var(--sodium)" data-od="${o.id}">${esc(o.code)}</a></td><td class="mono" data-l="Data">${dt(o.createdAt)}</td><td class="mono" data-l="ID no jogo">${esc(o.gameId)}${o.delivery?.player ? ` <small style="color:var(--dim)">${esc(o.delivery.player)}</small>` : ''}</td>
+      <td data-l="Itens">${o.items.map(i => `${i.qty}× ${esc(i.name)}`).join(', ')}</td><td class="mono" data-l="Total">${o.total == null ? '-' : BRL(o.total)}</td>
+      <td data-l="Status"><span class="st ${err ? 'error' : o.status}">${err ? 'Erro na entrega' : wait ? 'Aguardando jogador' : STL[o.status]}</span></td>
+      <td class="acts" style="text-align:right;white-space:nowrap">
         ${o.status === 'pending' ? `<button class="mini ok" data-oa="${o.id}:approve">Aprovar</button> <button class="mini bad" data-oa="${o.id}:cancel">Cancelar</button>` : ''}
         ${['paid', 'delivered'].includes(o.status) ? `<button class="mini y" data-oa="${o.id}:redeliver">Reenviar</button>` : ''}
         ${o.status === 'paid' ? ` <button class="mini" data-oa="${o.id}:delivered">Marcar entregue</button>` : ''}
@@ -551,12 +554,18 @@ function bindOrderActions() {
   $('#tab').onclick = async e => {
     const od = e.target.closest('[data-od]'); if (od) return orderDetail(D.orders.find(o => o.id === od.dataset.od));
     const b = e.target.closest('[data-oa]'); if (!b) return;
+    orderAct(b);
+  };
+}
+async function orderAct(b) {
+  {
     const [id, act] = b.dataset.oa.split(':');
     const msg = { approve: 'Aprovar este pagamento manualmente? A entrega será enviada ao servidor.', cancel: 'Cancelar este pedido?', redeliver: 'Enviar a entrega de novo para o servidor? (o jogador recebe tudo outra vez)', delivered: 'Marcar como entregue sem passar pelo servidor?' }[act];
     if (!confirm(msg)) return;
-    try { await api(`/api/admin/orders/${id}/${act}`, 'POST'); await reload(); render(); toast('Pedido atualizado'); } catch (err) { toast(err.message, 1); }
-  };
+    try { await api(`/api/admin/orders/${id}/${act}`, 'POST'); closeModal(); await reload(); render(); toast('Pedido atualizado'); } catch (err) { toast(err.message, 1); }
+  }
 }
+document.addEventListener('click', e => { const b = e.target.closest('#modBox [data-oa]'); if (b) orderAct(b); });
 function orders() {
   $('#tabActions').innerHTML = `<button class="btn ghost sm" id="refresh">Atualizar</button><button class="btn ghost sm" id="csv">Exportar CSV</button>`;
   $('#refresh').onclick = async () => { await reload(); orders(); };
@@ -571,7 +580,7 @@ function orders() {
     $('#ordList').innerHTML = orderTable(list);
   };
   $('#tab').innerHTML = `<div class="panel"><div class="filters"><input id="oq" placeholder="Buscar código, ID, e-mail, Discord…" value="${esc(ordF.q)}">
-    ${[['all', 'Todos'], ['pending', 'Aguardando'], ['paid', 'Entregando'], ['error', 'Com erro'], ['delivered', 'Entregues'], ['cancelled', 'Cancelados']].map(([k, v]) => `<button class="mini ${ordF.s === k ? 'y' : ''}" data-of="${k}">${v}</button>`).join('')}</div><div id="ordList"></div></div>`;
+    ${[['all', 'Todos'], ['pending', 'Aguardando'], ['paid', 'Entregando'], ['error', 'Com erro'], ['delivered', 'Entregues'], ['cancelled', 'Cancelados']].map(([k, v]) => `<button class="mini ${ordF.s === k ? 'y' : ''}" data-of="${k}">${v} <em class="cnt">${D.orders.filter(o => k === 'all' || o.status === k || (k === 'error' && o.delivery?.status === 'error')).length}</em></button>`).join('')}</div><div id="ordList"></div></div>`;
   draw();
   $('#oq').oninput = e => { ordF.q = e.target.value; draw(); };
   $('#tab').addEventListener('click', e => { const f = e.target.closest('[data-of]'); if (f) { ordF.s = f.dataset.of; orders(); } });
@@ -587,11 +596,17 @@ function orderDetail(o) {
         <div><small style="color:var(--muted)">Personagem</small><br><b>${esc(o.name || '-')}</b></div>
         <div><small style="color:var(--muted)">E-mail</small><br><b>${esc(o.email)}</b></div>
         <div><small style="color:var(--muted)">Discord</small><br><b>${esc(o.discord || '-')}</b></div>
-        <div><small style="color:var(--muted)">Pagamento</small><br><b>${o.payMode === 'pix' ? 'Pix Mercado Pago' : 'Manual'}${o.paymentId ? ' · #' + esc(o.paymentId) : ''}</b></div>
-        <div><small style="color:var(--muted)">Total</small><br><b>${BRL(o.total)}</b>${o.coupon ? ` <small>(cupom ${esc(o.coupon)} −${BRL(o.discount)})</small>` : ''}</div>
+        <div><small style="color:var(--muted)">Pagamento</small><br><b>${({ pix: 'Pix · Mercado Pago', checkout: 'Cartão/boleto · Mercado Pago', manual: 'Pix manual', teste: 'Entrega de teste' })[o.payMode] || '-'}${o.paymentId ? ' · #' + esc(o.paymentId) : ''}</b></div>
+        <div><small style="color:var(--muted)">Total</small><br><b>${o.total == null ? '-' : BRL(o.total)}</b>${o.coupon ? ` <small>(cupom ${esc(o.coupon)} −${BRL(o.discount)})</small>` : ''}</div>
       </div>
       <div class="panel" style="margin:0"><h3>Itens</h3>${o.items.map(i => `<div style="display:flex;justify-content:space-between"><span>${i.qty}× ${esc(i.name)}</span><span class="mono">${BRL(i.price * i.qty)}</span></div>`).join('')}</div>
-      <div class="panel" style="margin:0"><h3>Histórico</h3><ul class="hist">${o.history.map(h => `<li><small>${dt(h.at)}</small><span>${esc(h.msg)}</span></li>`).join('')}</ul></div>
+      <div class="panel" style="margin:0"><h3>Entrega no jogo</h3><p style="margin:0">${o.delivery ? `<span class="st ${o.delivery.status === 'error' ? 'error' : o.delivery.status === 'delivered' ? 'delivered' : 'paid'}">${({ queued: 'Na fila do servidor', waiting: 'Aguardando o jogador entrar', delivered: 'Entregue', error: 'Erro na entrega' })[o.delivery.status] || o.delivery.status}</span>${o.delivery.player ? ' para <b>' + esc(o.delivery.player) + '</b>' : ''}${o.delivery.error ? `<br><small style="color:#ff7070">${esc(o.delivery.error)}</small>` : ''}` : '<span style="color:var(--muted)">Ainda não pago</span>'}</p></div>
+      <div class="panel" style="margin:0"><h3>Histórico</h3><ul class="hist timeline">${o.history.map(h => `<li><small>${dt(h.at)}</small><span>${esc(h.msg)}</span></li>`).join('')}</ul></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        ${o.status === 'pending' && can('orders') ? `<button class="btn sm" data-oa="${o.id}:approve">Aprovar pagamento</button><button class="btn ghost sm" data-oa="${o.id}:cancel">Cancelar</button>` : ''}
+        ${['paid', 'delivered'].includes(o.status) && can('orders') ? `<button class="btn ghost sm" data-oa="${o.id}:redeliver">Reenviar para o jogo</button>` : ''}
+        <button class="btn ghost sm" type="button" onclick="navigator.clipboard.writeText('${esc(o.code)}')">Copiar código</button>
+      </div>
     </div>`);
 }
 
@@ -733,8 +748,9 @@ cohab2_teste 1 group NOME_DA_PERMISSAO 1</div>
 function settings() {
   const s = D.settings;
   const f = (k, label, ph = '', full) => `<div class="field ${full ? 'full' : ''}"><label>${label}</label><input name="${k}" value="${esc(s[k] ?? '')}" placeholder="${esc(ph)}"></div>`;
-  $('#tab').innerHTML = `<form id="sf">
-    <div class="panel"><h3>Identidade</h3><div class="form-grid">
+  $('#tab').innerHTML = `<nav class="subnav" id="sNav">${[['sId', 'Identidade'], ['sLinks', 'Links e redes'], ['sStore', 'Loja'], ['sNotif', 'Notificações']].map(([k, v], i) => `<a data-sn="${k}" class="${i ? '' : 'on'}">${v}</a>`).join('')}</nav>
+  <form id="sf">
+    <div class="panel" id="sId"><h3>Identidade</h3><div class="form-grid">
       ${f('serverName', 'Nome da cidade')}${f('tagline', 'Subtítulo curto (abaixo do nome)')}
       ${f('subtitle', 'Frase do topo do site', '', 1)}${f('announcement', 'Aviso (faixa amarela e letreiro)', '', 1)}
       <div class="field"><label>Logo completa (com o nome)</label><div class="img-pick"><img src="${esc(s.logo)}" id="logoPrev" style="width:120px;object-fit:contain;background:#000"><input type="file" accept="image/*" id="logoIn"><input type="hidden" name="logo" value="${esc(s.logo)}"></div></div>
@@ -744,19 +760,19 @@ function settings() {
       ${f('footer', 'Rodapé (crédito)')}${f('footerUrl', 'Link do crédito do rodapé', 'https://delmondesstore.squareweb.app/')}
       <label class="toggle"><input type="checkbox" name="heroStats" ${s.heroStats !== false ? 'checked' : ''}> Mostrar números no topo</label>
     </div></div>
-    <div class="panel"><h3>Links</h3><div class="form-grid">
+    <div class="panel" id="sLinks"><h3>Links e redes</h3><div class="form-grid">
       ${f('connectUrl', 'Endereço de conexão (cfx.re/join/xxxx ou IP:porta)', 'cfx.re/join/abc123')}${f('discordUrl', 'Discord', 'https://discord.gg/...')}
       <div class="field full"><label>Webhook do Discord (avisos e compras) ${MODE === 'github' ? (remote() ? '· vai também para o servidor da loja' : '· fica salvo só neste navegador até conectar o servidor da loja') : ''}</label><input name="${MODE === 'github' ? '_webhook' : 'discordWebhook'}" value="${esc(MODE === 'github' ? (localStorage.getItem('c2_webhook') || '') : (s.discordWebhook || ''))}" placeholder="https://discord.com/api/webhooks/..." autocomplete="off"><small style="color:var(--dim)">No Discord: Configurações do canal → Integrações → Webhooks → Novo webhook → Copiar URL. <a href="#" id="whTest" style="color:var(--sodium)">Testar</a></small></div>
       ${f('instagramUrl', 'Instagram')}${f('tiktokUrl', 'TikTok')}${f('youtubeUrl', 'YouTube')}${MODE === 'github' ? f('fivemCode', 'Código do servidor FiveM (cfx.re/join/...)', 'abc123') : f('publicUrl', 'Endereço público do site', 'https://seusite.com')}
     </div></div>
-    <div class="panel"><h3>Loja e pagamento</h3><div class="form-grid">
+    <div class="panel" id="sStore"><h3>Loja</h3><div class="form-grid">
       <label class="toggle full"><input type="checkbox" name="storeOpen" ${s.storeOpen !== false ? 'checked' : ''}> Loja aberta</label>
       ${f('storeNotice', 'Texto do topo da loja', '', 1)}
       ${MODE === 'github' ? `<div class="field full"><label>Servidor da loja (onde roda o pagamento do Mercado Pago e a entrega)</label><div class="keyline"><input name="apiUrl" value="${esc(s.apiUrl || '')}" placeholder="https://loja.seudominio.com.br" style="color:var(--txt);font-family:var(--body)"><button type="button" class="mini y" id="apiTest">Testar</button></div><small>O endereço do Worker da Cloudflare (ex.: https://cohab2-loja.SEU-NOME.workers.dev) ou da VPS. O site continua aqui no GitHub e as compras, o Mercado Pago e as entregas passam por esse servidor. Vazio = loja mostra "pagamento em manutenção".</small><div id="apiOut" class="help" style="margin:6px 0 0"></div></div>` : `<p class="help full" style="margin:0">Mercado Pago, formas de pagamento e Pix ficam na aba <b>Financeiro</b>, que só o dono acessa.</p>`}
 
     </div></div>
-    <div class="panel"><h3>Notificações de entrega</h3>
-      <p class="help">Quando o resource confirma que a compra caiu na conta, o site avisa no <b>Discord da cidade</b> e o jogador vê uma <b>tela exclusiva da COHAB 2</b> no jogo, com som e a lista do que recebeu.${MODE === 'github' ? ' As entregas automáticas começam quando o site estiver na VPS; o que você deixar pronto aqui já vai junto.' : ''}</p>
+    <div class="panel" id="sNotif"><h3>Notificações de compra e entrega</h3>
+      <p class="help">Quando o resource confirma que a compra caiu na conta, o site avisa no <b>Discord da cidade</b> e o jogador vê uma <b>tela exclusiva da COHAB 2</b> no jogo, com som e a lista do que recebeu.${MODE === 'github' && !remote() ? ' Conecte o servidor da loja (aba Financeiro) para os avisos automáticos funcionarem.' : ''}</p>
       <div class="form-grid">
         <label class="toggle"><input type="checkbox" name="notifyPaid" ${s.notifyPaid !== false ? 'checked' : ''}> Avisar no Discord quando o pagamento for aprovado</label>
         <label class="toggle"><input type="checkbox" name="notifyDiscord" ${s.notifyDiscord !== false ? 'checked' : ''}> Avisar no Discord quando cair no jogo</label>
@@ -771,7 +787,11 @@ function settings() {
       <div class="nprev" id="nprev"></div>
       ${MODE === 'server' || remote() ? '<div style="margin-top:14px"><button type="button" class="btn ghost sm" id="ntTest">Enviar exemplo no Discord</button></div>' : ''}
     </div>
-    <div class="dirty-bar"><span>Revise e salve. Atalho: Ctrl+S</span><button class="btn sm" type="submit">Salvar configurações</button></div></form>`;
+    <div class="dirty-bar" id="sfBar" hidden><span>Alterações não salvas · Ctrl+S</span><button class="btn ghost sm" type="button" id="sfUndo">Desfazer</button><button class="btn sm" type="submit">Salvar configurações</button></div></form>`;
+  $('#sf').addEventListener('input', () => { $('#sfBar').hidden = false; });
+  $('#sf').addEventListener('change', () => { $('#sfBar').hidden = false; });
+  $('#sfUndo').onclick = () => settings();
+  $('#sNav').onclick = e => { const a = e.target.closest('[data-sn]'); if (!a) return; $$('#sNav a').forEach(x => x.classList.toggle('on', x === a)); $('#' + a.dataset.sn).scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   $('#apiTest')?.addEventListener('click', async () => {
     const u = $('#sf [name=apiUrl]').value.trim().replace(/\/+$/, ''), out = $('#apiOut');
     if (!/^https:\/\//.test(u)) { out.innerHTML = '<span style="color:#ff7070">Use um endereço com https:// (o GitHub Pages bloqueia http).</span>'; return; }
@@ -780,7 +800,7 @@ function settings() {
       const j = await (await fetch(u + '/api/public', { cache: 'no-store' })).json();
       const m = j.settings?.payMethods || [];
       out.innerHTML = m.includes('manual') || !m.length ? '<span style="color:var(--sodium)">Servidor respondeu, mas o Mercado Pago ainda não foi configurado nele (Access Token).</span>' : `<span style="color:var(--ok)">Conectado! Pagamentos ativos: ${m.map(x => x === 'pix' ? 'Pix' : 'Cartão/boleto').join(' e ')}. ${j.packages?.length || 0} pacotes no servidor.</span>`;
-    } catch { out.innerHTML = '<span style="color:#ff7070">Não respondeu. Confira se o site está rodando na VPS com HTTPS e se o endereço está certo.</span>'; }
+    } catch { out.innerHTML = '<span style="color:#ff7070">Não respondeu. Confira o endereço (ex.: https://cohab2.SEU-NOME.workers.dev) e se a publicação na Cloudflare terminou.</span>'; }
   });
   const prevN = () => {
     const g = n => $(`#sf [name=${n}]`), on = n => g(n)?.checked;
@@ -1158,7 +1178,10 @@ function sales() {
   });
   const [yy, mm] = saleMonth.split('-').map(Number); const days = new Date(yy, mm, 0).getDate();
   const maxDay = Math.max(1, ...Object.values(byDay));
-  $('#tabActions').innerHTML = `<input type="month" id="mSel" value="${saleMonth}" style="height:40px;padding:0 10px;border-radius:10px;background:var(--concrete);border:1px solid var(--line2);color:var(--txt)"><button class="btn ghost sm" id="sCsv">Exportar CSV</button>`;
+  const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  const months = Array.from({ length: 24 }, (_, i) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); });
+  if (!months.includes(saleMonth)) months.unshift(saleMonth);
+  $('#tabActions').innerHTML = `<select id="mSel" class="sel-pill">${months.map(m => `<option value="${m}" ${m === saleMonth ? 'selected' : ''}>${MESES[+m.slice(5) - 1]} de ${m.slice(0, 4)}</option>`).join('')}</select><button class="btn ghost sm" id="sCsv">Exportar CSV</button>`;
   $('#tab').innerHTML = `
     <div class="cards">
       <div class="kpi"><small>Faturamento</small><b>${BRL(total)}</b><span>${String(mm).padStart(2, '0')}/${yy}</span></div>
@@ -1256,11 +1279,12 @@ function pkMissing(p, c = D.catalog || {}) {
 }
 /* -------------------------------------------------------------- ITENS DO JOGO (catálogo para o programador) */
 const CAT = {
-  items: { name: 'Itens do inventário', type: 'item', code: 'Nome do item (spawn)', ph: 'ex.: radio', extra: 'Qtd. padrão', help: 'O nome exato do item como está no inventário da base (Creative: config de itens; vRPex: itemlist; QBCore: shared/items.lua; ESX: tabela items).' },
-  vehicles: { name: 'Veículos', type: 'vehicle', code: 'Modelo (spawn)', ph: 'ex.: sultanrs', extra: null, help: 'O nome de spawn do carro, o mesmo usado no /car ou na lista de veículos da garagem.' },
-  groups: { name: 'Grupos / VIP', type: 'group', code: 'Nome do grupo', ph: 'ex.: Ouro', extra: 'Dias padrão', help: 'O grupo ou permissão que o jogador recebe (Creative/vRPex: groups.lua; QBCore/ESX: job ou grupo). Dias padrão = 0 para permanente.' },
-  commands: { name: 'Comandos de console', type: 'command', code: 'Comando', ph: 'ex.: addvip {id} ouro 30', extra: null, help: 'Qualquer comando que o console do servidor aceite. Use {id} para o ID do jogador e {source} para o número dele online.' },
+  items: { name: 'Itens do inventário', short: 'Itens', type: 'item', code: 'Nome do item (spawn)', ph: 'ex.: radio', extra: 'Qtd. padrão', help: 'O nome exato do item como está no inventário da base (Creative: config de itens; vRPex: itemlist; QBCore: shared/items.lua; ESX: tabela items).' },
+  vehicles: { name: 'Veículos', short: 'Veículos', type: 'vehicle', code: 'Modelo (spawn)', ph: 'ex.: sultanrs', extra: null, help: 'O nome de spawn do carro, o mesmo usado no /car ou na lista de veículos da garagem.' },
+  groups: { name: 'Grupos / VIP', short: 'VIP / grupos', type: 'group', code: 'Nome do grupo', ph: 'ex.: Ouro', extra: 'Dias padrão', help: 'O grupo ou permissão que o jogador recebe (Creative/vRPex: groups.lua; QBCore/ESX: job ou grupo). Dias padrão = 0 para permanente.' },
+  commands: { name: 'Comandos de console', short: 'Comandos', type: 'command', code: 'Comando', ph: 'ex.: addvip {id} ouro 30', extra: null, help: 'Qualquer comando que o console do servidor aceite. Use {id} para o ID do jogador e {source} para o número dele online.' },
 };
+let catQ = '', catT = 'all';
 function catCount() { const c = D.catalog || {}; return Object.keys(CAT).reduce((n, k) => n + (c[k] || []).length, 0); }
 function catDatalists() {
   const c = D.catalog || {};
@@ -1298,11 +1322,11 @@ function catalog() {
     const pks = D.packages || [];
     return `<div class="panel"><h3>Entregas por pacote</h3>
       <p class="help">O que cada pacote da loja <b>promete</b> no card e o que ele <b>entrega de verdade</b> no jogo. Clique em <b>Configurar</b> para escolher da lista de itens abaixo.</p>
-      ${pks.length ? `<div class="scroll-x"><table class="tbl"><thead><tr><th>Pacote</th><th>Promete no site</th><th>Entrega no jogo</th><th></th></tr></thead><tbody>${pks.map(p => { const miss = missing(p); return `<tr>
-        <td><b>${esc(p.name)}</b><br><small style="color:var(--dim)">${BRL(p.price)}${p.active === false ? ' · oculto' : p.available === false ? ' · indisponível' : ''}</small></td>
-        <td style="max-width:260px"><small>${(p.perks || []).map(esc).join('<br>') || '-'}</small></td>
-        <td>${(p.actions || []).map(a => `<span class="st delivered" style="display:inline-block;margin:2px 4px 2px 0">${chip(a)}</span>`).join('') || ''}${miss.map(m => `<div class="cat-warn">${window.C2I.svg('alert')} ${esc(m)}</div>`).join('')}</td>
-        <td style="text-align:right"><button type="button" class="mini y" data-pe="${esc(p.id)}">Configurar</button></td></tr>`; }).join('')}</tbody></table></div>` : '<p class="help">Nenhum pacote cadastrado. Crie em Loja e pacotes.</p>'}
+      ${pks.length ? `<div class="scroll-x"><table class="tbl tbl-cards"><thead><tr><th>Pacote</th><th>Promete no site</th><th>Entrega no jogo</th><th></th></tr></thead><tbody>${pks.map(p => { const miss = missing(p); return `<tr>
+        <td data-l="Pacote"><b>${esc(p.name)}</b><br><small style="color:var(--dim)">${BRL(p.price)}${p.active === false ? ' · oculto' : p.available === false ? ' · indisponível' : ''}</small></td>
+        <td data-l="Promete no site" style="max-width:260px"><small>${(p.perks || []).map(esc).join('<br>') || '-'}</small></td>
+        <td data-l="Entrega no jogo">${(p.actions || []).map(a => `<span class="st delivered" style="display:inline-block;margin:2px 4px 2px 0">${chip(a)}</span>`).join('') || ''}${miss.map(m => `<div class="cat-warn">${window.C2I.svg('alert')} ${esc(m)}</div>`).join('')}</td>
+        <td class="acts" style="text-align:right"><button type="button" class="mini y" data-pe="${esc(p.id)}">Configurar</button></td></tr>`; }).join('')}</tbody></table></div>` : '<p class="help">Nenhum pacote cadastrado. Crie em Loja e pacotes.</p>'}
     </div>`;
   };
   const editDelivery = id => {
@@ -1317,12 +1341,13 @@ function catalog() {
     openModal(`<h3>Entrega no jogo: ${esc(p.name)}</h3>
       <p class="help">Promete no site: ${(p.perks || []).map(esc).join(' · ') || '-'}</p>
       <div id="dlRows">${(p.actions || []).map(line).join('')}</div>
-      <button type="button" class="mini ok" id="dlAdd">+ Adicionar entrega</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="mini ok" id="dlAdd">+ Adicionar entrega</button><button type="button" class="mini" id="dlNew">Não está na lista? Cadastrar item novo</button></div>
       <div style="display:flex;gap:8px;margin-top:16px"><button class="btn sm" id="dlSave">Salvar entrega do pacote</button><button class="btn ghost sm" type="button" onclick="document.getElementById('mod').hidden=true">Cancelar</button></div>`);
     const box = $('#dlRows');
     const read = row => { const type = $('[data-a=type]', row).value, v = $('[data-a=value]', row).value, ex = $('[data-a=extra]', row).value;
       const r = { type, value: type === 'money' ? Number(v) || 0 : v }; if (type === 'item') r.amount = Number(ex) || 1; if (type === 'group') r.days = Number(ex) || 0; return r; };
     $('#dlAdd').onclick = () => box.insertAdjacentHTML('beforeend', line());
+    $('#dlNew').onclick = () => newItem(null, { pk: p.id });
     box.onclick = e => { if (e.target.closest('[data-arm]')) e.target.closest('.act-row').remove(); };
     box.onchange = e => {
       const row = e.target.closest('.act-row'); if (!row) return;
@@ -1337,32 +1362,103 @@ function catalog() {
     };
   };
   const draw = () => {
+    const q = norm(catQ.trim());
+    const match = x => !q || norm(x.code + ' ' + (x.label || '') + ' ' + (x.note || '')).includes(q);
+    const total = Object.keys(CAT).reduce((n, k) => n + c[k].length, 0);
     $('#tab').innerHTML = `
-    <div class="panel"><h3>Para o programador da cidade</h3>
-      <p class="help" style="margin:0">Cadastre aqui os nomes <b>técnicos</b> do que a loja pode entregar no jogo: itens, carros, grupos/VIP e comandos. Depois, em <b>Loja e pacotes → Entrega automática</b>, a staff só escolhe da lista, sem precisar saber o nome de spawn. Quem executa a entrega é o resource <b>cohab2_loja</b> (base: <b>${esc(BASES[D.settings.framework] || 'não escolhida')}</b>, troque em Integração FiveM).</p>
-      <div class="form-grid" style="margin-top:14px"><div class="field"><label>ID do jogador para os testes (veja com /meuid)</label><input id="catGid" placeholder="ex.: 1" value="${esc(sessionStorage.getItem('c2_tgid') || '')}"></div>
-      <div class="field"><label>&nbsp;</label><span class="help" style="margin:0">${MODE === 'server' ? 'O botão <b>Testar</b> manda a entrega de verdade para esse ID (ele precisa estar na cidade).' : 'No modo GitHub o botão <b>Testar</b> copia o comando para colar no console do servidor (F8 do txAdmin).'}</span></div></div>
+    <div class="cat-hero">
+      <div class="cat-steps">${[['gem', 'Cadastre o item', 'Nome técnico do jogo + nome bonito para a staff'], ['store', 'Coloque no pacote', 'Escolha em qual pacote ele é entregue'], ['play', 'Teste no jogo', 'Manda para o seu ID e confere na hora']].map(([i, t, d], n) => `<div class="cs"><span>${n + 1}</span>${window.C2I.svg(i)}<b>${t}</b><small>${d}</small></div>`).join('')}</div>
+      <div class="cat-cta"><button type="button" class="btn" id="catNew">+ Cadastrar item</button>
+        <div class="field" style="margin:0"><label>Seu ID para testes (/meuid)</label><input id="catGid" placeholder="ex.: 1" value="${esc(sessionStorage.getItem('c2_tgid') || '')}"></div></div>
     </div>
-    ${pkPanel()}
-    ${Object.entries(CAT).map(([k, A]) => `
+        ${pkPanel()}
+    <div class="cat-bar"><div class="cat-search">${window.C2I.svg('search')}<input id="catQ" placeholder="Buscar item, carro, VIP ou comando… (${total} cadastrados)" value="${esc(catQ)}"></div>
+      <div class="chips">${[['all', 'Todos', total], ...Object.entries(CAT).map(([k, A]) => [k, A.short, c[k].length])].map(([k, n, cnt]) => `<button type="button" class="mini ${catT === k ? 'y' : ''}" data-ct2="${k}">${n} <em class="cnt">${cnt}</em></button>`).join('')}</div></div>
+    ${Object.entries(CAT).filter(([k]) => catT === 'all' || catT === k).map(([k, A]) => `
     <div class="panel"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">${A.name} <small style="color:var(--dim);font-weight:500">(${c[k].length})</small></h3>
-      <span style="display:flex;gap:6px"><button type="button" class="mini" data-cp="${k}">Colar lista</button><button type="button" class="mini ok" data-ca="${k}">+ Adicionar</button></span></div>
+      <span style="display:flex;gap:6px"><button type="button" class="mini" data-cp="${k}">Colar lista</button><button type="button" class="mini ok" data-cn="${k}">+ Cadastrar</button></span></div>
       <p class="help">${A.help}</p>
-      ${c[k].length ? `<div class="scroll-x"><table class="tbl cat-tbl"><thead><tr><th>${A.code}</th><th>Nome exibido</th>${A.extra ? `<th>${A.extra}</th>` : ''}<th>Observação</th><th></th></tr></thead><tbody>${c[k].map((x, i) => row(k, x, i)).join('')}</tbody></table></div>` : '<p class="help" style="margin:0;color:var(--dim)">Nada cadastrado ainda.</p>'}
+      ${c[k].length ? `<div class="scroll-x"><table class="tbl cat-tbl"><thead><tr><th>${A.code}</th><th>Nome exibido</th>${A.extra ? `<th>${A.extra}</th>` : ''}<th>Observação</th><th></th></tr></thead><tbody>${c[k].map((x, i) => match(x) ? row(k, x, i) : '').join('') || `<tr><td colspan="6"><div class="empty-mini">Nada encontrado para "${esc(catQ)}".</div></td></tr>`}</tbody></table></div>` : '<p class="help" style="margin:0;color:var(--dim)">Nada cadastrado ainda.</p>'}
     </div>`).join('')}
     <div class="panel"><h3>Dinheiro</h3><p class="help" style="margin:0">Não precisa cadastrar: no pacote, escolha <b>Dinheiro (banco)</b> e digite o valor. A conta que recebe (banco ou carteira) é definida no <b>config.lua</b> do resource.</p></div>`;
-    $('#tabActions').innerHTML = `<button class="btn sm" id="catSave" ${changed ? '' : 'disabled'}>Salvar itens</button>`;
-    $('#catSave').onclick = save;
+    $('#tabActions').innerHTML = `<button class="btn ghost sm" id="catNew2">+ Cadastrar item</button><button class="btn sm" id="catSave" ${changed ? '' : 'disabled'}>Salvar alterações</button>`;
+    $('#catSave').onclick = () => save();
+    $('#catNew').onclick = $('#catNew2').onclick = () => newItem();
+    $('#catQ').oninput = e => { catQ = e.target.value; const pos = e.target.selectionStart; draw(); const i = $('#catQ'); i.focus(); i.setSelectionRange(pos, pos); };
   };
   const touch = () => { changed = true; const b = $('#catSave'); if (b) b.disabled = false; };
-  const save = async () => {
+  const save = async (quiet) => {
     const out = {};
     for (const k of Object.keys(CAT)) {
       const seen = new Set();
       out[k] = c[k].map(x => ({ ...x, code: String(x.code || '').trim(), label: String(x.label || '').trim(), note: String(x.note || '').trim() }))
         .filter(x => x.code && !seen.has(x.code) && seen.add(x.code));
     }
-    try { await api('/api/admin/catalog', 'PUT', out); await reload(); changed = false; toast(MODE === 'github' ? 'Itens salvos. O site atualiza em cerca de 1 minuto.' : 'Itens salvos.'); catalog(); } catch (err) { toast(err.message, 1); }
+    try { await api('/api/admin/catalog', 'PUT', out); await reload(); changed = false; if (!quiet) toast(MODE === 'github' ? 'Itens salvos. O site atualiza em cerca de 1 minuto.' : 'Itens salvos.'); catalog(); return true; } catch (err) { toast(err.message, 1); return false; }
+  };
+  /* ---------- assistente: cadastrar item em 3 passos */
+  const TIPOS = { items: ['bag', 'Item do inventário', 'Rádio, lockpick, identidade...'], vehicles: ['car', 'Veículo', 'Carro, moto, helicóptero'], groups: ['crown', 'VIP / grupo', 'VIP Ouro, permissão, cargo'], commands: ['star', 'Comando', 'Casa, mansão, qualquer comando do console'] };
+  const EX = { items: ['radio', 'Rádio'], vehicles: ['sultan', 'Sultan RS'], groups: ['VipOuro', 'VIP Ouro'], commands: ['addhouse {id} mansao', 'Mansão VIP'] };
+  const newItem = (type, opts = {}) => {
+    let k = type || null;
+    const pks = D.packages || [];
+    const step1 = () => openModal(`<h3>Cadastrar item do jogo</h3><p class="help">O que esse item é no jogo?</p>
+      <div class="type-pick">${Object.entries(TIPOS).map(([t, [ic, n, d]]) => `<button type="button" data-tp="${t}">${window.C2I.svg(ic)}<b>${n}</b><small>${d}</small></button>`).join('')}</div>
+      <p class="help" style="margin:12px 0 0">Dinheiro não precisa cadastrar: no pacote é só escolher <b>Dinheiro (banco)</b> e digitar o valor.</p>`) || bind1();
+    const bind1 = () => $$('#modBox [data-tp]').forEach(b => b.onclick = () => { k = b.dataset.tp; step2(); });
+    const step2 = () => {
+      const A = CAT[k], [ic, n] = TIPOS[k], [exC, exL] = EX[k], gid = sessionStorage.getItem('c2_tgid') || '';
+      const live = MODE === 'server' || remote();
+      openModal(`<h3>${window.C2I.svg(ic)} ${n}</h3>
+        <form id="niF" class="form-grid">
+          <div class="field"><label>${A.code}</label><input name="code" required autocomplete="off" placeholder="ex.: ${esc(exC)}" class="mono"><small id="niWarn" class="ni-warn"></small></div>
+          <div class="field"><label>Nome que a staff e o jogador veem</label><input name="label" placeholder="ex.: ${esc(exL)}"></div>
+          ${k === 'items' ? `<div class="field"><label>Quantidade padrão</label><input name="qty" type="number" min="1" value="1"></div>` : ''}
+          ${k === 'groups' ? `<div class="field"><label>Dias de duração</label><div class="days"><input name="days" type="number" min="0" value="30">${[7, 15, 30, 60, 0].map(d => `<button type="button" class="mini" data-dd="${d}">${d ? d + 'd' : 'Para sempre'}</button>`).join('')}</div></div>` : ''}
+          <div class="field full"><p class="help" style="margin:0">${A.help}</p></div>
+          <div class="ni-prev full"><small>COMO VAI APARECER</small><span id="niPrev">-</span></div>
+          <div class="field full"><label>Colocar em um pacote agora (opcional)</label><select name="pk"><option value="">Só cadastrar, sem colocar em pacote</option>${pks.map(p => `<option value="${esc(p.id)}" ${opts.pk === p.id ? 'selected' : ''}>${esc(p.name)} · ${BRL(p.price)}</option>`).join('')}</select></div>
+          ${live ? `<div class="field full"><label class="toggle"><input type="checkbox" name="test"> Testar no jogo depois de salvar</label><input name="gid" placeholder="Seu ID na cidade (/meuid)" value="${esc(gid)}" style="margin-top:8px"></div>` : ''}
+          <div class="full" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm">Salvar item</button>${type ? '' : '<button type="button" class="btn ghost sm" id="niBack">Voltar</button>'}<button type="button" class="btn ghost sm" data-close>Cancelar</button></div>
+        </form>`);
+      const F = $('#niF');
+      const upd = () => {
+        const code = F.code.value.trim(), label = F.label.value.trim() || code;
+        const a = { type: A.type, value: code, amount: Number(F.qty?.value) || 1, days: Number(F.days?.value) || 0 };
+        const w = [];
+        if (code && c[k].some(x => x.code === code)) w.push('Já existe na lista: salvar atualiza o nome.');
+        if (k !== 'commands' && /\s/.test(code)) w.push('Nome técnico não costuma ter espaço. Confira no jogo.');
+        if (k === 'commands' && code && !/\{(id|source)\}/.test(code)) w.push('Sem {id}: o comando não sabe para qual jogador vai.');
+        if (k === 'vehicles' && code && code !== code.toLowerCase() && code !== code.toUpperCase()) w.push('Misturou maiúsculas e minúsculas: use igual à sua garagem.');
+        $('#niWarn').textContent = w.join(' ');
+        $('#niPrev').textContent = code ? (k === 'items' ? a.amount + 'x ' + label : k === 'groups' ? label + (a.days ? ' · ' + a.days + ' dias' : ' · permanente') : k === 'vehicles' ? 'Veículo: ' + label : label) : '-';
+      };
+      F.addEventListener('input', upd);
+      $$('#niF [data-dd]').forEach(b => b.onclick = () => { F.days.value = b.dataset.dd; upd(); });
+      $('#niBack')?.addEventListener('click', step1);
+      F.code.focus();
+      F.onsubmit = async ev => {
+        ev.preventDefault();
+        const code = F.code.value.trim(); if (!code) return;
+        const x = c[k].find(y => y.code === code) || (c[k].push({ code }), c[k][c[k].length - 1]);
+        x.label = F.label.value.trim() || x.label || ''; if (F.qty) x.qty = Number(F.qty.value) || 1; if (F.days) x.days = Number(F.days.value) || 0;
+        const btn = F.querySelector('.btn'); btn.disabled = true; btn.textContent = 'Salvando…';
+        if (!(await save(true))) { btn.disabled = false; btn.textContent = 'Salvar item'; return; }
+        const act = { type: A.type, value: code }; if (k === 'items') act.amount = x.qty || 1; if (k === 'groups') act.days = x.days || 0;
+        if (F.pk.value) {
+          const packages = D.packages.map(p => p.id === F.pk.value ? { ...p, actions: [...(p.actions || []), act] } : p);
+          try { await api('/api/admin/store', 'PUT', { packages }); await reload(); } catch (err) { toast(err.message, 1); }
+        }
+        const gid = F.gid?.value.trim();
+        if (F.test?.checked && gid) {
+          sessionStorage.setItem('c2_tgid', gid);
+          try { const r = await api('/api/admin/test-order', 'POST', { gameId: gid, actions: [act], label: x.label || code }); toast(`Teste ${r.code} enviado para o ID ${gid}. Confira no jogo e em Pedidos.`, 'info'); } catch (err) { toast(err.message, 1); }
+        }
+        closeModal(); toast(`${x.label || code} cadastrado${F.pk.value ? ' e colocado no pacote' : ''}`); catalog();
+      };
+      upd();
+    };
+    k ? step2() : step1();
   };
   const tab = $('#tab');
   tab.oninput = e => {
@@ -1373,6 +1469,8 @@ function catalog() {
   tab.onclick = async e => {
     const t = e.target.closest('button'); if (!t) return;
     if (t.dataset.pe) return editDelivery(t.dataset.pe);
+    if (t.dataset.ct2) { catT = t.dataset.ct2; return draw(); }
+    if (t.dataset.cn) return newItem(t.dataset.cn);
     if (t.dataset.ca) { c[t.dataset.ca].push({ code: '', label: '' }); touch(); draw(); const ins = $$(`tr[data-k=${t.dataset.ca}] [data-f=code]`); ins.at(-1)?.focus(); }
     if (t.dataset.cr) { const [k, i] = t.dataset.cr.split(':'); c[k].splice(+i, 1); touch(); draw(); }
     if (t.dataset.cp) {
@@ -1392,7 +1490,7 @@ function catalog() {
       const [k, i] = t.dataset.ct.split(':'), x = c[k][+i], A = CAT[k], gid = $('#catGid').value.trim();
       if (!x.code) return toast('Preencha o código antes de testar', 1);
       const act = { type: A.type, value: x.code }; if (k === 'items') act.amount = Number(x.qty) || 1; if (k === 'groups') act.days = Number(x.days) || 0;
-      if (MODE !== 'server') {
+      if (MODE !== 'server' && !remote()) {
         const cmd = `cohab2_teste ${gid || '<ID>'} ${A.type} ${A.type === 'command' ? '"' + x.code + '"' : x.code}${k === 'items' ? ' ' + act.amount : k === 'groups' ? ' ' + act.days : ''}`;
         navigator.clipboard?.writeText(cmd); return toast('Comando copiado: ' + cmd);
       }
@@ -1457,6 +1555,20 @@ document.addEventListener('keydown', e => {
     if (b) b.click(); else toast('Nada para salvar aqui', 'info');
   }
 });
+
+/* botões de arquivo em português, no visual do painel */
+function prettyFiles(root = document) {
+  root.querySelectorAll('input[type=file]:not([data-pretty])').forEach(inp => {
+    inp.dataset.pretty = 1;
+    if (inp.closest('label')) return;
+    const lab = document.createElement('label'); lab.className = 'upl';
+    lab.innerHTML = window.C2I.svg('camera') + '<b>Enviar imagem</b><small>PNG, JPG ou WEBP</small>';
+    inp.replaceWith(lab); lab.prepend(inp); inp.hidden = true;
+    inp.addEventListener('change', () => { const f = inp.files?.[0]; if (f) lab.querySelector('small').textContent = f.name; });
+  });
+}
+new MutationObserver(() => prettyFiles($('#tab'))).observe($('#tab'), { childList: true, subtree: true });
+new MutationObserver(() => prettyFiles($('#modBox'))).observe($('#modBox'), { childList: true, subtree: true });
 
 buildNav();
 $$('[data-ic]').forEach(el => (el.innerHTML = window.C2I.svg(el.dataset.ic)));

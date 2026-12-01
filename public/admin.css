@@ -375,3 +375,75 @@ input[type=file]::file-selector-button:hover{border-color:var(--sodium);color:va
 @media (max-width:980px){.fin-flow{grid-template-columns:repeat(2,minmax(0,1fr))}.ff i{display:none}.role-pick{grid-template-columns:minmax(0,1fr)}}
 .fin-hero span b{display:inline;font:inherit;font-weight:700;text-transform:none;color:var(--txt)}
 .side nav a kbd:empty{display:none}
+
+/* ===== refinamentos (dez/2026) ===== */
+.subnav{position:sticky;top:76px;z-index:20;display:flex;gap:6px;flex-wrap:wrap;margin:-6px 0 18px;padding:8px;border-radius:14px;background:#0d0f14ee;border:1px solid var(--line);backdrop-filter:none}
+.subnav a{padding:8px 14px;border-radius:10px;font-weight:700;font-size:13.5px;color:var(--muted);cursor:pointer}
+.subnav a:hover{color:var(--txt);background:#ffffff08}
+.subnav a.on{color:#000;background:var(--sodium)}
+#sId,#sLinks,#sStore,#sNotif{scroll-margin-top:150px}
+.sel-pill{height:40px;padding:0 34px 0 14px;border-radius:10px;background:var(--concrete) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23aab' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;border:1px solid var(--line2);color:var(--txt);font-weight:600;appearance:none;cursor:pointer}
+.empty-mini{padding:18px;border-radius:12px;border:1px dashed var(--line2);color:var(--muted);text-align:center;font-size:14px}
+.empty-mini b{color:var(--sodium)}
+.mini em.cnt,.chips em.cnt{font-style:normal;font:700 10.5px var(--mono);margin-left:4px;padding:1px 6px;border-radius:99px;background:#ffffff12;color:inherit}
+.mini.y em.cnt{background:#00000026}
+.upl{display:inline-flex;align-items:center;gap:10px;padding:8px 14px 8px 10px;border-radius:10px;border:1px dashed var(--line2);background:#ffffff05;cursor:pointer;transition:border-color .2s,background .2s;max-width:100%}
+.upl:hover{border-color:var(--sodium);background:#ffae2b0d}
+.upl .ic{width:20px;height:20px;color:var(--sodium);flex:none}
+.upl b{font-size:13.5px;white-space:nowrap}
+.upl small{color:var(--dim);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px}
+.img-pick{display:flex;align-items:center;gap:12px}
+.img-pick img{border-radius:10px;border:1px solid var(--line2)}
+.timeline{position:relative;padding-left:16px}
+.timeline::before{content:"";position:absolute;left:4px;top:6px;bottom:6px;width:2px;background:var(--line2)}
+.timeline li{position:relative}
+.timeline li::before{content:"";position:absolute;left:-16px;top:7px;width:10px;height:10px;border-radius:50%;background:var(--concrete);border:2px solid var(--sodium)}
+
+/* itens do jogo */
+.cat-hero{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;margin-bottom:18px;padding:18px;border-radius:16px;border:1px solid var(--line2);background:radial-gradient(120% 140% at 0 0,#ffae2b12,transparent 55%),var(--concrete)}
+.cat-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.cs{position:relative;display:grid;gap:4px;padding:14px;border-radius:12px;background:var(--asphalt);border:1px solid var(--line)}
+.cs span{position:absolute;right:12px;top:10px;font:400 26px var(--display);color:#ffffff14}
+.cs .ic{width:22px;height:22px;color:var(--sodium)}
+.cs b{font-size:14.5px}.cs small{color:var(--dim);font-size:12.5px;line-height:1.4}
+.cat-cta{display:grid;gap:12px;align-content:center}
+.cat-cta .btn{display:flex;align-items:center;justify-content:center;gap:8px;height:50px}
+.cat-cta .btn .ic{width:18px;height:18px}
+.cat-bar{position:sticky;top:76px;z-index:15;display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px;padding:10px;border-radius:14px;background:#0d0f14f2;border:1px solid var(--line)}
+.cat-search{flex:1 1 280px;display:flex;align-items:center;gap:10px;height:42px;padding:0 12px;border-radius:10px;background:var(--asphalt);border:1px solid var(--line2)}
+.cat-search:focus-within{border-color:var(--sodium)}
+.cat-search .ic{width:16px;height:16px;color:var(--dim)}
+.cat-search input{flex:1;background:none;border:0;outline:0;height:100%;font-size:14.5px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.type-pick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.type-pick button{display:grid;gap:4px;justify-items:start;text-align:left;padding:16px;border-radius:14px;border:1px solid var(--line2);background:var(--asphalt);transition:border-color .2s,transform .2s,background .2s}
+.type-pick button:hover{border-color:var(--sodium);background:#ffae2b0d;transform:translateY(-2px)}
+.type-pick .ic{width:26px;height:26px;color:var(--sodium);margin-bottom:4px}
+.type-pick b{font-size:15.5px}.type-pick small{color:var(--dim);font-size:12.5px}
+#modBox h3 .ic{width:24px;height:24px;vertical-align:-3px;color:var(--sodium)}
+.ni-warn{display:block;margin-top:6px;color:#ffb347;font-size:12.5px;min-height:0}
+.ni-prev{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:#27d17f0d;border:1px solid #27d17f44}
+.ni-prev small{font:700 10px var(--mono);letter-spacing:.16em;color:var(--ok)}
+.ni-prev span{font-weight:700}
+.days{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.days input{width:90px!important;flex:none}
+
+/* tabelas viram cartões no celular */
+@media (max-width:760px){
+  .tbl-cards thead{display:none}
+  .tbl-cards,.tbl-cards tbody,.tbl-cards tr,.tbl-cards td{display:block;width:100%}
+  .tbl-cards tr{margin-bottom:10px;padding:12px 14px;border-radius:12px;background:var(--asphalt);border:1px solid var(--line)}
+  .tbl-cards td{display:flex;justify-content:space-between;gap:12px;padding:5px 0!important;border:0!important;text-align:right;max-width:none!important}
+  .tbl-cards td[data-l]::before{content:attr(data-l);font:700 10.5px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--dim);text-align:left;flex:none}
+  .tbl-cards td.acts{justify-content:flex-end;flex-wrap:wrap;gap:6px;padding-top:10px!important;margin-top:4px;border-top:1px solid var(--line)!important}
+  .cat-hero{grid-template-columns:minmax(0,1fr)}
+  .cat-steps{grid-template-columns:minmax(0,1fr)}
+  .subnav,.cat-bar{top:64px}
+  .type-pick{grid-template-columns:minmax(0,1fr)}
+  .adm .toasts{left:12px;right:12px;bottom:12px;max-width:none;align-items:stretch}
+}
+.tbl-cards td{flex-wrap:wrap}
+@media (max-width:760px){.tbl-cards td>span.st{white-space:normal}}
+.adm .toggle input,.adm .field .toggle input{width:44px!important;min-width:44px;height:24px;flex:none;padding:0}
+#modBox .help{font-size:13.5px;line-height:1.5}
+#modBox .field.full .toggle{margin-top:2px}
