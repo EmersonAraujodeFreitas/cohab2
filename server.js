@@ -236,6 +236,15 @@ function serverStatus() {
 }
 
 /* ---------------------------------------------------------- Mercado Pago (Pix) */
+/* erros do Mercado Pago em português */
+function mpError(j, fallback) {
+  const code = String(j?.error || j?.code || ''), msg = String(j?.message || '');
+  if (code === 'PA_UNAUTHORIZED_RESULT_FROM_POLICIES' || /policy returned UNAUTHORIZED/i.test(msg))
+    return 'o Mercado Pago bloqueou esta cobrança. Use um e-mail diferente do e-mail da conta que recebe (não dá para pagar a própria loja) e confira se a conta do Mercado Pago tem chave Pix cadastrada e a aplicação está com as credenciais de produção ativas.';
+  if (/payer.*email|invalid.*email/i.test(msg)) return 'o Mercado Pago não aceitou o e-mail informado. Confira o e-mail.';
+  if (/collector|seller/i.test(msg) && /payer/i.test(msg)) return 'quem paga não pode ser a mesma conta do Mercado Pago que recebe.';
+  return msg || fallback;
+}
 async function mpCreatePix(order, req) {
   const r = await fetch('https://api.mercadopago.com/v1/payments', {
     method: 'POST',
@@ -255,7 +264,7 @@ async function mpCreatePix(order, req) {
     }),
   });
   const j = await r.json();
-  if (!r.ok) throw new Error(j.message || 'Falha ao gerar Pix');
+  if (!r.ok) throw new Error(mpError(j, 'Falha ao gerar Pix'));
   const td = j.point_of_interaction?.transaction_data || {};
   return { paymentId: String(j.id), qr: td.qr_code, qrBase64: td.qr_code_base64, ticketUrl: td.ticket_url };
 }
@@ -277,7 +286,7 @@ async function mpCreateCheckout(order, req, back) {
     }),
   });
   const j = await r.json();
-  if (!r.ok) throw new Error(j.message || 'Falha ao abrir o checkout');
+  if (!r.ok) throw new Error(mpError(j, 'Falha ao abrir o checkout'));
   return { prefId: j.id, checkoutUrl: j.init_point };
 }
 async function mpFindPayment(order) {
