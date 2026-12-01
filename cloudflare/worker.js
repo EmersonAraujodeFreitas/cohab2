@@ -104,7 +104,7 @@ async function loadSite(env, priv) {
 }
 
 /* ---------------------------------------------------------- contexto por requisição */
-async function ctxOf(env) {
+async function ctxOf(env, ctx) {
   const st = new Store(env); await st.init();
   const priv = await st.get('settings', {});
   if (!priv.fivemApiKey) { priv.fivemApiKey = hex(24); await st.put('settings', priv); }
@@ -112,7 +112,7 @@ async function ctxOf(env) {
   const S = { ...(site.settings || {}), ...priv };
   S.siteUrl = String(priv.siteUrl || env.SITE_URL || '').replace(/[#?].*$/, '').replace(/\/?$/, '/');
   const token = env.MP_ACCESS_TOKEN || priv.mpAccessToken || '';
-  return { st, priv, site, S, token, packages: site.packages || [], catalog: site.catalog || {} };
+  return { st, priv, site, S, token, ctx, packages: site.packages || [], catalog: site.catalog || {} };
 }
 function payMethods(c) {
   if (!c.token) return ['manual'];
@@ -156,6 +156,27 @@ async function markPaid(c, o, by) {
   o.history.push({ at: Date.now(), msg: 'Pagamento aprovado (' + by + '). Entrega na fila do servidor' });
   if (o.coupon) { const cs = await c.st.get('coupons', []); const cp = cs.find(x => x.code === o.coupon); if (cp) { cp.uses = (cp.uses || 0) + 1; await c.st.put('coupons', cs); } }
   const sold = await c.st.get('sold', {}); for (const it of o.items) sold[it.id] = (sold[it.id] || 0) + it.qty; await c.st.put('sold', sold);
+  const hook = c.priv.discordWebhook || c.priv.deliveryWebhook;
+  if (o.payMode !== 'teste' && hook && c.S.notifyPaid !== false && c.ctx) c.ctx.waitUntil(postWebhook(hook, paidEmbed(c, o)).catch(e => console.log('discord compra', e.message)));
+}
+function paidEmbed(c, o) {
+  const S = c.S, base = S.siteUrl.replace(/\/$/, ''), city = S.serverName || 'COHAB 2', icon = base + '/assets/emblema.png';
+  const items = [...new Set(orderActions(c, o).map(a => actionLabel(c, a)))];
+  const how = { pix: 'Pix', checkout: 'Mercado Pago (cartão/boleto/saldo)', manual: 'Aprovado pela staff' }[o.payMode] || o.payMode;
+  const fields = [{ name: 'Vai cair na conta', value: '```diff\n' + (items.map(x => '+ ' + x).join('\n') || '+ itens do pacote').slice(0, 980) + '\n```' }];
+  if (S.discordShowPlayer !== false) fields.push({ name: 'Jogador', value: '**' + (o.name || 'Na cidade') + '**', inline: true }, { name: 'Passaporte', value: '`#' + o.gameId + '`', inline: true });
+  fields.push({ name: 'Pedido', value: '`' + o.code + '`', inline: true }, { name: 'Pagamento', value: how, inline: true });
+  if (S.discordShowValue) fields.push({ name: 'Valor', value: '**' + BRL(o.total) + '**', inline: true });
+  return {
+    username: city + ' · Loja oficial', avatar_url: icon,
+    embeds: [{
+      author: { name: 'NOVA COMPRA APROVADA', icon_url: icon },
+      title: orderTitle(o).toUpperCase(),
+      description: '**' + (o.name || 'Um jogador') + '** fortaleceu a ' + city + '! O pagamento foi aprovado e a entrega já está na fila do servidor.\n\u200b',
+      color: 0x27d17f, fields, thumbnail: { url: icon }, url: base + '/#/loja',
+      footer: { text: 'Loja oficial · ' + city, icon_url: icon }, timestamp: new Date().toISOString(),
+    }],
+  };
 }
 
 /* ---------------------------------------------------------- Mercado Pago */
@@ -250,7 +271,7 @@ async function handle(req, env, ctx) {
   if (p === '/' || p === '/api') return json({ ok: true, loja: 'COHAB 2', info: 'Servidor da loja no ar. O site fica no GitHub Pages.' });
   if (!p.startsWith('/api/')) return json({ error: 'rota inválida' }, 404);
   if (!rateLimit('all:' + ipAddr, 600, 60e3)) return json({ error: 'Muitas requisições' }, 429);
-  const c = await ctxOf(env);
+  const c = await ctxOf(env, ctx);
   const { st } = c;
 
   /* -------- público */

@@ -322,6 +322,15 @@ function markPaid(order, by) {
     const p = db.packages.find(p => p.id === it.id);
     if (p && p.stock != null && p.stock !== '') p.stock = Math.max(0, Number(p.stock) - it.qty);
   }
+  const hook = db.settings.discordWebhook || db.settings.deliveryWebhook;
+  if (order.payMode !== 'teste' && hook && db.settings.notifyPaid !== false && /^https:\/\/(\w+\.)?discord(app)?\.com\/api\/webhooks\//.test(hook)) {
+    const city = db.settings.serverName || 'COHAB 2';
+    fetch(hook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: city + ' · Loja oficial', embeds: [{
+      author: { name: 'NOVA COMPRA APROVADA' }, title: orderTitle(order).toUpperCase(), color: 0x27d17f,
+      description: '**' + (order.name || 'Um jogador') + '** fortaleceu a ' + city + '! O pagamento foi aprovado e a entrega já está na fila do servidor.',
+      fields: [{ name: 'Vai cair na conta', value: '```diff\n' + [...new Set(orderActions(order).map(actionLabel))].map(x => '+ ' + x).join('\n') + '\n```' }, { name: 'Pedido', value: '`' + order.code + '`', inline: true }, { name: 'Passaporte', value: '`#' + order.gameId + '`', inline: true }],
+      timestamp: new Date().toISOString() }] }) }).catch(e => console.log('[discord] compra:', e.message));
+  }
 }
 
 /* ---------------------------------------------------------- arquivos estáticos */
@@ -541,7 +550,7 @@ async function route(req, res) {
     if (M === 'PUT' && p === '/api/admin/settings') {
       const b = await readBody(req);
       snapshot('Configurações', who);
-      const allowed = ['discordWebhook', 'serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'publicUrl', 'manualPixKey', 'manualPixInstructions', 'heroStats', 'fivemCode', 'storeUrl', 'framework', 'footerUrl', 'heroImage', 'deliveryWebhook', 'notifyDiscord', 'announceInGame', 'discordShowPlayer', 'discordShowValue', 'deliveryTitle', 'deliveryMessage', 'payPix', 'payCheckout', 'siteUrl'];
+      const allowed = ['discordWebhook', 'serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'publicUrl', 'manualPixKey', 'manualPixInstructions', 'heroStats', 'fivemCode', 'storeUrl', 'framework', 'footerUrl', 'heroImage', 'deliveryWebhook', 'notifyDiscord', 'announceInGame', 'discordShowPlayer', 'discordShowValue', 'deliveryTitle', 'deliveryMessage', 'notifyPaid', 'payPix', 'payCheckout', 'siteUrl'];
       for (const k of allowed) if (k in b && !FINANCE_KEYS.includes(k)) db.settings[k] = b[k];
       if (b.regenFivemKey) db.settings.fivemApiKey = crypto.randomBytes(24).toString('hex');
       audit(who, 'Alterou configurações'); saveDb(); return send(res, 200, { ok: true, fivemApiKey: db.settings.fivemApiKey });

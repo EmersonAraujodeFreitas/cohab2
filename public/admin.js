@@ -111,7 +111,7 @@ async function ghApi(url, method, body) {
   if (url === '/api/admin/catalog') { GH.site.catalog = body; await ghSave('Itens do jogo (entregas)'); return { ok: true }; }
   if (url === '/api/admin/store') { if (body.packages) GH.site.packages = body.packages; if (body.categories) GH.site.categories = body.categories; await ghSave('Loja atualizada'); return { ok: true }; }
   if (url === '/api/admin/settings') {
-    const keys = ['serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'footerUrl', 'heroImage', 'heroStats', 'fivemCode', 'storeUrl', 'framework', 'notifyDiscord', 'announceInGame', 'discordShowPlayer', 'discordShowValue', 'deliveryTitle', 'deliveryMessage', 'apiUrl'];
+    const keys = ['serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'footerUrl', 'heroImage', 'heroStats', 'fivemCode', 'storeUrl', 'framework', 'notifyDiscord', 'announceInGame', 'discordShowPlayer', 'discordShowValue', 'deliveryTitle', 'deliveryMessage', 'notifyPaid', 'apiUrl'];
     for (const k of keys) if (k in body) S()[k] = body[k];
     await ghSave('Configurações do site'); return { ok: true };
   }
@@ -746,7 +746,7 @@ function settings() {
     </div></div>
     <div class="panel"><h3>Links</h3><div class="form-grid">
       ${f('connectUrl', 'Endereço de conexão (cfx.re/join/xxxx ou IP:porta)', 'cfx.re/join/abc123')}${f('discordUrl', 'Discord', 'https://discord.gg/...')}
-      <div class="field full"><label>Webhook do Discord (avisos automáticos) ${MODE === 'github' ? '· fica salvo só neste navegador' : ''}</label><input name="${MODE === 'github' ? '_webhook' : 'discordWebhook'}" value="${esc(MODE === 'github' ? (localStorage.getItem('c2_webhook') || '') : (s.discordWebhook || ''))}" placeholder="https://discord.com/api/webhooks/..." autocomplete="off"><small style="color:var(--dim)">No Discord: Configurações do canal → Integrações → Webhooks → Novo webhook → Copiar URL. <a href="#" id="whTest" style="color:var(--sodium)">Testar</a></small></div>
+      <div class="field full"><label>Webhook do Discord (avisos e compras) ${MODE === 'github' ? (remote() ? '· vai também para o servidor da loja' : '· fica salvo só neste navegador até conectar o servidor da loja') : ''}</label><input name="${MODE === 'github' ? '_webhook' : 'discordWebhook'}" value="${esc(MODE === 'github' ? (localStorage.getItem('c2_webhook') || '') : (s.discordWebhook || ''))}" placeholder="https://discord.com/api/webhooks/..." autocomplete="off"><small style="color:var(--dim)">No Discord: Configurações do canal → Integrações → Webhooks → Novo webhook → Copiar URL. <a href="#" id="whTest" style="color:var(--sodium)">Testar</a></small></div>
       ${f('instagramUrl', 'Instagram')}${f('tiktokUrl', 'TikTok')}${f('youtubeUrl', 'YouTube')}${MODE === 'github' ? f('fivemCode', 'Código do servidor FiveM (cfx.re/join/...)', 'abc123') : f('publicUrl', 'Endereço público do site', 'https://seusite.com')}
     </div></div>
     <div class="panel"><h3>Loja e pagamento</h3><div class="form-grid">
@@ -758,7 +758,8 @@ function settings() {
     <div class="panel"><h3>Notificações de entrega</h3>
       <p class="help">Quando o resource confirma que a compra caiu na conta, o site avisa no <b>Discord da cidade</b> e o jogador vê uma <b>tela exclusiva da COHAB 2</b> no jogo, com som e a lista do que recebeu.${MODE === 'github' ? ' As entregas automáticas começam quando o site estiver na VPS; o que você deixar pronto aqui já vai junto.' : ''}</p>
       <div class="form-grid">
-        <label class="toggle"><input type="checkbox" name="notifyDiscord" ${s.notifyDiscord !== false ? 'checked' : ''}> Avisar no Discord a cada entrega</label>
+        <label class="toggle"><input type="checkbox" name="notifyPaid" ${s.notifyPaid !== false ? 'checked' : ''}> Avisar no Discord quando o pagamento for aprovado</label>
+        <label class="toggle"><input type="checkbox" name="notifyDiscord" ${s.notifyDiscord !== false ? 'checked' : ''}> Avisar no Discord quando cair no jogo</label>
         <label class="toggle"><input type="checkbox" name="announceInGame" ${s.announceInGame !== false ? 'checked' : ''}> Anunciar no topo da tela de todos na cidade</label>
         <label class="toggle"><input type="checkbox" name="discordShowPlayer" ${s.discordShowPlayer !== false ? 'checked' : ''}> Mostrar nome e ID do jogador no Discord</label>
         <label class="toggle"><input type="checkbox" name="discordShowValue" ${s.discordShowValue ? 'checked' : ''}> Mostrar o valor pago no Discord</label>
@@ -836,8 +837,8 @@ function settings() {
     const b = Object.fromEntries(new FormData(e.target));
     b.storeOpen = !!b.storeOpen; b.heroStats = !!b.heroStats;
     if ('apiUrl' in b) b.apiUrl = b.apiUrl.trim().replace(/\/+$/, '');
-    for (const k of ['notifyDiscord', 'announceInGame', 'discordShowPlayer', 'discordShowValue']) b[k] = !!b[k];
-    if ('_webhook' in b) { localStorage.setItem('c2_webhook', b._webhook.trim()); delete b._webhook; }
+    for (const k of ['notifyDiscord', 'notifyPaid', 'announceInGame', 'discordShowPlayer', 'discordShowValue']) b[k] = !!b[k];
+    if ('_webhook' in b) { localStorage.setItem('c2_webhook', b._webhook.trim()); if (remote()) { b.discordWebhook = b._webhook.trim(); b.deliveryWebhook ??= D.remote?.deliveryWebhook || ''; } delete b._webhook; }
     if (b.fivemCode) b.fivemCode = b.fivemCode.replace(/^.*cfx\.re\/join\//, '').trim();
     try { await api('/api/admin/settings', 'PUT', b); await reload(); settings(); toast('Configurações salvas'); } catch (err) { toast(err.message, 1); }
   };
