@@ -2423,7 +2423,19 @@
     "image": ""
    }
   ],
-  "factions": [],
+  "factions": [
+   {
+    "id": "cihd8m3",
+    "name": "PMESP",
+    "type": "policia",
+    "leader": "Leleo",
+    "color": "#111ed0",
+    "description": "Recrutamento",
+    "howToJoin": "Discord",
+    "discord": "",
+    "logo": ""
+   }
+  ],
   "events": [
    {
     "id": "cyzzuhc",
