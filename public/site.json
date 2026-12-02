@@ -2424,7 +2424,18 @@
    }
   ],
   "factions": [],
-  "events": [],
+  "events": [
+   {
+    "id": "cyzzuhc",
+    "title": "Inalguração",
+    "type": "Prefeitura",
+    "date": "2026-12-31",
+    "time": "21:00",
+    "place": "Praça da Sé",
+    "description": "",
+    "image": ""
+   }
+  ],
   "gallery": [],
   "streamers": [],
   "howto": [
