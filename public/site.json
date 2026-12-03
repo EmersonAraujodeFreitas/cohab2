@@ -2436,18 +2436,7 @@
     "logo": ""
    }
   ],
-  "events": [
-   {
-    "id": "cyzzuhc",
-    "title": "Inauguração",
-    "type": "Prefeitura",
-    "date": "2026-12-31",
-    "time": "21:00",
-    "place": "Praça da Sé",
-    "description": "",
-    "image": ""
-   }
-  ],
+  "events": [],
   "gallery": [],
   "streamers": [],
   "howto": [
