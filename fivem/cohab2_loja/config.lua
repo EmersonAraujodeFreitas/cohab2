@@ -24,7 +24,8 @@ Config.TelaExclusiva     = true
 -- Faixa no topo da tela de todos: "Fulano acabou de garantir VIP Ouro na loja oficial".
 -- Também dá pra desligar pelo painel do site (Configurações → Notificações de entrega).
 Config.AnunciarParaTodos = true
--- Segundos que o cartão fica na tela
+-- Segundos que o cartão fica na tela (usado só até o painel mandar o tamanho e o tempo
+-- escolhidos em Aparência → Tela no jogo, ou no jogo com /cohab2_tela)
 Config.TempoNaTela       = 10
 
 ------------------------------------------------------------------------

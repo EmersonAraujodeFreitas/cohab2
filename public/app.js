@@ -36,6 +36,24 @@ function packageGives(pk, catalog, S) {
   }
   return out;
 }
+/* aparência escolhida no painel (tema, cartões, cantos, topo, efeitos, fonte) */
+const FONTS = { bebas: 'Bebas+Neue', oswald: 'Oswald:wght@500;700', russo: 'Russo+One', bungee: 'Bungee' };
+const rgbOf = h => /^#[0-9a-f]{6}$/i.test(h || '') ? [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(' ') : '';
+function applyLook(L = {}, accent) {
+  const h = document.documentElement;
+  for (const k of ['theme', 'cards', 'corner', 'hero', 'fx', 'font']) { if (L[k] && L[k] !== 'padrao') h.dataset[k] = L[k]; else delete h.dataset[k]; }
+  if (FONTS[L.font] && !document.getElementById('lookFont')) { const l = document.createElement('link'); l.id = 'lookFont'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=' + FONTS[L.font] + '&display=swap'; document.head.append(l); }
+  else if (FONTS[L.font]) document.getElementById('lookFont').href = 'https://fonts.googleapis.com/css2?family=' + FONTS[L.font] + '&display=swap';
+  const acc = L.accent || (!L.theme || L.theme === 'padrao' ? accent : '');
+  h.style.removeProperty('--siren'); h.style.removeProperty('--sir'); h.style.removeProperty('--sodium'); h.style.removeProperty('--sod');
+  if (rgbOf(acc)) { h.style.setProperty('--siren', acc); h.style.setProperty('--sir', rgbOf(acc)); }
+  if (rgbOf(L.main)) { h.style.setProperty('--sodium', L.main); h.style.setProperty('--sod', rgbOf(L.main)); }
+  const bg = getComputedStyle(h).getPropertyValue('--night').trim(); document.querySelector('meta[name=theme-color]')?.setAttribute('content', bg || '#08090c');
+}
+/* prévia ao vivo dentro do painel */
+let PV_LOOK = null;
+addEventListener('message', e => { if (e.origin === location.origin && e.data?.type === 'c2look') { PV_LOOK = e.data; applyLook(e.data.look || {}, e.data.accent); } });
+
 async function load() {
   if (new URLSearchParams(location.search).get('preview') === '1') {
     try { const pv = JSON.parse(localStorage.getItem('c2_preview') || 'null'); if (pv) { D = pv; PREVIEW = true; DEMO = !!pv._static; } } catch {}
@@ -75,7 +93,7 @@ async function load() {
     }
   }
   const s = D.settings;
-  if (s.accent) document.documentElement.style.setProperty('--siren', s.accent);
+  if (PV_LOOK) applyLook(PV_LOOK.look || {}, PV_LOOK.accent); else applyLook(s.look || {}, s.accent);
   if (s.logo) $$('img[data-logo]').forEach(i => (i.src = s.logo));
   if (s.emblem) $$('img[data-emblem]').forEach(i => (i.src = s.emblem));
   $('#brandName').textContent = $('#footName').textContent = s.serverName;

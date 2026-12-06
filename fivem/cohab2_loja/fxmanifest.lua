@@ -4,7 +4,7 @@ lua54 'yes'
 
 name 'cohab2_loja'
 description 'COHAB 2 · entrega automática das compras do site (Creative, vRPex, QBCore, ESX ou personalizada) com tela exclusiva'
-version '1.2.0'
+version '1.3.0'
 
 shared_script 'config.lua'
 server_script 'server.lua'

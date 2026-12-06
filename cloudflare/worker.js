@@ -103,6 +103,22 @@ async function loadSite(env, priv) {
   return siteCache.data;
 }
 
+
+/* ---------------------------------------------------------- tela de entrega no jogo (tamanho, posição, estilo) */
+const NUI_NUM = { scale: [40, 180], width: [300, 700], mx: [0, 20], my: [-40, 40], seconds: [4, 30], volume: [0, 100], annScale: [50, 160] };
+const NUI_OPT = { style: ['neon', 'vidro', 'compacto', 'cinema'], pos: ['tl', 'tc', 'tr', 'ml', 'mc', 'mr', 'bl', 'bc', 'br'], annPos: ['top', 'bottom'] };
+function nuiClean(d) {
+  if (!d || typeof d !== 'object') return null;
+  const l = {};
+  for (const [k, [a, b]] of Object.entries(NUI_NUM)) if (d[k] !== undefined && isFinite(d[k])) l[k] = Math.max(a, Math.min(b, Math.round(Number(d[k]))));
+  for (const [k, ok] of Object.entries(NUI_OPT)) if (ok.includes(d[k])) l[k] = d[k];
+  for (const k of ['sound', 'particles', 'annOn']) if (k in d) l[k] = !!d[k];
+  l.color = /^#[0-9a-f]{6}$/i.test(d.color || '') ? d.color : '';
+  l.at = Number(d.at) || Date.now();
+  return l;
+}
+const nuiOf = c => { const a = c.site.settings?.nui, b = c.priv.nui; return (a && b ? ((a.at || 0) > (b.at || 0) ? a : b) : a || b) || null; };
+
 /* ---------------------------------------------------------- contexto por requisição */
 async function ctxOf(env, ctx) {
   const st = new Store(env); await st.init();
@@ -399,7 +415,14 @@ async function handle(req, env, ctx) {
         actions: orderActions(c, o).map(a => ({ ...a, label: actionLabel(c, a) })),
         title: orderTitle(o), test: o.payMode === 'teste', color: TIER_HEX[orderTier(c, o)] || '#ffae2b',
       }));
-      return json({ deliveries: list, framework: c.S.framework || '', announce: c.S.announceInGame !== false, city: c.S.serverName || 'COHAB 2' });
+      return json({ deliveries: list, framework: c.S.framework || '', announce: c.S.announceInGame !== false, city: c.S.serverName || 'COHAB 2', nui: nuiOf(c) });
+    }
+    if (M === 'POST' && p === '/api/fivem/nui') {
+      const b = await body(req), l = nuiClean(b.layout);
+      if (!l) return json({ error: 'layout inválido' }, 400);
+      l.at = Date.now(); c.priv.nui = l; await st.put('settings', c.priv);
+      await st.audit(clean(b.by, 40) || 'Jogo', 'Ajustou a tela de entrega pelo jogo');
+      return json({ ok: true, nui: l });
     }
     if (M === 'POST' && p === '/api/fivem/ack') {
       const b = await body(req), o = await st.order(String(b.orderId || ''));
@@ -457,6 +480,7 @@ async function handle(req, env, ctx) {
     const orders = (await st.orders(500)).map(({ qrBase64, qr, ...o }) => moneyOk ? o : { ...o, total: undefined, subtotal: undefined, discount: undefined, items: o.items.map(({ price, ...i }) => i) });
     const s = { mpConfigured: !!c.token, workerUrl: origin, siteUrl: c.S.siteUrl };
     if (can('fivem')) s.fivemApiKey = c.priv.fivemApiKey;
+    s.nui = nuiOf(c);
     if (can('settings')) { s.discordWebhook = c.priv.discordWebhook || ''; s.deliveryWebhook = c.priv.deliveryWebhook || ''; s.lastNotify = await st.get('lastNotify', null); }
     return json({
       me: { user: me.user, name: me.name, role: me.role }, perms: ROLE_PERMS[me.role] || ROLE_PERMS.staff, settings: s,
@@ -473,6 +497,7 @@ async function handle(req, env, ctx) {
       if (/^https:\/\//.test(v)) c.priv[k] = v;
       else if (b.clear?.includes?.(k)) c.priv[k] = '';
     }
+    if (b.nui) { const l = nuiClean(b.nui); if (l) { l.at = Date.now(); c.priv.nui = l; } }
     if (b.regenFivemKey) c.priv.fivemApiKey = hex(24);
     await st.put('settings', c.priv); await st.audit(who, 'Alterou configurações do servidor');
     return json({ ok: true, fivemApiKey: c.priv.fivemApiKey });

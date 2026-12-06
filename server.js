@@ -356,11 +356,27 @@ function markPaid(order, by) {
   }
 }
 
+
+/* ---------------------------------------------------------- tela de entrega no jogo (tamanho, posição, estilo) */
+const NUI_NUM = { scale: [40, 180], width: [300, 700], mx: [0, 20], my: [-40, 40], seconds: [4, 30], volume: [0, 100], annScale: [50, 160] };
+const NUI_OPT = { style: ['neon', 'vidro', 'compacto', 'cinema'], pos: ['tl', 'tc', 'tr', 'ml', 'mc', 'mr', 'bl', 'bc', 'br'], annPos: ['top', 'bottom'] };
+function nuiClean(d) {
+  if (!d || typeof d !== 'object') return null;
+  const l = {};
+  for (const [k, [a, b]] of Object.entries(NUI_NUM)) if (d[k] !== undefined && isFinite(d[k])) l[k] = Math.max(a, Math.min(b, Math.round(Number(d[k]))));
+  for (const [k, ok] of Object.entries(NUI_OPT)) if (ok.includes(d[k])) l[k] = d[k];
+  for (const k of ['sound', 'particles', 'annOn']) if (k in d) l[k] = !!d[k];
+  l.color = /^#[0-9a-f]{6}$/i.test(d.color || '') ? d.color : '';
+  l.at = Number(d.at) || Date.now();
+  return l;
+}
+
 /* ---------------------------------------------------------- arquivos estáticos */
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.mp4': 'video/mp4', '.woff2': 'font/woff2' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.mp4': 'video/mp4', '.woff2': 'font/woff2', '.ttf': 'font/ttf' };
 function serveStatic(req, res, urlPath) {
   let p = decodeURIComponent(urlPath);
   if (p === '/admin' || p === '/admin/') p = '/admin.html';
+  if (p.startsWith('/fivem-nui/')) { const f = path.normalize(path.join(__dirname, 'fivem/cohab2_loja/html', p.slice(11))); if (!f.startsWith(path.join(__dirname, 'fivem'))) { res.writeHead(403); return res.end(); } return fs.readFile(f, (e, buf) => { if (e) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream' }); res.end(buf); }); }
   if (p === '/' || !path.extname(p)) p = '/index.html'; // SPA
   const file = path.normalize(path.join(PUBLIC, p));
   if (!file.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
@@ -502,7 +518,13 @@ async function route(req, res) {
         actions: orderActions(o).map(a => ({ ...a, label: actionLabel(a) })),
         title: orderTitle(o), test: o.payMode === 'teste', color: TIER_HEX[orderTier(o)] || '#ffae2b',
       }));
-      return send(res, 200, { deliveries: list, framework: db.settings.framework || '', announce: db.settings.announceInGame !== false, city: db.settings.serverName || 'COHAB 2' });
+      return send(res, 200, { deliveries: list, framework: db.settings.framework || '', announce: db.settings.announceInGame !== false, city: db.settings.serverName || 'COHAB 2', nui: db.settings.nui || null });
+    }
+    if (M === 'POST' && p === '/api/fivem/nui') {
+      const b = await readBody(req), l = nuiClean(b.layout);
+      if (!l) return send(res, 400, { error: 'layout inválido' });
+      l.at = Date.now(); db.settings.nui = l; saveDb();
+      return send(res, 200, { ok: true, nui: l });
     }
     if (M === 'POST' && p === '/api/fivem/ack') {
       const b = await readBody(req);
@@ -573,8 +595,9 @@ async function route(req, res) {
     if (M === 'PUT' && p === '/api/admin/settings') {
       const b = await readBody(req);
       snapshot('Configurações', who);
-      const allowed = ['discordWebhook', 'serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'publicUrl', 'manualPixKey', 'manualPixInstructions', 'heroStats', 'fivemCode', 'storeUrl', 'framework', 'footerUrl', 'heroImage', 'deliveryWebhook', 'notifyDiscord', 'announceInGame', 'discordShowPlayer', 'discordShowValue', 'deliveryTitle', 'deliveryMessage', 'notifyPaid', 'vehicleImageUrl', 'itemImageUrl', 'payPix', 'payCheckout', 'siteUrl'];
+      const allowed = ['discordWebhook', 'serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'publicUrl', 'manualPixKey', 'manualPixInstructions', 'heroStats', 'fivemCode', 'storeUrl', 'framework', 'footerUrl', 'heroImage', 'deliveryWebhook', 'notifyDiscord', 'announceInGame', 'discordShowPlayer', 'discordShowValue', 'deliveryTitle', 'deliveryMessage', 'notifyPaid', 'vehicleImageUrl', 'itemImageUrl', 'payPix', 'payCheckout', 'siteUrl', 'look'];
       for (const k of allowed) if (k in b && !FINANCE_KEYS.includes(k)) db.settings[k] = b[k];
+      if (b.nui) { const l = nuiClean(b.nui); if (l) { l.at = Date.now(); db.settings.nui = l; } }
       if (b.regenFivemKey) db.settings.fivemApiKey = crypto.randomBytes(24).toString('hex');
       audit(who, 'Alterou configurações'); saveDb(); return send(res, 200, { ok: true, fivemApiKey: db.settings.fivemApiKey });
     }

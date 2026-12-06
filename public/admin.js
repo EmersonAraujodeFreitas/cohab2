@@ -21,7 +21,7 @@ const SEVS = { auto: 'Automática (pelas punições)', info: 'Orientação', lev
 const SEVC = { info: '#2f6bff', leve: '#ffae2b', media: '#ff7a1a', ban: '#ff2a2a' };
 const NAV = [
   ['Painel', [['dash', 'city', 'Visão geral']]],
-  ['Conteúdo do site', [['rules', 'book', 'Regras'], ['pages', 'list', 'Páginas do site'], ['settings', 'compass', 'Configurações']]],
+  ['Conteúdo do site', [['rules', 'book', 'Regras'], ['pages', 'list', 'Páginas do site'], ['look', 'star', 'Aparência'], ['settings', 'compass', 'Configurações']]],
   ['Loja', [['store', 'store', 'Loja e pacotes'], ['orders', 'wallet', 'Pedidos'], ['sales', 'money', 'Vendas'], ['vips', 'crown', 'VIPs'], ['finance', 'pix', 'Financeiro']]],
   ['Servidor FiveM', [['fivem', 'bolt', 'Integração FiveM'], ['catalog', 'bag', 'Itens do jogo']]],
   ['Sistema', [['history', 'repeat', 'Versões'], ['team', 'users', 'Equipe e backup']]],
@@ -30,6 +30,7 @@ const SUBS = {
   dash: 'Resumo da cidade, da loja e do que falta para tudo funcionar.',
   rules: 'Edite seções, grupos e regras. Nada vai pro ar até você publicar.',
   pages: 'Avisos, eventos, facções, streamers, galeria e o passo a passo de como entrar.',
+  look: 'Tema do site, cartões, fontes e a tela de entrega no jogo (tamanho, posição e estilo), com prévia ao vivo.',
   settings: 'Nome, logo, links, loja, pagamento e notificações de entrega.',
   store: 'Pacotes, categorias e cupons da loja.',
   orders: 'Pedidos do site, pagamentos e situação de cada entrega no jogo.',
@@ -47,7 +48,7 @@ const ROLE_DESC = {
   admin: 'Regras, páginas, loja, pedidos, VIPs, FiveM, itens do jogo e configurações. Sem financeiro e sem equipe.',
   staff: 'Só regras e páginas do site. Vê os pedidos sem valores.',
 };
-const TAB_PERM = { sales: 'finance', finance: 'finance', store: 'store', catalog: 'catalog', fivem: 'fivem', settings: 'settings', history: 'restore', vips: 'orders' };
+const TAB_PERM = { sales: 'finance', finance: 'finance', store: 'store', catalog: 'catalog', fivem: 'fivem', settings: 'settings', look: 'settings', history: 'restore', vips: 'orders' };
 const can = perm => MODE === 'github' || (D?.perms || []).includes(perm);
 const groupOf = t => (NAV.find(([, l]) => l.some(x => x[0] === t)) || [''])[0];
 function buildNav() {
@@ -111,7 +112,7 @@ async function ghApi(url, method, body) {
   if (url === '/api/admin/catalog') { GH.site.catalog = body; await ghSave('Itens do jogo (entregas)'); return { ok: true }; }
   if (url === '/api/admin/store') { if (body.packages) GH.site.packages = body.packages; if (body.categories) GH.site.categories = body.categories; await ghSave('Loja atualizada'); return { ok: true }; }
   if (url === '/api/admin/settings') {
-    const keys = ['serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'footerUrl', 'heroImage', 'heroStats', 'fivemCode', 'storeUrl', 'framework', 'notifyDiscord', 'announceInGame', 'discordShowPlayer', 'discordShowValue', 'deliveryTitle', 'deliveryMessage', 'notifyPaid', 'apiUrl', 'vehicleImageUrl', 'itemImageUrl'];
+    const keys = ['serverName', 'tagline', 'subtitle', 'discordUrl', 'connectUrl', 'instagramUrl', 'tiktokUrl', 'youtubeUrl', 'announcement', 'accent', 'logo', 'emblem', 'storeOpen', 'storeNotice', 'footer', 'footerUrl', 'heroImage', 'heroStats', 'fivemCode', 'storeUrl', 'framework', 'notifyDiscord', 'announceInGame', 'discordShowPlayer', 'discordShowValue', 'deliveryTitle', 'deliveryMessage', 'notifyPaid', 'apiUrl', 'vehicleImageUrl', 'itemImageUrl', 'look', 'nui'];
     for (const k of keys) if (k in body) S()[k] = body[k];
     await ghSave('Configurações do site'); return { ok: true };
   }
@@ -130,6 +131,7 @@ async function ghApi(url, method, body) {
 const REMOTE_RE = /^\/api\/admin\/(orders\/|test-order|test-notify|finance|users|password|export)/;
 async function api(url, method = 'GET', body) {
   if (MODE === 'github' && remote() && REMOTE_RE.test(url)) return rapi(url, method, body);
+  if (MODE === 'github' && remote() && url === '/api/admin/settings' && body?.nui) await rapi(url, 'PUT', { nui: body.nui }).catch(e => toast('Tela do jogo não foi para o servidor da loja: ' + e.message, 1));
   if (MODE === 'github' && remote() && url === '/api/admin/settings' && body && ('regenFivemKey' in body || 'deliveryWebhook' in body)) {
     const { regenFivemKey, deliveryWebhook, discordWebhook, ...rest } = body;
     const { clear, ...rest2 } = rest;
@@ -178,6 +180,7 @@ async function boot() {
     if (!can('team')) { $('[data-t=team]').innerHTML = `<i>${window.C2I.svg('user')}</i>Minha conta<kbd></kbd>`; TITLES.team = 'Minha conta'; }
     if (TAB_PERM[tab] && !can(TAB_PERM[tab])) tab = 'dash';
   }
+  admLook();
   $('#login').hidden = true; $('#shell').hidden = false;
   $('#meName').textContent = D.me.name; $('#meAv').textContent = (D.me.name || 'S').trim()[0].toUpperCase();
   $('#meMode').textContent = MODE === 'github' ? 'GitHub Pages' : (ROLE_NAME[D.me.role] || 'Staff') + ' · servidor';
@@ -245,14 +248,14 @@ $('#scrimAdm').onclick = () => document.body.classList.remove('nav-open');
 function confirmLeave() { return window.confirm('Há alterações não publicadas. Descartar?'); }
 addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
-const TITLES = { dash: 'Visão geral', rules: 'Regras', store: 'Loja e pacotes', pages: 'Páginas do site', sales: 'Vendas', vips: 'VIPs', history: 'Versões', orders: 'Pedidos', fivem: 'Integração FiveM', catalog: 'Itens do jogo', finance: 'Financeiro', settings: 'Configurações', team: 'Equipe e backup' };
+const TITLES = { dash: 'Visão geral', rules: 'Regras', store: 'Loja e pacotes', pages: 'Páginas do site', sales: 'Vendas', vips: 'VIPs', history: 'Versões', orders: 'Pedidos', fivem: 'Integração FiveM', catalog: 'Itens do jogo', finance: 'Financeiro', settings: 'Configurações', look: 'Aparência', team: 'Equipe e backup' };
 function render() {
   $$('#sideNav a').forEach(a => a.classList.toggle('on', a.dataset.t === tab));
   $('#tabTitle').textContent = TITLES[tab]; $('#tabGroup').textContent = groupOf(tab); $('#tabSub').textContent = SUBS[tab] || '';
   document.title = TITLES[tab] + ' · Painel COHAB 2';
   document.body.classList.remove('nav-open'); scrollTo(0, 0);
-  $('#tabActions').innerHTML = '';
-  ({ dash, rules, store, pages, sales, vips, history, orders, fivem, catalog, finance, settings, team })[tab]();
+  $('#tabActions').innerHTML = ''; $('#tab').onclick = $('#tab').oninput = null;
+  ({ dash, rules, store, pages, sales, vips, history, orders, fivem, catalog, finance, settings, look, team })[tab]();
 }
 function setDirty(v = true) {
   dirty = v;
@@ -753,6 +756,134 @@ cohab2_teste 1 group NOME_DA_PERMISSAO 1</div>
   if (s.fivemCode) test();
 }
 
+
+/* ============================================================ aparência (temas do site + tela de entrega no jogo) */
+const THEMES = [
+  ['padrao', 'Quebrada', 'Luz de poste e sirene (original)', '#07080b', '#ffae2b', '#ff2a2a'],
+  ['neon', 'Neon', 'Ciano e magenta, noite cyberpunk', '#07051a', '#22e1ff', '#ff2bd6'],
+  ['ouro', 'Ouro', 'Preto e dourado, cara de luxo', '#0a0806', '#e9c46a', '#f0b429'],
+  ['policia', 'Polícia', 'Azul e vermelho de viatura', '#050a14', '#4da3ff', '#ff3040'],
+  ['grafite', 'Grafite', 'Muro pichado, verde-limão', '#0b0b0b', '#b6ff2e', '#ff4fa0'],
+  ['sunset', 'Pôr do sol', 'Laranja e rosa de fim de tarde', '#110707', '#ff8a3d', '#ff2e63'],
+  ['gelo', 'Gelo', 'Azul gelo, limpo e frio', '#060b0f', '#7fe3ff', '#a8f0ff'],
+];
+const LOOK_OPTS = {
+  cards: ['Cartões', [['padrao', 'Padrão'], ['vidro', 'Vidro'], ['solido', 'Sólido'], ['contorno', 'Contorno']]],
+  corner: ['Cantos', [['reto', 'Retos'], ['padrao', 'Normais'], ['redondo', 'Bem redondos']]],
+  hero: ['Abertura do site', [['padrao', 'Centralizada'], ['esquerda', 'Texto à esquerda'], ['compacto', 'Compacta']]],
+  font: ['Fonte dos títulos', [['padrao', 'Anton'], ['bebas', 'Bebas Neue'], ['oswald', 'Oswald'], ['russo', 'Russo One'], ['bungee', 'Bungee']]],
+  fx: ['Efeitos', [['calmo', 'Calmo'], ['padrao', 'Normal'], ['forte', 'Forte (luzes + TV)']]],
+};
+const NUI_DEF = { style: 'neon', pos: 'mr', scale: 100, width: 460, mx: 3, my: 0, seconds: 10, sound: true, volume: 60, particles: true, annOn: true, annPos: 'top', annScale: 100, color: '' };
+const RESOS = [[1280, 720], [1366, 768], [1600, 900], [1920, 1080], [2560, 1080], [2560, 1440], [3840, 2160]];
+const rgbOf = h => /^#[0-9a-f]{6}$/i.test(h || '') ? [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(' ') : '';
+function paintLook(L = {}, el = document.documentElement) {
+  for (const k of ['theme', 'cards', 'corner', 'font']) { if (L[k] && L[k] !== 'padrao') el.dataset[k] = L[k]; else delete el.dataset[k]; }
+  el.style.removeProperty('--sodium'); el.style.removeProperty('--sod'); el.style.removeProperty('--siren'); el.style.removeProperty('--sir');
+  if (rgbOf(L.main)) { el.style.setProperty('--sodium', L.main); el.style.setProperty('--sod', rgbOf(L.main)); }
+  if (rgbOf(L.accent)) { el.style.setProperty('--siren', L.accent); el.style.setProperty('--sir', rgbOf(L.accent)); }
+  const fam = { bebas: 'Bebas+Neue', oswald: 'Oswald:wght@500;700', russo: 'Russo+One', bungee: 'Bungee' }[L.font];
+  if (fam) { let l = document.getElementById('lookFont'); if (!l) { l = document.createElement('link'); l.id = 'lookFont'; l.rel = 'stylesheet'; document.head.append(l); } l.href = 'https://fonts.googleapis.com/css2?family=' + fam + '&display=swap'; }
+}
+const admPref = () => { try { return JSON.parse(localStorage.getItem('c2_adm') || '{}'); } catch { return {}; } };
+function admLook() {
+  const P = admPref(), site = D?.settings?.look || {}, h = document.documentElement;
+  paintLook(P.theme && P.theme !== 'site' ? { theme: P.theme, cards: site.cards, corner: site.corner } : site);
+  if (P.dens === 'compacto') h.dataset.dens = 'compacto'; else delete h.dataset.dens;
+  if (P.side === 'icones') h.dataset.side = 'icones'; else delete h.dataset.side;
+}
+const nuiNow = () => { const a = D.settings.nui, b = D.remote?.nui; return { ...NUI_DEF, ...((a && b ? ((a.at || 0) > (b.at || 0) ? a : b) : a || b) || {}) }; };
+function look() {
+  const L = { theme: 'padrao', ...(D.settings.look || {}) }, N = nuiNow(), P = admPref();
+  let res = JSON.parse(localStorage.getItem('c2_res') || '[1920,1080]'), dirtyL = false;
+  const nuiUrl = (MODE === 'server' ? '/fivem-nui/' : '../fivem/cohab2_loja/html/') + 'index.html?preview';
+  const seg = (g, list, cur) => `<div class="seg" data-g="${g}">${list.map(([k, n]) => `<button type="button" data-v="${k}" class="${(cur || 'padrao') === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+  const rg = (k, n, a, b, u) => `<div class="rng"><span>${n}</span><input type="range" min="${a}" max="${b}" value="${N[k]}" data-n="${k}" data-u="${u}"><output id="o_${k}">${N[k]}${u}</output></div>`;
+  const pk = (D.packages || []).find(x => (x.actions || []).length);
+  const sample = pk ? { title: pk.name, code: 'C2-AB12', city: D.settings.serverName || 'COHAB 2', color: { bronze: '#d58a4e', prata: '#dfe5ee', ouro: '#ffcf4a', diamante: '#7fe3ff', cash: '#38e08a', car: '#ff4a4a' }[pk.tier] || '#ffae2b',
+    items: pk.actions.slice(0, 6).map(x => ({ type: x.type, label: x.type === 'money' ? 'R$ ' + Number(x.value).toLocaleString('pt-BR') + ' no banco' : (((D.catalog || {})[{ item: 'items', vehicle: 'vehicles', group: 'groups', command: 'commands' }[x.type]] || []).find(c => c.code === String(x.value))?.label || x.value) + (x.amount > 1 ? ' ×' + x.amount : '') })) } : null;
+  $('#tab').innerHTML = `<nav class="subnav" id="lNav"><a data-sn="lSite" class="on">Site</a><a data-sn="lGame">Tela no jogo</a><a data-sn="lAdm">Este painel</a></nav>
+  <div class="panel" id="lSite"><h3>Visual do site</h3><div class="look-grid"><div>
+    <div class="look-row"><label>Tema</label><div class="themes" id="thList">${THEMES.map(([k, n, d, bg, a, b]) => `<button type="button" class="th-card ${L.theme === k ? 'on' : ''}" data-th="${k}"><div class="th-sw" style="background:radial-gradient(80% 90% at 100% 0%,${b}40,transparent 60%),${bg}"><b style="color:${a}">${esc(D.settings.serverName || 'COHAB 2').slice(0, 10)}</b><i style="left:10px;width:46%;background:${a}"></i><i style="left:60%;width:28%;background:${b}"></i></div><span>${n}</span><small>${d}</small></button>`).join('')}</div></div>
+    <div class="look-row"><label>Cores próprias (opcional)</label><div class="colors"><label><input type="color" id="lMain" value="${L.main || '#ffae2b'}"> Cor principal</label><label><input type="color" id="lAcc" value="${L.accent || D.settings.accent || '#ff2a2a'}"> Destaque</label><button type="button" class="mini" id="lClr">Usar as do tema</button></div><span class="hint">Sem mexer aqui, valem as cores do tema escolhido.</span></div>
+    ${Object.entries(LOOK_OPTS).map(([k, [n, list]]) => `<div class="look-row"><label>${n}</label>${seg(k, list, L[k])}</div>`).join('')}
+  </div><div class="pv-frame"><div class="pvb"><i></i><i></i><i></i><span>${esc(location.host)} · prévia ao vivo</span><div class="seg" id="pvDev"><button type="button" data-v="pc" class="on">PC</button><button type="button" data-v="mob">Celular</button></div></div><div class="pv-site" id="pvSite"><iframe id="pvIf" src="index.html" title="Prévia do site" loading="lazy"></iframe></div></div></div></div>
+
+  <div class="panel" id="lGame"><h3>Tela de entrega no jogo</h3><p class="help">É o cartão que o jogador vê quando a compra cai na conta. A prévia abaixo é do tamanho real em proporção à tela escolhida, por cima de um print da cidade. Também dá para ajustar dentro do jogo com <b>/cohab2_tela</b> (precisa da permissão <code>command.cohab2_tela</code>).</p>
+    <div class="gm-res"><span class="help" style="margin:0">Tela do jogador:</span><div class="seg" id="resSeg">${RESOS.map(([w, h]) => `<button type="button" data-v="${w}x${h}" class="${res[0] === w && res[1] === h ? 'on' : ''}">${h === 2160 ? '4K' : w === 2560 && h === 1080 ? 'Ultrawide' : h + 'p'}</button>`).join('')}</div><b id="resTxt"></b></div>
+    <div class="gm-stage" id="gmStage"><div class="gm-hud cash">$ 12.480</div><div class="gm-hud map"></div><div class="gm-hud hp"><i></i><i></i></div><iframe id="gmIf" src="${nuiUrl}" title="Prévia da tela no jogo" allowtransparency="true"></iframe></div>
+    <div class="two" style="margin-top:16px"><div>
+      <div class="look-row"><label>Estilo do cartão</label>${seg('style', [['neon', 'Neon'], ['vidro', 'Vidro'], ['compacto', 'Compacto'], ['cinema', 'Cinema (faixa)']], N.style)}</div>
+      <div class="look-row"><label>Posição na tela</label><div class="posgrid" id="posG">${['tl', 'tc', 'tr', 'ml', 'mc', 'mr', 'bl', 'bc', 'br'].map(k => `<button type="button" data-v="${k}" class="${N.pos === k ? 'on' : ''}" title="${k}"></button>`).join('')}</div></div>
+      <div class="look-row"><label>Cor</label><div class="colors"><label><input type="checkbox" id="nColOn" ${N.color ? 'checked' : ''}> Cor fixa</label><input type="color" id="nCol" value="${N.color || '#ffae2b'}"><span class="hint">Desligado: cada pacote usa a cor do nível (bronze, ouro...).</span></div></div>
+      <div class="look-row"><label>Anúncio para a cidade</label>${seg('annPos', [['top', 'No topo'], ['bottom', 'Embaixo']], N.annPos)}</div>
+    </div><div>
+      ${rg('scale', 'Tamanho', 40, 180, '%')}${rg('width', 'Largura', 300, 700, 'px')}${rg('mx', 'Distância da borda', 0, 20, '')}${rg('my', 'Subir / descer', -40, 40, '')}${rg('seconds', 'Tempo na tela', 4, 30, 's')}${rg('volume', 'Volume do som', 0, 100, '%')}${rg('annScale', 'Tamanho do anúncio', 50, 160, '%')}
+      <div class="colors" style="margin-top:6px"><label><input type="checkbox" data-c="sound" ${N.sound ? 'checked' : ''}> Som</label><label><input type="checkbox" data-c="particles" ${N.particles ? 'checked' : ''}> Confete</label><label><input type="checkbox" data-c="annOn" ${N.annOn ? 'checked' : ''}> Anúncio para todos</label></div>
+      <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"><button type="button" class="btn ghost sm" id="gmPlay">Ver animação</button><button type="button" class="btn ghost sm" id="gmReset">Voltar ao padrão</button></div>
+    </div></div>
+    ${N.at ? `<p class="help" style="margin:12px 0 0">Última alteração: ${dt(N.at)}.</p>` : ''}${MODE === 'github' && !remote() ? '<p class="help" style="margin:8px 0 0">O jogo lê esse ajuste pelo servidor da loja. Sem conectá-lo (aba Financeiro), ele chega pelo site.json em até 1 minuto.</p>' : ''}
+  </div>
+
+  <div class="panel" id="lAdm"><h3>Este painel</h3><p class="help">Vale só para você, neste navegador.</p>
+    <div class="look-row"><label>Tema do painel</label>${seg('admTheme', [['site', 'Igual ao site'], ...THEMES.map(t => [t[0], t[1]])], P.theme || 'site')}</div>
+    <div class="look-row"><label>Densidade</label>${seg('admDens', [['padrao', 'Confortável'], ['compacto', 'Compacta']], P.dens)}</div>
+    <div class="look-row"><label>Menu lateral</label>${seg('admSide', [['padrao', 'Com nomes'], ['icones', 'Só ícones']], P.side)}</div>
+  </div>
+  <div class="look-save" id="lkBar" hidden><span>Alterações não publicadas</span><button type="button" class="btn ghost sm" id="lkUndo">Desfazer</button><button type="button" class="btn sm" id="lkSave">Publicar aparência</button></div>`;
+
+  const dirtyOn = () => { dirtyL = true; $('#lkBar').hidden = false; };
+  const pv = $('#pvIf'), gm = $('#gmIf');
+  const sendSite = () => pv.contentWindow?.postMessage({ type: 'c2look', look: L, accent: D.settings.accent }, location.origin);
+  const fitSite = () => { const box = $('#pvSite'); if (!box.classList.contains('mob')) pv.style.transform = `scale(${box.clientWidth / 1440})`; };
+  pv.onload = () => { sendSite(); fitSite(); };
+  const fitGame = () => { const st = $('#gmStage'), [w, h] = res; st.style.aspectRatio = w + '/' + h; gm.style.width = w + 'px'; gm.style.height = h + 'px'; gm.style.transform = `scale(${st.clientWidth / w})`; $('#resTxt').textContent = w + ' × ' + h; };
+  const sendGame = replay => gm.contentWindow?.postMessage({ type: 'layout', layout: N, replay }, '*');
+  gm.onload = () => { fitGame(); sendGame(); if (sample) gm.contentWindow.postMessage({ type: 'delivery', ...sample, hold: true }, '*'); };
+  addEventListener('resize', () => { if (tab === 'look') { fitSite(); fitGame(); } });
+  fitGame(); requestAnimationFrame(fitSite);
+
+  $('#tab').onclick = e => {
+    const th = e.target.closest('[data-th]');
+    if (th) { L.theme = th.dataset.th; delete L.main; delete L.accent; $$('#thList .th-card').forEach(x => x.classList.toggle('on', x === th)); sendSite(); return dirtyOn(); }
+    const sn = e.target.closest('[data-sn]'); if (sn) { $$('#lNav a').forEach(x => x.classList.toggle('on', x === sn)); $('#' + sn.dataset.sn).scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    const b = e.target.closest('.seg button, .posgrid button'); if (!b) return;
+    const box = b.parentElement, g = box.dataset.g || box.id;
+    [...box.children].forEach(x => x.classList.toggle('on', x === b));
+    const v = b.dataset.v;
+    if (g === 'pvDev') { $('#pvSite').classList.toggle('mob', v === 'mob'); pv.style.transform = ''; fitSite(); return; }
+    if (g === 'resSeg') { res = v.split('x').map(Number); localStorage.setItem('c2_res', JSON.stringify(res)); fitGame(); return; }
+    if (g === 'admTheme' || g === 'admDens' || g === 'admSide') { const p = admPref(); p[{ admTheme: 'theme', admDens: 'dens', admSide: 'side' }[g]] = v; localStorage.setItem('c2_adm', JSON.stringify(p)); admLook(); return; }
+    if (g === 'posG' || g === 'style' || g === 'annPos') { N[g === 'posG' ? 'pos' : g] = v; sendGame(true); return dirtyOn(); }
+    if (LOOK_OPTS[g]) { L[g] = v; sendSite(); dirtyOn(); }
+  };
+  $('#tab').oninput = e => {
+    const t = e.target;
+    if (t.dataset.n) { N[t.dataset.n] = Number(t.value); $('#o_' + t.dataset.n).textContent = t.value + t.dataset.u; sendGame(t.dataset.n === 'width'); return dirtyOn(); }
+    if (t.dataset.c) { N[t.dataset.c] = t.checked; sendGame(); return dirtyOn(); }
+    if (t.id === 'nCol' || t.id === 'nColOn') { N.color = $('#nColOn').checked ? $('#nCol').value : ''; sendGame(true); return dirtyOn(); }
+    if (t.id === 'lMain') { L.main = t.value; sendSite(); return dirtyOn(); }
+    if (t.id === 'lAcc') { L.accent = t.value; sendSite(); return dirtyOn(); }
+  };
+  $('#lClr').onclick = () => { delete L.main; delete L.accent; sendSite(); dirtyOn(); };
+  $('#gmPlay').onclick = () => { if (sample) gm.contentWindow.postMessage({ type: 'delivery', ...sample, hold: false }, '*'); else sendGame(true); gm.contentWindow.postMessage({ type: 'announce', player: 'Jogador', title: sample?.title || 'VIP Ouro', city: D.settings.serverName || 'COHAB 2', color: sample?.color }, '*'); };
+  $('#gmReset').onclick = () => { Object.assign(N, NUI_DEF); look.keep = { L, N }; dirtyOn(); renderKeep(); };
+  $('#lkUndo').onclick = () => look();
+  $('#lkSave').onclick = async () => {
+    const btn = $('#lkSave'); btn.disabled = true;
+    try { await api('/api/admin/settings', 'PUT', { look: L, nui: { ...N, at: Date.now() } }); await reload(); admLook(); toast('Aparência publicada. O site muda em cerca de 1 minuto e o jogo na próxima busca do resource.'); look(); }
+    catch (err) { toast(err.message, 1); btn.disabled = false; }
+  };
+  function renderKeep() { // redesenha os controles mantendo o que já foi mexido
+    const keep = { ...N }; $$('[data-n]').forEach(r => { r.value = keep[r.dataset.n]; $('#o_' + r.dataset.n).textContent = r.value + r.dataset.u; });
+    $$('[data-c]').forEach(c => (c.checked = !!keep[c.dataset.c]));
+    $$('.seg[data-g=style] button').forEach(x => x.classList.toggle('on', x.dataset.v === keep.style));
+    $$('#posG button').forEach(x => x.classList.toggle('on', x.dataset.v === keep.pos));
+    $('#nColOn').checked = !!keep.color; sendGame(true);
+  }
+  addEventListener('beforeunload', e => { if (dirtyL && tab === 'look') e.preventDefault(); }, { once: true });
+}
+
 /* ============================================================ configurações */
 function settings() {
   const s = D.settings;
@@ -784,7 +915,7 @@ function settings() {
 
     </div></div>
     <div class="panel" id="sNotif"><h3>Notificações de compra e entrega</h3>
-      <p class="help">Quando o resource confirma que a compra caiu na conta, o site avisa no <b>Discord da cidade</b> e o jogador vê uma <b>tela exclusiva da COHAB 2</b> no jogo, com som e a lista do que recebeu.${MODE === 'github' && !remote() ? ' Conecte o servidor da loja (aba Financeiro) para os avisos automáticos funcionarem.' : ''}</p>
+      <p class="help">Quando o resource confirma que a compra caiu na conta, o site avisa no <b>Discord da cidade</b> e o jogador vê uma <b>tela exclusiva da COHAB 2</b> no jogo, com som e a lista do que recebeu. Tamanho, posição e estilo dessa tela ficam em <a href="#" data-go="look" style="color:var(--sodium)">Aparência → Tela no jogo</a>.${MODE === 'github' && !remote() ? ' Conecte o servidor da loja (aba Financeiro) para os avisos automáticos funcionarem.' : ''}</p>
       <div class="form-grid">
         <label class="toggle"><input type="checkbox" name="notifyPaid" ${s.notifyPaid !== false ? 'checked' : ''}> Avisar no Discord quando o pagamento for aprovado</label>
         <label class="toggle"><input type="checkbox" name="notifyDiscord" ${s.notifyDiscord !== false ? 'checked' : ''}> Avisar no Discord quando cair no jogo</label>

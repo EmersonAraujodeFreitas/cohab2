@@ -7,7 +7,7 @@
   · Cada entrega fica registrada aqui (KVP) pra nunca entregar 2 vezes,
     mesmo se a internet cair entre a entrega e a confirmação.
 ===================================================================== ]]
-local VERSION = '1.2.0'
+local VERSION = '1.3.0'
 local ACTIVE = nil              -- base em uso: creative | vrpex | qbcore | esx | custom
 local vRP, QBCore, ESX
 
@@ -256,6 +256,14 @@ end
 
 -- tela exclusiva no jogo + anúncio para a cidade
 local ANNOUNCE, CITY = true, 'COHAB 2'
+local LAYOUT, LAYOUT_JSON = nil, ''
+local function setLayout(l)
+  if type(l) ~= 'table' then return end
+  local j = json.encode(l)
+  if j == LAYOUT_JSON then return end
+  LAYOUT, LAYOUT_JSON = l, j
+  TriggerClientEvent('cohab2_loja:layout', -1, l)
+end
 local function showDelivery(src, f, d, nome)
   local itens = {}
   for _, a in ipairs(d.actions or {}) do
@@ -325,6 +333,7 @@ local function poll()
     if not setBase(escolhida) then return end
     if data.announce ~= nil then ANNOUNCE = data.announce and true or false end
     if data.city then CITY = data.city end
+    if data.nui then setLayout(data.nui) end
     for _, d in ipairs(data.deliveries or {}) do deliver(d) end
   end)
 end
@@ -398,3 +407,33 @@ RegisterCommand('cohab2_teste', function(src, args)
     print('^1Se o erro fala de função "nil", a sua versão da base usa outro nome. Ajuste no config.lua ou use a base Personalizada.^7')
   end
 end, true)
+
+-- ------------------------------------------------------------ editor da tela de entrega dentro do jogo
+-- /cohab2_tela abre o editor (só quem tem a permissão command.cohab2_tela, ex.: add_ace group.admin command.cohab2_tela allow)
+RegisterNetEvent('cohab2_loja:pedirLayout', function()
+  if LAYOUT then TriggerClientEvent('cohab2_loja:layout', source, LAYOUT) end
+end)
+RegisterCommand('cohab2_tela', function(src)
+  if src == 0 then print('[cohab2_tela] use dentro do jogo') return end
+  TriggerClientEvent('cohab2_loja:editor', src, LAYOUT or {})
+end, true)
+local NUM = { scale = { 40, 180 }, width = { 300, 700 }, mx = { 0, 20 }, my = { -40, 40 }, seconds = { 4, 30 }, volume = { 0, 100 }, annScale = { 50, 160 } }
+local OPT = { style = { neon = 1, vidro = 1, compacto = 1, cinema = 1 }, pos = { tl = 1, tc = 1, tr = 1, ml = 1, mc = 1, mr = 1, bl = 1, bc = 1, br = 1 }, annPos = { top = 1, bottom = 1 } }
+RegisterNetEvent('cohab2_loja:salvarTela', function(d)
+  local src = source
+  if not IsPlayerAceAllowed(src, 'command.cohab2_tela') then return end
+  if type(d) ~= 'table' then return end
+  local l = {}
+  for k, r in pairs(NUM) do local n = tonumber(d[k]) if n then l[k] = math.max(r[1], math.min(r[2], math.floor(n))) end end
+  for k, ok in pairs(OPT) do if ok[d[k]] then l[k] = d[k] end end
+  for _, k in ipairs({ 'sound', 'particles', 'annOn' }) do l[k] = d[k] and true or false end
+  if type(d.color) == 'string' and d.color:match('^#%x%x%x%x%x%x$') then l.color = d.color end
+  http('POST', '/api/fivem/nui', { layout = l, by = GetPlayerName(src) }, function(code, res)
+    if code == 200 then
+      setLayout(res and res.nui or l)
+      TriggerClientEvent('cohab2_loja:salvo', src, true)
+    else
+      TriggerClientEvent('cohab2_loja:salvo', src, false, 'O site não aceitou (HTTP ' .. tostring(code) .. '). Atualize o servidor da loja.')
+    end
+  end)
+end)
