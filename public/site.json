@@ -32,7 +32,30 @@
   "apiUrl": "https://cohab2.skylleres12.workers.dev",
   "notifyPaid": true,
   "vehicleImageUrl": "https://docs.fivem.net/vehicles/{model}.webp",
-  "itemImageUrl": ""
+  "itemImageUrl": "",
+  "look": {
+   "theme": "padrao",
+   "corner": "padrao",
+   "hero": "padrao",
+   "font": "padrao"
+  },
+  "nui": {
+   "style": "neon",
+   "pos": "mr",
+   "scale": 67,
+   "width": 460,
+   "mx": 3,
+   "my": 0,
+   "seconds": 10,
+   "sound": false,
+   "volume": 60,
+   "particles": true,
+   "annOn": true,
+   "annPos": "top",
+   "annScale": 100,
+   "color": "",
+   "at": 1796544165392
+  }
  },
  "sections": [
   {
